@@ -45,5 +45,36 @@ namespace NOPings.Core
                 default: return PingKind.None;
             }
         }
+
+        /// <summary>
+        /// The kinds that live in the ping book and go over the wire in phase 1: ground pings and target designations.
+        /// Wingman requests and follow waypoints come with friends in phase 2.
+        /// </summary>
+        public static bool CarriedInPhase1(PingKind kind) => kind == PingKind.Ground || kind == PingKind.Target;
+    }
+
+    /// <summary>Which ping types the player wants to see (the settings tab on the map).</summary>
+    public sealed class DisplaySettings
+    {
+        public bool PlayerPings { get; set; } = true;
+        public bool MissionTargets { get; set; } = true;
+        public bool AcceptedRequests { get; set; } = true;
+        public bool Objectives { get; set; } = true;
+
+        /// <summary>
+        /// Own pings always show: switching player pings off hides the teammates' ones, and the player still sees
+        /// what he placed (and can remove it).
+        /// </summary>
+        public bool Shows(PingSource source, bool own)
+        {
+            switch (source)
+            {
+                case PingSource.Player: return own || PlayerPings;
+                case PingSource.MissionTarget: return MissionTargets;
+                case PingSource.AcceptedRequest: return AcceptedRequests;
+                case PingSource.Objective: return Objectives;
+                default: return false;
+            }
+        }
     }
 }

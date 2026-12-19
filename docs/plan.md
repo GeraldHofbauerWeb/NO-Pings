@@ -24,18 +24,30 @@ All input happens on the in-game map. Pings and waypoints show on the map and in
 - **Measuring line:** click, draw, click; shows km and nm.
 - **Stale contacts:** contacts that are no longer observed get the spectator (faction) colours on the map.
 - **Bindings:** a key or mouse button with modifiers, in the BepInEx config.
+- **Settings on the map** (Gerry, 2026-12-19):
+  - which ping types show; on by default: mission targets, accepted requests, objectives, player pings;
+  - the friends list and friend requests;
+  - each friend's colour: a default made from the Steam ID, adjustable.
 
-## Transport
+## Transport: two kinds of pings (Gerry, 2026-12-19)
 
 The mod is optional. It adds no version tag, so the server list does not split. Players without the mod see nothing and
 are not affected.
 
-| Server | Carrier | Notes |
+| Kind | Comes from | Carrier |
 |---|---|---|
-| Runs NO-Pings | Mirage, one string message type. The server says hello first; clients send only after that. The server keeps each team's list and sends it to that team's modded clients. | Authoritative. NO-Commander and its web map see everything. |
-| Vanilla | Steam directly between clients: `SteamNetworkingMessages` from Steamworks.NET, through Valve's relay network. | The game already sets up the relay. Teammates come from `UnitRegistry.playerLookupSteamId`, and the receiver checks the sender's team. The game server never sees this traffic. |
+| **Player pings** | Other players | Steam directly between clients, on every server: `SteamNetworkingMessages` from Steamworks.NET, through Valve's relay network (Steam Datagram Relay). |
+| **Server pings** | The server, i.e. the Claude commander: mission targets, objectives, accepted requests | Mirage, one string message type, only on a server that runs NO-Pings. |
 
-- **Wingman pairing** runs over Steam directly in both cases, because the pairing outlives rounds and servers.
+- **Steam path:**
+  - The game already sets up the relay.
+  - Teammates come from `UnitRegistry.playerLookupSteamId`.
+  - The receiver checks the sender's team before it shows anything.
+  - Relay-only, so no IP addresses leak.
+- **Server path:** the server says hello first, and clients send only after that. A client then also sends a copy of
+  each player ping to the server, so the commander and the web map see them.
+- **Friends** (wingmen) pair over Steam: mutual, several, kept as Steam IDs on each client, so they outlive rounds and
+  servers. Both players must be online for a request to arrive; Steam keeps no messages.
 - **Chat is not a carrier** (Gerry): every player would see the lines.
 - **Fallback idea, waiting for Seb's approval:** a readable team-chat callout that players without the mod can read
   and the mod can parse. Example: `[Ping] Recon at A1`.
@@ -69,19 +81,23 @@ are not affected.
   - a soft dependency with one adapter class `MapPings`, and a bridge route `GET /v1/pings`;
   - the sidecar adds `pings` and `waypoints` to `/api/map/view`, and `map.js` gets a layer: the global map shows all
     sides, a faction view shows that side;
-  - commander markers: a marker tool, markers for `assign_mission` (as in the GCR days), and the position of the
-    objective;
+  - server pings from the commander: mission targets (markers for `assign_mission`, as in the GCR days), objectives
+    with a position, accepted requests (CAP station, airlift drop point, `/req arty` grid). No free marker tool
+    (Gerry);
   - players' pings reach the commander as comms entries; an enemy designation carries the exact unit.
 - **Rules text** goes through the Playbook for Seb's review.
 
 ## Phases
 
 0. Runtime UI dump in the game (needs Gerry's go).
-1. Team pings through a server that runs the mod: map, cockpit, bindings, cancel.
-2. Wingmen and waypoints, with pairing over Steam directly.
-3. Client-only tools: the measuring line and stale colours, which work on any server.
-4. NO-Commander integration.
-5. Pings on vanilla servers over Steam directly.
+1. Player pings over Steam: map, cockpit, bindings, cancel, the settings on the map. These work on any server
+   (decision 3).
+2. Friends: requests, colours from the Steam ID, waypoints and the follow waypoint for friends.
+3. Client-only tools: the measuring line and stale colours.
+4. Server path and NO-Commander:
+   - server pings from the commander;
+   - player-ping copies to the server;
+   - PingApi, web map layer, rules text.
 
 ## Decisions
 
@@ -89,8 +105,9 @@ are not affected.
 |---|---|---|
 | 1 | Name | NO-Pings (Gerry, 2026-12-19) |
 | 2 | GCR code | Own code; GCR only as a reference (Gerry) |
-| 3 | Vanilla servers | Open (Gerry asked how the Valve relay works) |
-| 4 | Wingman | Mutual, several, kept across rounds, independent of the server (Gerry) |
-| 5 | Web map: waypoints and wingmen in the faction views | Open |
-| 6 | Commander markers; early tick for player pings; pinged target for `/ffe` | Open |
+| 3 | Vanilla servers | Player pings go over Steam on every server, from the start (Gerry) |
+| 4 | Wingman | Friends: mutual, several, kept across rounds, independent of the server; colour from the Steam ID, adjustable (Gerry) |
+| 5 | Web map | Pings, waypoints and friend links in the faction views and the global map (Gerry) |
+| 6a | Commander markers | Mission targets, objectives, accepted requests; no free marker tool; each type switchable on the client (Gerry) |
+| 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
 | 7 | Pings in the round log and AARs | Open |

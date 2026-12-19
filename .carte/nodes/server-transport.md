@@ -1,19 +1,21 @@
 ---
 kind: service
 title: Server transport
-summary: "Planned: pings through a server that runs NO-Pings, over one Mirage string message."
+summary: "Planned: server pings from the commander out to clients, and copies of player pings in to the server."
 tags: [planned, network]
-updated: 2026-12-19T21:20:07Z
+updated: 2026-12-19T21:39:01Z
 author: claude
 ---
 
-## What (planned, phase 1)
-The server keeps each team's pings and sends them only to that team's modded clients. That makes it authoritative, so no client can fake another team's pings.
+## What (planned, phase 4)
+It runs only on a server that runs NO-Pings, over one Mirage string message type.
+- **Out:** server pings from the Claude commander (mission targets, objectives, accepted requests), sent to each team's modded clients.
+- **In:** a copy of every player ping, so the commander and the web map see them.
 
 ## How
-- The server says hello first. A client sends nothing until it has heard it.
+- The server says hello first; a client sends nothing before that.
 - The message is registered without the weaver: `Writer<T>`/`Reader<T>` plus `MessagePacker.RegisterMessage`.
 - Payloads stay under about 1100 characters.
 
 ## Why
-A vanilla server answers an unknown message with `SetError`, then a kick, then "Error Auto Ban". Hence the rule: never send first. The mod adds no version tag, because the lobby compares `Application.version`.
+Gerry's split into server pings and player pings. A vanilla server answers an unknown message with `SetError`, then a kick, then "Error Auto Ban", hence: never send first.

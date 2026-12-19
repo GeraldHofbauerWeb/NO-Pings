@@ -26,6 +26,9 @@ namespace NOPings
         internal static ConfigEntry<bool> ShowAcceptedRequests;
         internal static ConfigEntry<bool> ShowObjectives;
         internal static ConfigEntry<bool> PingSounds;
+        internal static ConfigEntry<int> ConfigVersion;
+
+        private const string DefaultPing = "Alt+Select, Alt+Mouse0";
         internal static ConfigEntry<bool> DebugOutput;
         internal static ConfigEntry<bool> RuntimeDump;
 
@@ -51,14 +54,25 @@ namespace NOPings
             // joined by '+' (see Core/Binding.cs). The game's own actions (runtime dump, 2026-12-19): "Select" (Target Select)
             // and "Cancel" (Target Cancel; a short press deselects the last target, a hold deselects all). The hold time is
             // the player's own press delay from the game settings.
+            // Gerry (2026-12-20): not map-only. Several bindings per action, separated by ','; Alt+Select also pings in the
+            // cockpit, Alt+left click on the map; bindings on the left or right mouse button act on the map only.
             const string format = " Format: modifiers (Alt, Ctrl, Shift) and one trigger, joined by '+': a game action (\"Alt+Select\"), " +
-                "a key (\"Ctrl+P\") or a mouse button (\"Alt+Mouse2\"); \":hold\" at the end fires on a long press. Game actions: Select (Target " +
-                "Select), Cancel (Target Cancel).";
-            PingBinding = Config.Bind("Bindings", "Ping", "Alt+Select",
-                "Ping what is under the cursor on the map: ground pings your team, an enemy is designated, a friendly player " +
-                "gets a friend request, your own aircraft sets a follow waypoint." + format);
+                "a key (\"Ctrl+P\") or a mouse button (\"Alt+Mouse2\"); \":hold\" at the end fires on a long press. Several bindings are " +
+                "separated by ','. Game actions: Select (Target Select), Cancel (Target Cancel). Bindings work on the open map (cursor on the " +
+                "map) and in the cockpit, except Mouse0 and Mouse1 (Fire and Free Look in the cockpit), which work on the map only.";
+            PingBinding = Config.Bind("Bindings", "Ping", DefaultPing,
+                "Ping: on the map what is under the cursor, in the cockpit what the game's target select would pick there (else the " +
+                "ground in view). Ground pings your team, an enemy is designated; a friendly player (friend request) and your own " +
+                "aircraft (follow waypoint) come in phase 2." + format);
             UnpingLastBinding = Config.Bind("Bindings", "UnpingLast", "Alt+Cancel", "Removes your last ping." + format);
             ClearAllBinding = Config.Bind("Bindings", "ClearAll", "Alt+Cancel:hold", "Removes all your pings." + format);
+            ConfigVersion = Config.Bind("General", "ConfigVersion", 1, "Lets the mod update old defaults once; leave it alone.");
+            if (ConfigVersion.Value < 2)
+            {
+                // 0.2.0 saved "Alt+Select" as the ping default; the new default adds Alt+left click on the map.
+                if (PingBinding.Value.Trim() == "Alt+Select") PingBinding.Value = DefaultPing;
+                ConfigVersion.Value = 2;
+            }
 
             // Assumed defaults (2026-12-19), to be confirmed by Gerry and Seb.
             GroundLifetime = Config.Bind("Pings", "GroundLifetime", (float)Core.PingLimits.DefaultGroundLifetime,

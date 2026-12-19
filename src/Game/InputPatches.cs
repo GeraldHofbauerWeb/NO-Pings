@@ -6,11 +6,13 @@ namespace NOPings.Game
     // - "Select" on the map: DynamicMap.MapControls -> SelectFromMap -> MapIcon.ClickIcon(Controller); a left click on
     //   an icon: MapIcon.OnPointerClick -> ClickIcon(Mouse). The overrides UnitMapIcon.ClickIcon and
     //   AirbaseMapIcon.ClickIcon are the only targets, so the prefixes sit there and MapControls stays untouched.
-    // - "Select" released: CombatHUD.LateUpdate -> TargetSelect(false), also with the map open.
+    // - "Select" in the cockpit: CombatHUD.LateUpdate -> TargetSelect(true) on a timed press (map closed),
+    //   TargetSelect(false) on release, also with the map open. Skipping TargetSelect covers both, so Alt+Select in the
+    //   cockpit pings without also selecting the target (Gerry, 2026-12-20).
     // - "Cancel": ExtraUiInput.Update -> on release CombatHUD.DeselectLast and TargetCam.CancelTarget, on a timed press
     //   CombatHUD.DeselectAll(true), DynamicMap.DeselectAllIcons and TargetCam.CancelTarget. These methods have other
     //   callers (aircraft removal, the target tab, spectator switch), so they are skipped only while
-    //   ExtraUiInput.Update runs.
+    //   ExtraUiInput.Update runs. ExtraUiInput reacts to Cancel in the cockpit and on the map alike, and so does this.
     internal static class InputPatches
     {
         /// <summary>True while ExtraUiInput.Update runs.</summary>

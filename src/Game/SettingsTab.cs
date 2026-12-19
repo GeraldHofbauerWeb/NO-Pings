@@ -248,7 +248,7 @@ namespace NOPings.Game
             Row(go.transform, "Clear my pings", out _, () => { if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll); });
             Spacer(go.transform, 6);
             Label(go.transform, "Bindings", 16, 22).color = offColor;
-            bindingsText = Label(go.transform, PingInput.Describe(), 15, 64);
+            bindingsText = Label(go.transform, PingInput.Describe(), 15, 84);
             statusText = Label(go.transform, "", 15, 44);
             statusText.color = offColor;
         }

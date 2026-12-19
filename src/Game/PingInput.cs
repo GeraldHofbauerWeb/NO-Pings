@@ -1,56 +1,77 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NOPings.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
 namespace NOPings.Game
 {
-    // The three bindings (ping, unping last, clear all) on the maximized map.
-    // - A press counts only on the maximized map (DynamicMap.mapMaximized), with the cursor in the map
-    //   (IsCursorInMapRectangle) and on the map rather than on a side panel, while the player is not typing
-    //   (InputFieldChecker.InsideInputField, the chat's CursorFlags.Chat) and no menu is open.
-    // - Game actions are read from the game's Rewired player (GameManager.playerInput), keys and mouse buttons from
-    //   Unity's input; modifiers must match exactly.
-    // - The hold time is the player's own press delay (PlayerSettings.pressDelay), as for the game's Cancel.
-    // - While a press is owned, InputPatches skip the game's own reaction to the same input.
+    // The bindings of the three actions (ping, unping last, clear all); each config text may list several, separated
+    // by ','. A press counts in one of two contexts (Gerry, 2026-12-20: not map-only), decided at the press:
+    // - Map: DynamicMap.mapMaximized, the cursor in the map (IsCursorInMapRectangle) and on the map rather than on a
+    //   side panel above it. Ping marks what is under the cursor (HoverPick).
+    // - Cockpit: the map closed and the local player flying: his aircraft alive and the one CombatHUD shows (the game's
+    //   own test before it reacts to Select, CombatHUD.LateUpdate), with GameManager.flightControlsEnabled (off while
+    //   the pause or join menu or a dialogue is up). Ping marks what the game's Target Select would pick (CockpitPick).
+    // Neither while typing (InputFieldChecker.InsideInputField), with the chat (CursorFlags.Chat) or the game menu open.
+    // Bindings on the left or right mouse button (Fire and Free Look in the cockpit) count on the map only.
+    // Game actions are read from the game's Rewired player (GameManager.playerInput), keys and mouse buttons from Unity's
+    // input; modifiers must match exactly. The hold time is the player's own press delay (PlayerSettings.pressDelay).
+    // While a press is owned, InputPatches skip the game's own reaction to the same input, in both contexts.
     internal static class PingInput
     {
         private static List<BindingGroup> groups = new List<BindingGroup>();
+        private static readonly Dictionary<BindingGroup, InputContext> pressContext = new Dictionary<BindingGroup, InputContext>();
         private static readonly PointerEventData pointerData = new PointerEventData(null);
         private static readonly List<RaycastResult> raycastResults = new List<RaycastResult>();
         private static EventSystem pointerSystem;
         private static readonly Dictionary<string, KeyCode> keyCodes = new Dictionary<string, KeyCode>();
 
-        /// <summary>The bindings as the player set them, for the settings tab.</summary>
+        private static bool IsKeyName(string name) => Enum.IsDefined(typeof(KeyCode), name);
+
+        /// <summary>The bindings as the player set them, for the settings tab: "Alt+Select or Alt+Mouse0 (map)".</summary>
         internal static string Describe() =>
-            "Ping: " + Plugin.PingBinding.Value + "\nUnping last: " + Plugin.UnpingLastBinding.Value + "\nClear all: " + Plugin.ClearAllBinding.Value;
+            "Ping: " + DescribeOne(Plugin.PingBinding.Value) + "\nUnping last: " + DescribeOne(Plugin.UnpingLastBinding.Value) +
+            "\nClear all: " + DescribeOne(Plugin.ClearAllBinding.Value);
+
+        private static string DescribeOne(string text)
+        {
+            List<Binding> list = Binding.ParseList(text, IsKeyName);
+            if (list.Count == 0) return "(none)";
+            return string.Join(" or ", list.Select(b => b + (b.WorksIn(InputContext.Cockpit) ? "" : " (map)")));
+        }
 
         internal static void Rebuild()
         {
-            var bindings = new List<KeyValuePair<PingAction, Binding>>
-            {
-                Parse(PingAction.Ping, Plugin.PingBinding.Value),
-                Parse(PingAction.UnpingLast, Plugin.UnpingLastBinding.Value),
-                Parse(PingAction.ClearAll, Plugin.ClearAllBinding.Value),
-            };
+            var bindings = new List<KeyValuePair<PingAction, Binding>>();
+            Add(bindings, PingAction.Ping, Plugin.PingBinding.Value);
+            Add(bindings, PingAction.UnpingLast, Plugin.UnpingLastBinding.Value);
+            Add(bindings, PingAction.ClearAll, Plugin.ClearAllBinding.Value);
             var warnings = new List<string>();
             groups = BindingSet.Build(bindings, warnings);
+            pressContext.Clear();
             foreach (string w in warnings) Plugin.Log.LogWarning("Bindings: " + w);
             foreach (BindingGroup g in groups)
-                Plugin.Debug("binding " + g.Chord + " ->" + (g.ShortAction.HasValue ? " short " + g.ShortAction : "") + (g.HoldAction.HasValue ? " hold " + g.HoldAction : ""));
+                Plugin.Debug("binding " + g.Chord + " ->" + (g.ShortAction.HasValue ? " short " + g.ShortAction : "") +
+                             (g.HoldAction.HasValue ? " hold " + g.HoldAction : "") + (g.Chord.WorksIn(InputContext.Cockpit) ? "" : " (map only)"));
         }
 
-        private static KeyValuePair<PingAction, Binding> Parse(PingAction action, string text)
+        private static void Add(List<KeyValuePair<PingAction, Binding>> into, PingAction action, string text)
         {
-            Binding b = Binding.Parse(text, name => Enum.IsDefined(typeof(KeyCode), name));
-            if (b == null) Plugin.Log.LogWarning($"Bindings: \"{text}\" for {action} is not a valid binding; {action} is unbound.");
-            else if (b.Kind == TriggerKind.GameAction && Rewired.ReInput.isReady && Rewired.ReInput.mapping.GetAction(b.Trigger) == null)
+            var invalid = new List<string>();
+            List<Binding> list = Binding.ParseList(text, IsKeyName, invalid);
+            foreach (string bad in invalid) Plugin.Log.LogWarning($"Bindings: \"{bad}\" for {action} is not a valid binding; ignored.");
+            foreach (Binding b in list)
             {
-                Plugin.Log.LogWarning($"Bindings: the game has no action \"{b.Trigger}\" ({action}); {action} is unbound.");
-                b = null;
+                if (b.Kind == TriggerKind.GameAction && Rewired.ReInput.isReady && Rewired.ReInput.mapping.GetAction(b.Trigger) == null)
+                {
+                    Plugin.Log.LogWarning($"Bindings: the game has no action \"{b.Trigger}\" ({action}); \"{b}\" ignored.");
+                    continue;
+                }
+                into.Add(new KeyValuePair<PingAction, Binding>(action, b));
             }
-            return new KeyValuePair<PingAction, Binding>(action, b);
+            if (list.Count == 0) Plugin.Log.LogWarning($"Bindings: {action} has no valid binding (\"{text}\").");
         }
 
         internal static void Tick(double now)
@@ -58,24 +79,26 @@ namespace NOPings.Game
             if (groups.Count == 0) return;
             float delay = Mathf.Max(0.05f, PlayerSettings.pressDelay);
             Modifiers held = HeldModifiers();
-            bool? gate = null;
+            InputContext? context = null;
+            string block = null;
             foreach (BindingGroup g in groups)
             {
                 bool down = IsDown(g.Chord);
                 bool armed = false;
                 if (down && !g.Tracker.WasDown && !g.Tracker.Active && g.Chord.ModifiersMatch(held))
                 {
-                    if (gate == null)
+                    if (context == null) context = CurrentContext(out block);
+                    if (context == InputContext.None) Plugin.Debug("binding " + g.Chord + " pressed but not armed: " + block);
+                    else if (!g.Chord.WorksIn(context.Value)) Plugin.Debug("binding " + g.Chord + " pressed but not armed: left and right mouse bindings work on the map only");
+                    else
                     {
-                        string block = GateBlock();
-                        gate = block == null;
-                        if (block != null) Plugin.Debug("binding " + g.Chord + " pressed but not armed: " + block);
+                        armed = true;
+                        pressContext[g] = context.Value;
                     }
-                    armed = gate.Value;
                 }
                 PressEvent e = g.Tracker.Update(down, armed, now, delay);
                 PingAction? action = g.ActionFor(e);
-                if (action.HasValue) Run(action.Value);
+                if (action.HasValue) Run(action.Value, pressContext.TryGetValue(g, out InputContext c) ? c : InputContext.Map);
             }
         }
 
@@ -83,20 +106,20 @@ namespace NOPings.Game
         internal static void Reset()
         {
             foreach (BindingGroup g in groups) g.Tracker.Reset();
+            pressContext.Clear();
         }
 
         /// <summary>
         /// True while the game's own reaction to this game action must not fire: a press of it is owned, or it is being
-        /// pressed right now with a binding's modifiers on the open map (this frame's press may not have reached the
-        /// tracker yet when game code runs first).
+        /// pressed right now with a binding's modifiers where that binding counts (this frame's press may not have reached
+        /// the tracker yet when game code runs first).
         /// </summary>
         internal static bool OwnsAction(string actionName)
         {
             foreach (BindingGroup g in groups)
             {
                 if (g.Chord.Kind != TriggerKind.GameAction || !string.Equals(g.Chord.Trigger, actionName, StringComparison.OrdinalIgnoreCase)) continue;
-                if (g.Tracker.Owned) return true;
-                if (!g.Tracker.WasDown && IsDown(g.Chord) && g.Chord.ModifiersMatch(HeldModifiers()) && GateOpen()) return true;
+                if (OwnsNow(g)) return true;
             }
             return false;
         }
@@ -107,20 +130,26 @@ namespace NOPings.Game
             foreach (BindingGroup g in groups)
             {
                 if (g.Chord.Kind != TriggerKind.Mouse || g.Chord.MouseButton != button) continue;
-                if (g.Tracker.Owned) return true;
-                if (!g.Tracker.WasDown && IsDown(g.Chord) && g.Chord.ModifiersMatch(HeldModifiers()) && GateOpen()) return true;
+                if (OwnsNow(g)) return true;
             }
             return false;
         }
 
-        private static void Run(PingAction action)
+        private static bool OwnsNow(BindingGroup g)
         {
-            Plugin.Debug("binding fired: " + action);
+            if (g.Tracker.Owned) return true;
+            if (g.Tracker.WasDown || !IsDown(g.Chord) || !g.Chord.ModifiersMatch(HeldModifiers())) return false;
+            return g.Chord.WorksIn(CurrentContext(out _));
+        }
+
+        private static void Run(PingAction action, InputContext context)
+        {
+            Plugin.Debug("binding fired: " + action + " (" + context + ")");
             switch (action)
             {
                 // The game's target select and deselect sounds, only when something happened (as the game does).
                 case PingAction.Ping:
-                    if (PingHere()) Sounds.Play(PingSound.Ping);
+                    if (context == InputContext.Cockpit ? PingInCockpit() : PingOnMap()) Sounds.Play(PingSound.Ping);
                     break;
                 case PingAction.UnpingLast:
                     if (PingService.UnpingLast()) Sounds.Play(PingSound.UnpingLast);
@@ -131,21 +160,33 @@ namespace NOPings.Game
             }
         }
 
-        /// <summary>Pings what is under the cursor; true when a ping was placed.</summary>
-        private static bool PingHere()
+        /// <summary>Pings what is under the cursor on the map; true when a ping was placed.</summary>
+        private static bool PingOnMap()
         {
             DynamicMap map = DynamicMap.i;
             if (map == null) return false;
             HoverTarget hover = HoverPick.Pick(map, out Unit unit, out GlobalPosition ground);
+            return Place(hover, unit, ground, "map");
+        }
+
+        /// <summary>Pings what the game's target select would pick in the cockpit, else the ground in view.</summary>
+        private static bool PingInCockpit()
+        {
+            HoverTarget hover = CockpitPick.Pick(out Unit unit, out GlobalPosition ground, out string how);
+            return Place(hover, unit, ground, "cockpit, " + how);
+        }
+
+        private static bool Place(HoverTarget hover, Unit unit, GlobalPosition ground, string where)
+        {
             PingKind kind = PingRules.KindFor(hover);
-            Plugin.Debug("ping: hover " + hover + (unit != null ? " (" + unit.unitName + ", id " + unit.persistentID.Id + ")" : "") + " -> " + kind);
+            Plugin.Debug("ping (" + where + "): " + hover + (unit != null ? " (" + unit.unitName + ", id " + unit.persistentID.Id + ")" : "") + " -> " + kind);
             switch (kind)
             {
                 case PingKind.Ground:
                     return PingService.PlaceOwn(PingKind.Ground, ground, 0);
                 case PingKind.Target:
                     FactionHQ hq = GameContext.LocalHQ;
-                    GlobalPosition at = hq != null && hq.TryGetKnownPosition(unit, out GlobalPosition known) ? known : ground;
+                    GlobalPosition at = hq != null && hq.TryGetKnownPosition(unit, out GlobalPosition known) ? known : unit.GlobalPosition();
                     return PingService.PlaceOwn(PingKind.Target, at, unit.persistentID.Id);
                 case PingKind.Wingman:
                 case PingKind.Follow:
@@ -156,21 +197,37 @@ namespace NOPings.Game
             }
         }
 
-        /// <summary>The map is ready for a ping: maximized, cursor on the map itself, nobody typing, no menu.</summary>
-        internal static bool GateOpen() => GateBlock() == null;
-
-        /// <summary>Why a press would not count right now, or null when it would.</summary>
-        private static string GateBlock()
+        /// <summary>The context a press would count in right now.</summary>
+        internal static InputContext CurrentContext(out string block)
         {
-            if (!DynamicMap.mapMaximized) return "map not maximized";
-            DynamicMap map = DynamicMap.i;
-            if (map == null) return "no map";
-            if (!map.IsCursorInMapRectangle()) return "cursor outside the map";
-            if (NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField) return "typing in a text field";
-            if (CursorManager.GetFlag(CursorFlags.Chat)) return "chat open";
-            if (CursorManager.GetFlag(CursorFlags.GameMenu)) return "game menu open";
-            if (!CursorOverMap(map)) return "cursor over a panel above the map";
-            return null;
+            var s = new InputState
+            {
+                MapMaximized = DynamicMap.mapMaximized,
+                Typing = NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField,
+                ChatOpen = CursorManager.GetFlag(CursorFlags.Chat),
+                MenuOpen = CursorManager.GetFlag(CursorFlags.GameMenu),
+            };
+            if (s.MapMaximized)
+            {
+                DynamicMap map = DynamicMap.i;
+                s.HasMap = map != null;
+                s.CursorInMap = s.HasMap && map.IsCursorInMapRectangle();
+                // The UI raycast only when it can still matter.
+                s.CursorOnMapUi = s.CursorInMap && !s.Typing && !s.ChatOpen && !s.MenuOpen && CursorOverMap(map);
+            }
+            else
+            {
+                s.Flying = Flying();
+                s.FlightControls = GameManager.flightControlsEnabled;
+            }
+            return InputGate.Resolve(s, out block);
+        }
+
+        /// <summary>The local player flies: his aircraft exists, is alive, and is the one the combat HUD shows.</summary>
+        private static bool Flying()
+        {
+            if (!GameManager.GetLocalAircraft(out Aircraft aircraft) || aircraft == null || aircraft.disabled) return false;
+            return CombatHUD.i != null && CombatHUD.i.aircraft == aircraft;
         }
 
         /// <summary>The topmost UI element under the cursor belongs to the map (not to an open side panel above it).</summary>

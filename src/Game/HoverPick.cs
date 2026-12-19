@@ -10,6 +10,8 @@ namespace NOPings.Game
     // position is within 100 px of the mouse (squared distance below 10000) and whose image is a raycast target, and
     // clicks it if its GameObject is active. The game also skips units the target tab filters out
     // (TargetListSelector.CheckExclusions); a ping does not, the tab's filters are about selecting, not pinging.
+    // Classify sorts the picked unit by the local player's side (own aircraft, enemy, friendly player, friendly AI,
+    // ground); the cockpit pick uses it too.
     internal static class HoverPick
     {
         private const float PickRadiusSquared = 10000f;
@@ -26,15 +28,24 @@ namespace NOPings.Game
             FactionHQ localHq = GameContext.LocalHQ;
             if (localHq == null) return HoverTarget.Nothing;
             unit = NearestUnit(map);
-            if (unit == null) return HoverTarget.Ground;
+            HoverTarget hover = Classify(unit, localHq);
+            if (hover == HoverTarget.Ground) unit = null;
+            return hover;
+        }
+
+        /// <summary>
+        /// What a unit is to the local player, for <see cref="PingRules.KindFor"/>: his own aircraft, an enemy, a friendly
+        /// player (an aircraft with a player), friendly AI; no unit or a unit without a side counts as ground. Shared by
+        /// the map pick and the cockpit pick.
+        /// </summary>
+        internal static HoverTarget Classify(Unit unit, FactionHQ localHq)
+        {
+            if (unit == null || localHq == null) return HoverTarget.Ground;
             if (unit == GameContext.LocalAircraft) return HoverTarget.Self;
-            FactionMode mode = DynamicMap.GetFactionMode(unit.NetworkHQ);
-            if (mode == FactionMode.Enemy) return HoverTarget.EnemyUnit;
-            if (mode == FactionMode.Friendly)
-                return unit is Aircraft aircraft && aircraft.Player != null ? HoverTarget.FriendlyPlayer : HoverTarget.FriendlyAiUnit;
-            // A neutral unit (no side): mark the ground there.
-            unit = null;
-            return HoverTarget.Ground;
+            FactionHQ hq = unit.NetworkHQ;
+            if (hq == null) return HoverTarget.Ground;
+            if (hq != localHq) return HoverTarget.EnemyUnit;
+            return unit is Aircraft aircraft && aircraft.Player != null ? HoverTarget.FriendlyPlayer : HoverTarget.FriendlyAiUnit;
         }
 
         private static Unit NearestUnit(DynamicMap map)

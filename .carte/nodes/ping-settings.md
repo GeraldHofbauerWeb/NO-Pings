@@ -9,7 +9,7 @@ anchors:
     hash: sha256:c9cffdaf87df65af
     quote: internal static class SettingsTab
 tags: [client]
-updated: 2026-12-19T23:49:08Z
+updated: 2026-12-19T23:49:30Z
 author: claude
 ---
 
@@ -23,3 +23,5 @@ On the first free left button (index 3 to 5). A copy of the HUD tab's screen, cl
 
 ## Why
 Gerry (2026-12-20): "bindings should be in the control settings, not shown here; two tabs: Pings [default] and Settings, where you set what is shown and also the duration" (his words).
+
+**0.2.3:** the page tabs got a size of their own (before, a sprite-less image in the layout had no height, so "Settings" could not be clicked); the active one is filled in the on colour. The settings page explains the Ping modifier.

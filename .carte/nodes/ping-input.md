@@ -1,17 +1,31 @@
 ---
 kind: class
 title: PingInput
-summary: Reads the bindings each frame (several per action), decides map or cockpit at the press, runs ping, unping last and clear all; tells the patches when the mod owns an input.
+summary: Reads the bindings each frame (the game's controls settings via the Ping modifier and direct actions, plus the config combinations), decides map or cockpit at the press, runs ping, unping last and clear all; tells the patches when the mod owns an input.
 anchors:
   - path: src/Game/PingInput.cs
     symbol: PingInput
-    lines: [22, 275]
-    hash: sha256:18df7efe8eed92db
+    lines: [22, 287]
+    hash: sha256:236838d4c066d1f3
     quote: internal static class PingInput
 tags: [client]
-updated: 2026-12-19T22:55:29Z
+updated: 2026-12-19T23:24:02Z
 author: claude
 ---
+
+Anchors now:
+  src/Game/PingInput.cs PingInput: changed 22-275
+Relations:
+  <- reads input-patches [input-patches.reads.ping-input]: OwnsAction and OwnsMouse decide whether the game's reaction is skipped.
+  -> calls ping-service [ping-input.calls.ping-service]: Place, unping last, clear all.
+  -> uses binding [ping-input.uses.binding]: Parses the config texts.
+  -> uses chord-tracker [ping-input.uses.chord-tracker]: One tracker per chord decides short and hold.
+  -> uses cockpit-pick [ping-input.uses.cockpit-pick]: What a cockpit ping marks.
+  -> uses hover-pick [ping-input.uses.hover-pick]: What is under the cursor when the ping binding fires.
+  -> uses input-gate [ping-input.uses.input-gate]: Map or cockpit at the press, with the refusal reason.
+  -> uses ping-rules [ping-input.uses.ping-rules]: Hover target to ping kind.
+  <- calls plugin [plugin.calls.ping-input]: EarlyDriver: reads the bindings every frame, before the game's scripts.
+  <- configures plugin [plugin.configures.ping-input]: The three binding texts; rebuilt when they change.
 
 ## What
 - Each config text may list several bindings, separated by ','. Defaults: ping `Alt+Select, Alt+Mouse0`, unping last `Alt+Cancel`, clear all `Alt+Cancel:hold`.
@@ -28,3 +42,5 @@ author: claude
 
 ## Why
 Gerry (2026-12-20): the controls are not map-only; Alt+Select also pings in the cockpit, Alt+left click on the map.
+
+**Keys in the game's controls (2026-12-20):** `Mod` in a binding text is the "Ping modifier" action from [RewiredActions](../nodes/rewired-actions.md) (the Alt keys if the actions are missing); the direct actions "Ping", "Unping last", "Clear all pings" are bindings of their own.

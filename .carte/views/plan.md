@@ -15,11 +15,11 @@ links:
   P4b: ping-api
   NOC: no-commander
   PLAN: plan
-updated: 2026-12-19T22:55:47Z
+updated: 2026-12-19T23:24:02Z
 author: claude
 ---
 
-Source: [the plan](../nodes/plan.md) (`docs/plan.md`). Status 2026-12-20: phase 1 is built (0.2.0); Gerry's first solo test worked on the map; the controls now reach into the cockpit (decision 14).
+Source: [the plan](../nodes/plan.md) (`docs/plan.md`). Status 2026-12-20: phase 1 is built (0.2.0); Gerry's first solo test worked on the map; the controls now reach into the cockpit (decision 14); 0.2.2 moves the keys into the game's controls settings and splits the PNG tab into Pings and Settings (decisions 15-17).
 
 ```mermaid
 flowchart LR
@@ -56,4 +56,7 @@ flowchart LR
 | 12 | Relay-only | Open: Steam's default applies; forcing relays needs a global Steam setting |
 | 13 | Sounds | The game's target select, deselect and deselect-all sounds for ping, unping last and clear all (Gerry) |
 | 14 | Controls | Not map-only: Alt+Select also pings in the cockpit (the game's target-select pick, else the ground point in view); Alt+left click pings on the map; left/right mouse bindings act on the map only (Gerry) |
+| 15 | Where the keys are set | The game's own controls settings, category NO-Pings: Ping modifier (Left/Right Alt) with Select and Cancel, plus optional direct keys (Gerry) |
+| 16 | PNG tab | Two pages: Pings (default) and Settings (what shows, lifetimes, pings per player, sounds) (Gerry) |
+| 17 | Lifetime | One lifetime per kind for every ping, own ones included; changes apply to existing pings (Gerry) |
 | - | Readable chat callout as a fallback | Idea, waits for Seb's approval |

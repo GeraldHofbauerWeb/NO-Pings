@@ -25,10 +25,15 @@ map and in the cockpit.
   - which key pings.
 - **Measuring line:** click, draw, click; shows km and nm.
 - **Stale contacts:** contacts that are no longer observed get the spectator (faction) colours on the map.
-- **Bindings** (Gerry, 2026-12-19 and 2026-12-20), each customizable, several per action separated by ',':
-  - ping: `Alt+Select, Alt+Mouse0`;
-  - unping your last ping: `Alt+Cancel`, a short press;
-  - clear all your pings: `Alt+Cancel:hold`.
+- **Bindings** (Gerry, 2026-12-19 and 2026-12-20), set in the game's own controls settings (Controls > Edit bindings >
+  NO-Pings): a "Ping modifier" (default Left or Right Alt) held with the game's own actions, plus optional direct keys
+  "Ping", "Unping last" and "Clear all pings" (unbound by default):
+  - ping: modifier + `Select`, or modifier + left click on the map;
+  - unping your last ping: modifier + `Cancel`, a short press;
+  - clear all your pings: modifier + `Cancel`, held.
+
+  The BepInEx config still holds the combinations (`Mod+Select, Mod+Mouse0`, `Mod+Cancel`, `Mod+Cancel:hold`, `Mod` being
+  the modifier), for players who want fixed keys instead.
 
   A press counts on the open map (cursor on the map) or in the cockpit (flying, map closed). On the map a ping marks what
   is under the cursor; in the cockpit what the game's own Target Select would pick near the target designator, else the
@@ -41,8 +46,11 @@ map and in the cockpit.
   keyboard key or a mouse button, each with modifiers, works too. The format is parsed in `Core/Binding.cs`. While the
   modifier is held, the game's own select and deselect (`ExtraUiInput.Update` → `CombatHUD.DeselectLast`/`DeselectAll`,
   the map's `SelectFromMap` and icon click, the cockpit's `CombatHUD.TargetSelect`) must not fire.
-- **Settings on the map** (Gerry, 2026-12-19):
-  - which ping types show; on by default: mission targets, accepted requests, objectives, player pings;
+- **Settings on the map** (Gerry, 2026-12-19 and 2026-12-20), the "PNG" tab with two pages:
+  - "Pings", the page it opens on: the active pings (kind, sender, distance, time left), a click centres the map, own
+    pings can be removed one by one, "Clear my pings";
+  - "Settings": which ping types show (on by default: mission targets, accepted requests, objectives, player pings), the
+    lifetimes of ground pings and target designations, the pings per player, the sounds;
   - the friends list and friend requests;
   - each friend's colour: a default made from the Steam ID, adjustable.
 
@@ -133,7 +141,12 @@ are not affected.
   the side's tracked contacts, within 100 px of the target designator, best by the game's `AssessUnitPriority`, never
   the own aircraft. Without one, the ground where the view ray meets the terrain or the sea, at most 40 km away.
 - **Map, cockpit, tab:** markers under `iconLayer`; a screen-space overlay with edge arrows and km/nm; the "PNG" tab on
-  the first free left side-panel button (a stripped copy of the HUD tab).
+  the first free left side-panel button (a stripped copy of the HUD tab) with the pages "Pings" (`SetMapTarget` on a
+  click, as the game's objective list) and "Settings" (toggles and steppers, stored in the BepInEx config).
+- **Controls in the game's settings:** a prefix on `MainMenuResourceLoader.CreateRewiredInstance` adds the action
+  category "NO-Pings" with four actions (fixed ids from 4096) to the Rewired prefab's data before Rewired starts, and the
+  category to the ControlMapper mapping set that shows `Select`. The game's save keeps the player's keys; its loader adds
+  the defaults of actions new since the last save; "Restore defaults" brings Left/Right Alt back.
 - **Assumptions for Gerry and Seb** (config values, see the table): ground pings 90 s, target designations 300 s, at most
   5 per player; own pings always show, even with player pings switched off; a designation goes when its target is
   destroyed; a binding without a hold partner fires on the press, one with a hold partner on the release.
@@ -163,9 +176,12 @@ are not affected.
 | 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
 | 7 | Pings in the round log and AARs | Open, Seb decides |
 | 8 | Bindings | `Alt+Select` = ping, `Alt+Cancel` = unping last, `Alt+Cancel:hold` = clear all; game action, key or mouse button, all customizable (Gerry); several per action since decision 14 |
-| 9 | Ping lifetimes and cap | Assumed: ground 90 s, target 300 s, 5 per player; config values. Open, Gerry and Seb confirm |
+| 9 | Ping lifetimes and cap | Assumed defaults: ground 90 s, target 300 s, 5 per player; adjustable on the PNG tab's settings page (decision 16). Open, Gerry and Seb confirm the defaults |
 | 10 | Own pings with player pings off | Assumed: own pings still show. Open, Gerry and Seb confirm |
 | 11 | Designated target destroyed | Assumed: the designation goes on every client. Open, Gerry and Seb confirm |
 | 12 | Relay-only for player pings | Open: Steam's default (direct only between Steam friends, as far as known); forcing relays needs a global Steam setting that also affects the game's server link |
 | 13 | Sounds | Ping, unping last and clear all play the game's own target select, deselect and deselect-all sounds; switch `Sound.PingSounds` (Gerry, 2026-12-20) |
 | 14 | Controls | Not map-only: Alt+Select also pings in the cockpit (the game's target-select pick, else the ground point in view); Alt+left click pings on the map; left/right mouse bindings act on the map only (Gerry, 2026-12-20) |
+| 15 | Where the keys are set | In the game's own controls settings, category NO-Pings: a "Ping modifier" action (default Left/Right Alt) with the game's Select and Cancel, plus optional direct "Ping", "Unping last", "Clear all pings"; not on the PNG tab (Gerry, 2026-12-20) |
+| 16 | PNG tab | Two pages: "Pings" (default; the active pings, centre the map, remove own) and "Settings" (what shows, lifetimes, pings per player, sounds) (Gerry, 2026-12-20) |
+| 17 | Lifetime | One lifetime per kind for every ping on a client, own ones included; a change applies to the pings already there (Gerry, 2026-12-20) |

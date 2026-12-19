@@ -6,7 +6,8 @@ research against game 0.35 (build 7890779edb9c).
 
 ## What the mod does
 
-All input happens on the in-game map. Pings and waypoints show on the map and in the cockpit.
+Input happens on the in-game map and, for pings, in the cockpit too (Gerry, 2026-12-20). Pings and waypoints show on the
+map and in the cockpit.
 
 - **Ping key, by what is under the cursor:**
   - empty ground pings the team;
@@ -24,17 +25,22 @@ All input happens on the in-game map. Pings and waypoints show on the map and in
   - which key pings.
 - **Measuring line:** click, draw, click; shows km and nm.
 - **Stale contacts:** contacts that are no longer observed get the spectator (faction) colours on the map.
-- **Bindings** (Gerry, 2026-12-19), each customizable:
-  - ping: `Alt+Select`;
+- **Bindings** (Gerry, 2026-12-19 and 2026-12-20), each customizable, several per action separated by ',':
+  - ping: `Alt+Select, Alt+Mouse0`;
   - unping your last ping: `Alt+Cancel`, a short press;
   - clear all your pings: `Alt+Cancel:hold`.
+
+  A press counts on the open map (cursor on the map) or in the cockpit (flying, map closed). On the map a ping marks what
+  is under the cursor; in the cockpit what the game's own Target Select would pick near the target designator, else the
+  ground point in view. Bindings on the left or right mouse button act on the map only, because those buttons are Fire
+  and Free Look in the cockpit.
 
   `Select` and `Cancel` are the game's own actions ("Target Select" and "Target Cancel" in its controls menu). So the
   pings follow the player's game bindings, and the scheme mirrors the game, where a short Cancel deselects the last
   target and a held one deselects all. The hold time is the player's own press delay (`PlayerSettings.pressDelay`). A
   keyboard key or a mouse button, each with modifiers, works too. The format is parsed in `Core/Binding.cs`. While the
   modifier is held, the game's own select and deselect (`ExtraUiInput.Update` → `CombatHUD.DeselectLast`/`DeselectAll`,
-  the map's `SelectFromMap`) must not fire.
+  the map's `SelectFromMap` and icon click, the cockpit's `CombatHUD.TargetSelect`) must not fire.
 - **Settings on the map** (Gerry, 2026-12-19):
   - which ping types show; on by default: mission targets, accepted requests, objectives, player pings;
   - the friends list and friend requests;
@@ -118,9 +124,14 @@ are not affected.
   versus hold), `PeerRoster` (hello back-off), `RateLimiter`, `PingLook`, `ScreenEdge`.
 - **Steam transport:** `SteamNetworkingMessages` on channel `0x4E4F50`. Hello to every teammate after 0, 3, 7, 20 and
   60 s, then silent; whoever answers gets the own active pings. Pings carry their age, not a time stamp.
-- **Input:** armed only on the maximized map with the cursor on the map itself (not on a side panel) and nobody typing.
-  While a press is owned, the game's map click (`UnitMapIcon`/`AirbaseMapIcon.ClickIcon`), `CombatHUD.TargetSelect`
-  and the Cancel reactions inside `ExtraUiInput.Update` are skipped.
+- **Input:** armed on the maximized map with the cursor on the map itself (not on a side panel), or in the cockpit (the
+  local aircraft alive and shown by `CombatHUD`, `GameManager.flightControlsEnabled`); never while typing, with the chat
+  or the game menu open. Left and right mouse bindings only on the map. While a press is owned, the game's map click
+  (`UnitMapIcon`/`AirbaseMapIcon.ClickIcon`), `CombatHUD.TargetSelect` and the Cancel reactions inside
+  `ExtraUiInput.Update` are skipped.
+- **Cockpit pick:** as `CombatHUD.TargetSelect` does it: HUD markers (legacy) or the physical HUD's active markers, else
+  the side's tracked contacts, within 100 px of the target designator, best by the game's `AssessUnitPriority`, never
+  the own aircraft. Without one, the ground where the view ray meets the terrain or the sea, at most 40 km away.
 - **Map, cockpit, tab:** markers under `iconLayer`; a screen-space overlay with edge arrows and km/nm; the "PNG" tab on
   the first free left side-panel button (a stripped copy of the HUD tab).
 - **Assumptions for Gerry and Seb** (config values, see the table): ground pings 90 s, target designations 300 s, at most
@@ -151,9 +162,10 @@ are not affected.
 | 6a | Commander markers | Mission targets, objectives, accepted requests; no free marker tool; each type switchable on the client (Gerry) |
 | 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
 | 7 | Pings in the round log and AARs | Open, Seb decides |
-| 8 | Bindings | `Alt+Select` = ping, `Alt+Cancel` = unping last, `Alt+Cancel:hold` = clear all; game action, key or mouse button, all customizable (Gerry) |
-| 13 | Sounds | Ping, unping last and clear all play the game's own target select, deselect and deselect-all sounds; switch `Sound.PingSounds` (Gerry, 2026-12-20) |
+| 8 | Bindings | `Alt+Select` = ping, `Alt+Cancel` = unping last, `Alt+Cancel:hold` = clear all; game action, key or mouse button, all customizable (Gerry); several per action since decision 14 |
 | 9 | Ping lifetimes and cap | Assumed: ground 90 s, target 300 s, 5 per player; config values. Open, Gerry and Seb confirm |
 | 10 | Own pings with player pings off | Assumed: own pings still show. Open, Gerry and Seb confirm |
 | 11 | Designated target destroyed | Assumed: the designation goes on every client. Open, Gerry and Seb confirm |
 | 12 | Relay-only for player pings | Open: Steam's default (direct only between Steam friends, as far as known); forcing relays needs a global Steam setting that also affects the game's server link |
+| 13 | Sounds | Ping, unping last and clear all play the game's own target select, deselect and deselect-all sounds; switch `Sound.PingSounds` (Gerry, 2026-12-20) |
+| 14 | Controls | Not map-only: Alt+Select also pings in the cockpit (the game's target-select pick, else the ground point in view); Alt+left click pings on the map; left/right mouse bindings act on the map only (Gerry, 2026-12-20) |

@@ -15,11 +15,11 @@ links:
   P4b: ping-api
   NOC: no-commander
   PLAN: plan
-updated: 2026-12-19T22:26:13Z
+updated: 2026-12-19T22:55:47Z
 author: claude
 ---
 
-Source: [the plan](../nodes/plan.md) (`docs/plan.md`). Status 2026-12-20: phase 1 is built on `feat/phase-1` (0.2.0) and waits for the in-game test with Gerry and Seb.
+Source: [the plan](../nodes/plan.md) (`docs/plan.md`). Status 2026-12-20: phase 1 is built (0.2.0); Gerry's first solo test worked on the map; the controls now reach into the cockpit (decision 14).
 
 ```mermaid
 flowchart LR
@@ -54,4 +54,6 @@ flowchart LR
 | 10 | Own pings with player pings off | Assumed: still shown; open |
 | 11 | Destroyed target | Assumed: the designation goes; open |
 | 12 | Relay-only | Open: Steam's default applies; forcing relays needs a global Steam setting |
+| 13 | Sounds | The game's target select, deselect and deselect-all sounds for ping, unping last and clear all (Gerry) |
+| 14 | Controls | Not map-only: Alt+Select also pings in the cockpit (the game's target-select pick, else the ground point in view); Alt+left click pings on the map; left/right mouse bindings act on the map only (Gerry) |
 | - | Readable chat callout as a fallback | Idea, waits for Seb's approval |

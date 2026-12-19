@@ -1,6 +1,5 @@
 using BepInEx;
 using BepInEx.Configuration;
-using UnityEngine;
 
 namespace NOPings
 {
@@ -12,21 +11,26 @@ namespace NOPings
     public class Plugin : BaseUnityPlugin
     {
         internal static BepInEx.Logging.ManualLogSource Log;
-        internal static ConfigEntry<KeyboardShortcut> PingKey;
-        internal static ConfigEntry<KeyboardShortcut> CancelKey;
+        internal static ConfigEntry<string> PingBinding;
+        internal static ConfigEntry<string> UnpingLastBinding;
+        internal static ConfigEntry<string> ClearAllBinding;
         internal static ConfigEntry<bool> DebugOutput;
         internal static ConfigEntry<bool> RuntimeDump;
 
         private void Awake()
         {
             Log = Logger;
-            // Defaults are placeholders until the runtime check of which mouse buttons the game leaves free.
-            PingKey = Config.Bind("Bindings", "Ping", new KeyboardShortcut(KeyCode.Mouse2),
-                "Ping what is under the cursor on the map: ground pings your team, an enemy is designated, a friendly " +
-                "player is asked to become your wingman, your own aircraft sets a follow waypoint. A key or mouse button, " +
-                "optionally with modifiers.");
-            CancelKey = Config.Bind("Bindings", "CancelAll", new KeyboardShortcut(KeyCode.Mouse2, KeyCode.LeftControl),
-                "Removes all your pings.");
+            // Gerry (2026-12-19): a modifier plus the game's own select/deselect actions by default, so the pings follow
+            // the player's game bindings; a keyboard key or a mouse button works as well. Format: modifiers and one trigger
+            // joined by '+' (see Core/Binding.cs). The deselect action names are placeholders until the runtime dump shows
+            // the game's names.
+            const string format = " Format: modifiers (Alt, Ctrl, Shift) and one trigger, joined by '+': a game action (\"Alt+Select\"), " +
+                "a key (\"Ctrl+P\") or a mouse button (\"Alt+Mouse2\").";
+            PingBinding = Config.Bind("Bindings", "Ping", "Alt+Select",
+                "Ping what is under the cursor on the map: ground pings your team, an enemy is designated, a friendly player " +
+                "gets a friend request, your own aircraft sets a follow waypoint." + format);
+            UnpingLastBinding = Config.Bind("Bindings", "UnpingLast", "Alt+Deselect", "Removes your last ping." + format);
+            ClearAllBinding = Config.Bind("Bindings", "ClearAll", "Alt+Deselect All", "Removes all your pings." + format);
             DebugOutput = Config.Bind("Debug", "DebugOutput", false, "Logs what the mod sends and receives.");
             RuntimeDump = Config.Bind("Debug", "RuntimeDump", true,
                 "Once per game start, when the map is first maximized: writes the map's UI layout, its side panels, the faction " +

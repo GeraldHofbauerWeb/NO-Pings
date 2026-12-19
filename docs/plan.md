@@ -23,7 +23,15 @@ All input happens on the in-game map. Pings and waypoints show on the map and in
   - which key pings.
 - **Measuring line:** click, draw, click; shows km and nm.
 - **Stale contacts:** contacts that are no longer observed get the spectator (faction) colours on the map.
-- **Bindings:** a key or mouse button with modifiers, in the BepInEx config.
+- **Bindings** (Gerry, 2026-12-19), each customizable:
+  - ping: `Alt` + the game's select action;
+  - unping your last ping: `Alt` + the deselect action;
+  - clear all your pings: `Alt` + the "deselect all" action.
+
+  The default is a modifier plus a game action, so it follows the player's own game bindings. A keyboard key or a
+  mouse button, each with modifiers, works too. The format is parsed in `Core/Binding.cs`. While the modifier is held,
+  the game's own select/deselect on the map must not fire. The exact deselect action names come from the runtime
+  dump.
 - **Settings on the map** (Gerry, 2026-12-19):
   - which ping types show; on by default: mission targets, accepted requests, objectives, player pings;
   - the friends list and friend requests;
@@ -111,3 +119,4 @@ are not affected.
 | 6a | Commander markers | Mission targets, objectives, accepted requests; no free marker tool; each type switchable on the client (Gerry) |
 | 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
 | 7 | Pings in the round log and AARs | Open, Seb decides |
+| 8 | Bindings | `Alt` + select = ping, `Alt` + deselect = unping last, `Alt` + deselect all = clear all; game action, key or mouse button, all customizable (Gerry) |

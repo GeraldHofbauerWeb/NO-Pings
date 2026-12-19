@@ -1,11 +1,15 @@
+using System;
+using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine;
 
 namespace NOPings
 {
-    // Tactical pings and waypoints on the in-game map (Seb's spec, 2026-12-19); see docs/plan.md.
-    // Scaffold: the bindings and the debug switch exist, the map, HUD and transport parts follow
-    // phase by phase.
+    // Tactical pings on the in-game map (Seb's spec, 2026-12-19); see docs/plan.md.
+    // Phase 1: player pings (ground and target designations) over Steam between modded teammates, on the map and in
+    // the cockpit view, with the bindings, the suppression of the game's own select/deselect, and a settings tab.
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
     [BepInProcess("NuclearOption.exe")]
     public class Plugin : BaseUnityPlugin
@@ -14,12 +18,33 @@ namespace NOPings
         internal static ConfigEntry<string> PingBinding;
         internal static ConfigEntry<string> UnpingLastBinding;
         internal static ConfigEntry<string> ClearAllBinding;
+        internal static ConfigEntry<float> GroundLifetime;
+        internal static ConfigEntry<float> TargetLifetime;
+        internal static ConfigEntry<int> MaxPerPlayer;
+        internal static ConfigEntry<bool> ShowPlayerPings;
+        internal static ConfigEntry<bool> ShowMissionTargets;
+        internal static ConfigEntry<bool> ShowAcceptedRequests;
+        internal static ConfigEntry<bool> ShowObjectives;
         internal static ConfigEntry<bool> DebugOutput;
         internal static ConfigEntry<bool> RuntimeDump;
 
         private void Awake()
         {
             Log = Logger;
+            BindConfig();
+            Game.PingService.ApplyConfig();
+            Game.PingInput.Rebuild();
+            ApplyPatches();
+            var host = new GameObject("NO-Pings");
+            DontDestroyOnLoad(host);
+            host.hideFlags = HideFlags.HideAndDontSave;
+            host.AddComponent<Game.EarlyDriver>();
+            host.AddComponent<Game.LateDriver>();
+            Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} {MyPluginInfo.PLUGIN_VERSION} loaded.");
+        }
+
+        private void BindConfig()
+        {
             // Gerry (2026-12-19): a modifier plus the game's own select/deselect actions by default, so the pings follow
             // the player's game bindings; a keyboard key or a mouse button works as well. Format: modifiers and one trigger
             // joined by '+' (see Core/Binding.cs). The game's own actions (runtime dump, 2026-12-19): "Select" (Target Select)
@@ -33,13 +58,70 @@ namespace NOPings
                 "gets a friend request, your own aircraft sets a follow waypoint." + format);
             UnpingLastBinding = Config.Bind("Bindings", "UnpingLast", "Alt+Cancel", "Removes your last ping." + format);
             ClearAllBinding = Config.Bind("Bindings", "ClearAll", "Alt+Cancel:hold", "Removes all your pings." + format);
-            DebugOutput = Config.Bind("Debug", "DebugOutput", false, "Logs what the mod sends and receives.");
+
+            // Assumed defaults (2026-12-19), to be confirmed by Gerry and Seb.
+            GroundLifetime = Config.Bind("Pings", "GroundLifetime", (float)Core.PingLimits.DefaultGroundLifetime,
+                "Seconds a ground ping stays (5 to 3600). Applies to the pings you see, also other players' ones.");
+            TargetLifetime = Config.Bind("Pings", "TargetLifetime", (float)Core.PingLimits.DefaultTargetLifetime,
+                "Seconds a target designation stays unless removed or the target is destroyed (5 to 3600).");
+            MaxPerPlayer = Config.Bind("Pings", "MaxPerPlayer", Core.PingLimits.DefaultMaxPerSender,
+                "Active pings per player (1 to 20); a new one removes that player's oldest.");
+
+            ShowPlayerPings = Config.Bind("Display", "PlayerPings", true, "Show other players' pings (your own always show).");
+            ShowMissionTargets = Config.Bind("Display", "MissionTargets", true, "Show mission targets from the server (needs a server with NO-Pings).");
+            ShowAcceptedRequests = Config.Bind("Display", "AcceptedRequests", true, "Show accepted requests from the server (needs a server with NO-Pings).");
+            ShowObjectives = Config.Bind("Display", "Objectives", true, "Show objectives from the server (needs a server with NO-Pings).");
+
+            DebugOutput = Config.Bind("Debug", "DebugOutput", false, "Logs what the mod sends, receives and rejects, and what the bindings do.");
             RuntimeDump = Config.Bind("Debug", "RuntimeDump", false,
                 "Once per game start, when the map is first maximized: writes the map's UI layout, its side panels, the faction " +
                 "colours and the mouse bindings to BepInEx/NO-Pings-dump.txt, plus a screenshot NO-Pings-map.png (phase 0).");
-            Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} {MyPluginInfo.PLUGIN_VERSION} loaded (scaffold).");
+
+            foreach (ConfigEntry<string> b in new[] { PingBinding, UnpingLastBinding, ClearAllBinding })
+                b.SettingChanged += (_, __) =>
+                {
+                    Game.PingInput.Rebuild();
+                    Game.SettingsTab.Refresh();
+                };
+            EventHandler apply = (_, __) =>
+            {
+                Game.PingService.ApplyConfig();
+                Game.SettingsTab.Refresh();
+            };
+            GroundLifetime.SettingChanged += apply;
+            TargetLifetime.SettingChanged += apply;
+            MaxPerPlayer.SettingChanged += apply;
+            foreach (ConfigEntry<bool> d in new[] { ShowPlayerPings, ShowMissionTargets, ShowAcceptedRequests, ShowObjectives })
+                d.SettingChanged += apply;
         }
 
-        private void Update() => Game.RuntimeDump.Tick(this);
+        // Each patch class on its own, so one that no longer finds its target after a game update costs only itself.
+        private static void ApplyPatches()
+        {
+            var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
+            var classes = new List<Type>();
+            foreach (Type t in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
+                if (t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0) classes.Add(t);
+            int ok = 0;
+            foreach (Type t in classes)
+            {
+                try
+                {
+                    harmony.CreateClassProcessor(t).Patch();
+                    ok++;
+                }
+                catch (Exception e)
+                {
+                    Log.LogError("Patch " + t.Name + " failed: " + e.Message);
+                }
+            }
+            Log.LogInfo("Harmony: " + ok + " of " + classes.Count + " patches applied.");
+        }
+
+        /// <summary>Logs only with Debug.DebugOutput on.</summary>
+        internal static void Debug(string message)
+        {
+            if (DebugOutput != null && DebugOutput.Value) Log.LogInfo("[debug] " + message);
+        }
     }
 }

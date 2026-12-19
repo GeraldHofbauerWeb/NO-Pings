@@ -33,7 +33,15 @@ namespace NOPings.Core
 
         public PingLimits Limits { get; set; }
         public int Revision { get; private set; }
-        public int Count => bySender.Values.Sum(l => l.Count);
+        public int Count
+        {
+            get
+            {
+                int n = 0;
+                foreach (List<Ping> list in bySender.Values) n += list.Count;
+                return n;
+            }
+        }
 
         /// <param name="dropped">The sender's oldest ping when the new one exceeded the cap, otherwise null.</param>
         public AddResult Add(Ping ping, double now, out Ping dropped)

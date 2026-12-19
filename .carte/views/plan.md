@@ -15,15 +15,15 @@ links:
   P4b: ping-api
   NOC: no-commander
   PLAN: plan
-updated: 2026-12-19T21:48:27Z
+updated: 2026-12-19T21:54:09Z
 author: claude
 ---
 
-Source: [the plan](../nodes/plan.md) (`docs/plan.md`). Status 2026-12-20: the scaffold is built and runs in Gerry's game; phase 0 is waiting for the first map dump.
+Source: [the plan](../nodes/plan.md) (`docs/plan.md`). Status 2026-12-20: the scaffold runs in Gerry's game; phase 0 is done (WP tab bottom right, colours, the game's Select/Cancel actions). Next: phase 1.
 
 ```mermaid
 flowchart LR
-    P0["Phase 0<br/>Runtime UI dump<br/>(running)"]:::now --> P1["Phase 1<br/>Player pings over Steam<br/>on every server"]
+    P0["Phase 0<br/>Runtime UI dump<br/>(done)"] --> P1["Phase 1<br/>Player pings over Steam<br/>on every server"]:::now
     P1 --- P1b["Map layer"]
     P1 --- P1c["Cockpit overlay"]
     P1 --- P1d["Ping settings<br/>on the map"]
@@ -49,4 +49,5 @@ flowchart LR
 | 6a | Commander markers | Mission targets, objectives, accepted requests; each type switchable on the client (Gerry) |
 | 6b | Early tick, `/ffe pinged` | Open, Seb decides |
 | 7 | Round log and AARs | Open, Seb decides |
+| 8 | Bindings | `Alt+Select` ping, `Alt+Cancel` unping last, `Alt+Cancel:hold` clear all; key or mouse button possible (Gerry) |
 | - | Readable chat callout as a fallback | Idea, waits for Seb's approval |

@@ -41,6 +41,8 @@ public class BindingTests
     [InlineData("Alt")]
     [InlineData("Meta+Select")]
     [InlineData("Alt++Select")]
+    [InlineData("Alt+Cancel:long")]
+    [InlineData("Alt+Cancel:")]
     public void Malformed_IsNull(string text) => Assert.Null(Binding.Parse(text, IsKey));
 
     [Fact]
@@ -54,4 +56,15 @@ public class BindingTests
 
     [Fact]
     public void ToString_RoundTrips() => Assert.Equal("Alt+Ctrl+Mouse1", Binding.Parse("ctrl+alt+Mouse1", IsKey).ToString());
+
+    [Fact]
+    public void Hold_IsASuffix()
+    {
+        Binding b = Binding.Parse("Alt+Cancel:hold", IsKey);
+        Assert.True(b.Hold);
+        Assert.Equal("Cancel", b.Trigger);
+        Assert.Equal(TriggerKind.GameAction, b.Kind);
+        Assert.False(Binding.Parse("Alt+Cancel", IsKey).Hold);
+        Assert.Equal("Alt+Cancel:hold", b.ToString());
+    }
 }

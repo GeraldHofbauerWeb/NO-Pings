@@ -23,8 +23,9 @@ namespace NOPings.Core
     }
 
     /// <summary>
-    /// A binding as the config writes it: modifiers and one trigger, joined by '+'.
-    /// "Alt+Select" (game action), "Ctrl+P" (key), "Alt+Mouse2" (mouse button).
+    /// A binding as the config writes it: modifiers and one trigger, joined by '+', optionally ":hold".
+    /// "Alt+Select" (game action), "Ctrl+P" (key), "Alt+Mouse2" (mouse button), "Alt+Cancel:hold" (held for the
+    /// player's press delay, like the game's own "deselect all" on a held Cancel).
     /// Gerry (2026-12-19): the default is a modifier plus the game's select/deselect actions, and a keyboard
     /// key or a mouse button must work as well.
     /// </summary>
@@ -34,12 +35,15 @@ namespace NOPings.Core
         public TriggerKind Kind { get; }
         /// <summary>The action name, the KeyCode name or the mouse button number as text.</summary>
         public string Trigger { get; }
+        /// <summary>Fires when held for the press delay; otherwise on a short press (on release).</summary>
+        public bool Hold { get; }
 
-        private Binding(Modifiers modifiers, TriggerKind kind, string trigger)
+        private Binding(Modifiers modifiers, TriggerKind kind, string trigger, bool hold)
         {
             Modifiers = modifiers;
             Kind = kind;
             Trigger = trigger;
+            Hold = hold;
         }
 
         public int MouseButton => Kind == TriggerKind.Mouse ? int.Parse(Trigger.Substring(5)) : -1;
@@ -51,6 +55,14 @@ namespace NOPings.Core
         public static Binding Parse(string text, Func<string, bool> isKeyName)
         {
             if (string.IsNullOrWhiteSpace(text)) return null;
+            bool hold = false;
+            int colon = text.LastIndexOf(':');
+            if (colon >= 0)
+            {
+                if (!text.Substring(colon + 1).Trim().Equals("hold", StringComparison.OrdinalIgnoreCase)) return null;
+                hold = true;
+                text = text.Substring(0, colon);
+            }
             string[] parts = text.Split('+').Select(p => p.Trim()).ToArray();
             if (parts.Any(p => p.Length == 0)) return null;
             var modifiers = Modifiers.None;
@@ -62,9 +74,9 @@ namespace NOPings.Core
             }
             string trigger = parts[parts.Length - 1];
             if (ModifierOf(trigger) != Modifiers.None) return null;
-            if (IsMouse(trigger)) return new Binding(modifiers, TriggerKind.Mouse, "Mouse" + trigger.Substring(5));
-            if (isKeyName != null && isKeyName(trigger)) return new Binding(modifiers, TriggerKind.Key, trigger);
-            return new Binding(modifiers, TriggerKind.GameAction, trigger);
+            if (IsMouse(trigger)) return new Binding(modifiers, TriggerKind.Mouse, "Mouse" + trigger.Substring(5), hold);
+            if (isKeyName != null && isKeyName(trigger)) return new Binding(modifiers, TriggerKind.Key, trigger, hold);
+            return new Binding(modifiers, TriggerKind.GameAction, trigger, hold);
         }
 
         /// <summary>True when exactly these modifiers are held: Alt+Select must not fire on Ctrl+Alt+Select.</summary>
@@ -74,7 +86,7 @@ namespace NOPings.Core
         {
             string mods = string.Concat(new[] { Modifiers.Alt, Modifiers.Ctrl, Modifiers.Shift }
                 .Where(m => (Modifiers & m) != 0).Select(m => m + "+"));
-            return mods + Trigger;
+            return mods + Trigger + (Hold ? ":hold" : "");
         }
 
         private static Modifiers ModifierOf(string part)

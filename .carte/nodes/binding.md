@@ -1,25 +1,30 @@
 ---
 kind: class
 title: Binding
-summary: 'Parses a binding text: modifiers plus a game action, a key or a mouse button ("Alt+Select").'
+summary: 'Parses a binding text: modifiers plus a game action, a key or a mouse button, optionally held ("Alt+Cancel:hold").'
 anchors:
   - path: src/Core/Binding.cs
     symbol: Binding
-    lines: [31, 93]
-    hash: sha256:4640df78a1b9816f
+    lines: [32, 105]
+    hash: sha256:2e4ef588cf513cb1
     quote: public sealed class Binding
 tags: [core]
-updated: 2026-12-19T21:51:09Z
+updated: 2026-12-19T21:54:08Z
 author: claude
 ---
 
 ## What
-`Binding.Parse("Alt+Select", isKeyName)` gives the modifiers, the kind (game action, key or mouse button) and the trigger.
-- `Mouse0` to `Mouse6` are mouse buttons.
-- A name that `isKeyName` knows (in the game: a `UnityEngine.KeyCode`) is a key.
-- Anything else is one of the game's Rewired actions; spaces are allowed.
+`Binding.Parse("Alt+Cancel:hold", isKeyName)` gives the modifiers, the kind, the trigger and whether it fires on a hold.
+- **Kind:** `Mouse0` to `Mouse6` are mouse buttons; a name that `isKeyName` knows (in the game: a `UnityEngine.KeyCode`) is a key; anything else is one of the game's Rewired actions.
+- **Hold:** `:hold` fires after the player's press delay; without it, a short press fires.
+- **Modifiers:** `ModifiersMatch` demands exactly the bound ones, so Alt+Select does not fire on Ctrl+Alt+Select.
 
-`ModifiersMatch` demands exactly the bound modifiers, so Alt+Select does not fire on Ctrl+Alt+Select.
+## Defaults (Gerry, 2026-12-19)
+- `Alt+Select` pings.
+- `Alt+Cancel` removes the last ping.
+- `Alt+Cancel:hold` clears all your pings.
+
+This mirrors the game: its "Cancel" action (Target Cancel) deselects the last target on a short press and all on a hold (`ExtraUiInput.Update`, `GetButtonTimedPressDown("Cancel", PlayerSettings.pressDelay)`).
 
 ## Why
-Gerry (2026-12-19): by default `Alt` plus the game's select and deselect actions, so the pings follow the player's own game bindings; a keyboard key or a mouse button must work too. One text per action keeps that in one config line. Unity-free, so it is tested.
+The defaults follow the player's own game bindings; a keyboard key or a mouse button must work too. Unity-free, so it is tested.

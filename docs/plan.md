@@ -24,14 +24,16 @@ All input happens on the in-game map. Pings and waypoints show on the map and in
 - **Measuring line:** click, draw, click; shows km and nm.
 - **Stale contacts:** contacts that are no longer observed get the spectator (faction) colours on the map.
 - **Bindings** (Gerry, 2026-12-19), each customizable:
-  - ping: `Alt` + the game's select action;
-  - unping your last ping: `Alt` + the deselect action;
-  - clear all your pings: `Alt` + the "deselect all" action.
+  - ping: `Alt+Select`;
+  - unping your last ping: `Alt+Cancel`, a short press;
+  - clear all your pings: `Alt+Cancel:hold`.
 
-  The default is a modifier plus a game action, so it follows the player's own game bindings. A keyboard key or a
-  mouse button, each with modifiers, works too. The format is parsed in `Core/Binding.cs`. While the modifier is held,
-  the game's own select/deselect on the map must not fire. The exact deselect action names come from the runtime
-  dump.
+  `Select` and `Cancel` are the game's own actions ("Target Select" and "Target Cancel" in its controls menu). So the
+  pings follow the player's game bindings, and the scheme mirrors the game, where a short Cancel deselects the last
+  target and a held one deselects all. The hold time is the player's own press delay (`PlayerSettings.pressDelay`). A
+  keyboard key or a mouse button, each with modifiers, works too. The format is parsed in `Core/Binding.cs`. While the
+  modifier is held, the game's own select and deselect (`ExtraUiInput.Update` → `CombatHUD.DeselectLast`/`DeselectAll`,
+  the map's `SelectFromMap`) must not fire.
 - **Settings on the map** (Gerry, 2026-12-19):
   - which ping types show; on by default: mission targets, accepted requests, objectives, player pings;
   - the friends list and friend requests;
@@ -74,11 +76,20 @@ are not affected.
 - **Cockpit:** a screen-space overlay via `mainCamera.WorldToScreenPoint`, so it works in both HUD modes.
   `CombatHUD.HighlightMarker` can flash a designated target.
 - **Free information:** every client already receives teammates' selected targets (`RpcSetStationTargets`).
-- **Still open (runtime UI dump):**
-  - where "bottom right" sits on the map;
-  - spare `VirtualMFD` buttons;
-  - the faction colour values;
-  - which mouse buttons the game leaves free.
+## Phase 0 results (runtime dump, 2026-12-19, Gerry's game, 3440x1440)
+
+- **Side panels:**
+  - the left column holds PALA, MAP, HUD; the right column holds BDF, TGT, MIS;
+  - each column has three more buttons without a screen, shown as `-`;
+  - the **WP tab takes the bottom-right one** (`rightButtons[5]`), the spot in Seb's spec;
+  - the ping settings and friends can take a free left button.
+- **Colours** (spectator colours = `Faction.color`):
+  - Boscali `#A76BFF` (violet), Primeva `#FFB800` (orange);
+  - map icons: hostile `#FF4035`, friendly `#2AA3FF`, neutral `#808080`.
+  - Seb's "red becomes orange" holds for stale Primeva contacts; stale Boscali contacts turn violet.
+- **Input:**
+  - Gerry's mouse bindings: Target Select on mouse button 5, Target Cancel on mouse button 4;
+  - left mouse is Fire, right mouse Free Look, mouse button 3 is Camera Jump and Center View.
 
 ## NO-Commander
 
@@ -97,7 +108,7 @@ are not affected.
 
 ## Phases
 
-0. Runtime UI dump in the game (needs Gerry's go).
+0. Runtime UI dump in the game: done 2026-12-19 (results above).
 1. Player pings over Steam: map, cockpit, bindings, cancel, the settings on the map. These work on any server
    (decision 3).
 2. Friends: requests, colours from the Steam ID, waypoints and the follow waypoint for friends.
@@ -119,4 +130,4 @@ are not affected.
 | 6a | Commander markers | Mission targets, objectives, accepted requests; no free marker tool; each type switchable on the client (Gerry) |
 | 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
 | 7 | Pings in the round log and AARs | Open, Seb decides |
-| 8 | Bindings | `Alt` + select = ping, `Alt` + deselect = unping last, `Alt` + deselect all = clear all; game action, key or mouse button, all customizable (Gerry) |
+| 8 | Bindings | `Alt+Select` = ping, `Alt+Cancel` = unping last, `Alt+Cancel:hold` = clear all; game action, key or mouse button, all customizable (Gerry) |

@@ -25,6 +25,7 @@ namespace NOPings
         internal static ConfigEntry<bool> ShowMissionTargets;
         internal static ConfigEntry<bool> ShowAcceptedRequests;
         internal static ConfigEntry<bool> ShowObjectives;
+        internal static ConfigEntry<bool> PingSounds;
         internal static ConfigEntry<bool> DebugOutput;
         internal static ConfigEntry<bool> RuntimeDump;
 
@@ -72,6 +73,9 @@ namespace NOPings
             ShowAcceptedRequests = Config.Bind("Display", "AcceptedRequests", true, "Show accepted requests from the server (needs a server with NO-Pings).");
             ShowObjectives = Config.Bind("Display", "Objectives", true, "Show objectives from the server (needs a server with NO-Pings).");
 
+            PingSounds = Config.Bind("Sound", "PingSounds", true,
+                "Plays the game's own target sounds: the select sound on a ping, the deselect sound when you remove your last " +
+                "ping and the deselect-all sound when you clear all your pings (Gerry, 2026-12-20).");
             DebugOutput = Config.Bind("Debug", "DebugOutput", false, "Logs what the mod sends, receives and rejects, and what the bindings do.");
             RuntimeDump = Config.Bind("Debug", "RuntimeDump", false,
                 "Once per game start, when the map is first maximized: writes the map's UI layout, its side panels, the faction " +

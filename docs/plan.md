@@ -152,6 +152,7 @@ are not affected.
 | 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
 | 7 | Pings in the round log and AARs | Open, Seb decides |
 | 8 | Bindings | `Alt+Select` = ping, `Alt+Cancel` = unping last, `Alt+Cancel:hold` = clear all; game action, key or mouse button, all customizable (Gerry) |
+| 13 | Sounds | Ping, unping last and clear all play the game's own target select, deselect and deselect-all sounds; switch `Sound.PingSounds` (Gerry, 2026-12-20) |
 | 9 | Ping lifetimes and cap | Assumed: ground 90 s, target 300 s, 5 per player; config values. Open, Gerry and Seb confirm |
 | 10 | Own pings with player pings off | Assumed: own pings still show. Open, Gerry and Seb confirm |
 | 11 | Designated target destroyed | Assumed: the designation goes on every client. Open, Gerry and Seb confirm |

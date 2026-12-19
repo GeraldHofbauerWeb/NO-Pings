@@ -5,8 +5,8 @@ summary: "BepInEx entry point: config (bindings, lifetimes, display, debug), Har
 anchors:
   - path: src/Plugin.cs
     symbol: Plugin
-    lines: [15, 126]
-    hash: sha256:16c99aec3cfec2c2
+    lines: [15, 130]
+    hash: sha256:84d70b321a761ccd
     quote: "public class Plugin : BaseUnityPlugin"
   - path: src/Game/Drivers.cs
     symbol: EarlyDriver
@@ -14,9 +14,26 @@ anchors:
     hash: sha256:75611efb1935acdb
     quote: "internal sealed class EarlyDriver : MonoBehaviour"
 tags: [entry]
-updated: 2026-12-19T22:26:13Z
+updated: 2026-12-19T22:44:29Z
 author: claude
 ---
+
+Anchors now:
+  src/Plugin.cs Plugin: changed 15-126
+  src/Game/Drivers.cs EarlyDriver: ok 10-29
+Relations:
+  -> calls cockpit-overlay [plugin.calls.cockpit-overlay]: LateDriver: draws the cockpit markers after the camera moved.
+  -> calls map-layer [plugin.calls.map-layer]: LateDriver: draws the map markers.
+  -> calls ping-input [plugin.calls.ping-input]: EarlyDriver: reads the bindings every frame, before the game's scripts.
+  -> calls ping-service [plugin.calls.ping-service]: EarlyDriver: mission check and sweep every frame.
+  -> calls ping-settings [plugin.calls.ping-settings]: EarlyDriver: installs the tab late if needed, keeps its text current.
+  -> calls runtime-dump [plugin.calls.runtime-dump]: Update() lets the dump check whether the map is maximized.
+  -> calls steam-transport [plugin.calls.steam-transport]: EarlyDriver: roster, hellos, receive every frame.
+  -> configures map-layer [plugin.configures.map-layer]: The ping and cancel bindings.
+  -> configures ping-input [plugin.configures.ping-input]: The three binding texts; rebuilt when they change.
+  -> configures ping-service [plugin.configures.ping-service]: Lifetimes, cap and display toggles.
+  -> documents plan [plugin.documents.plan]: The plan describes what the plugin will grow into.
+  -> uses binding [plugin.uses.binding]: The Ping, UnpingLast and ClearAll config texts are bindings.
 
 ## What
 Config entries:
@@ -31,3 +48,5 @@ Harmony patches go class by class, so one that misses its target after a game up
 
 ## Why
 Running input early lets a binding own a press before the game's scripts read the same input. The defaults use the game's own Select and Cancel actions, so they follow the player's game bindings (Gerry, 2026-12-19).
+
+`Sound.PingSounds` (on by default) switches the ping sounds.

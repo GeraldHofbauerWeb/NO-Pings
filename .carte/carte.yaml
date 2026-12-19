@@ -1,0 +1,7 @@
+version: 1
+name: NO-Pings
+description: "BepInEx mod for Nuclear Option: pings, wingmen, waypoints and a measuring line on the in-game map; NO-Commander uses it for objectives."
+language: en
+relationTypes:
+  - id: intercepts
+    label: Interception

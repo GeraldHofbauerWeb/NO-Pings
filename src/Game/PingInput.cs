@@ -65,7 +65,12 @@ namespace NOPings.Game
                 bool armed = false;
                 if (down && !g.Tracker.WasDown && !g.Tracker.Active && g.Chord.ModifiersMatch(held))
                 {
-                    if (gate == null) gate = GateOpen();
+                    if (gate == null)
+                    {
+                        string block = GateBlock();
+                        gate = block == null;
+                        if (block != null) Plugin.Debug("binding " + g.Chord + " pressed but not armed: " + block);
+                    }
                     armed = gate.Value;
                 }
                 PressEvent e = g.Tracker.Update(down, armed, now, delay);
@@ -150,14 +155,20 @@ namespace NOPings.Game
         }
 
         /// <summary>The map is ready for a ping: maximized, cursor on the map itself, nobody typing, no menu.</summary>
-        internal static bool GateOpen()
+        internal static bool GateOpen() => GateBlock() == null;
+
+        /// <summary>Why a press would not count right now, or null when it would.</summary>
+        private static string GateBlock()
         {
-            if (!DynamicMap.mapMaximized) return false;
+            if (!DynamicMap.mapMaximized) return "map not maximized";
             DynamicMap map = DynamicMap.i;
-            if (map == null || !map.IsCursorInMapRectangle()) return false;
-            if (NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField) return false;
-            if (CursorManager.GetFlag(CursorFlags.Chat) || CursorManager.GetFlag(CursorFlags.GameMenu)) return false;
-            return CursorOverMap(map);
+            if (map == null) return "no map";
+            if (!map.IsCursorInMapRectangle()) return "cursor outside the map";
+            if (NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField) return "typing in a text field";
+            if (CursorManager.GetFlag(CursorFlags.Chat)) return "chat open";
+            if (CursorManager.GetFlag(CursorFlags.GameMenu)) return "game menu open";
+            if (!CursorOverMap(map)) return "cursor over a panel above the map";
+            return null;
         }
 
         /// <summary>The topmost UI element under the cursor belongs to the map (not to an open side panel above it).</summary>

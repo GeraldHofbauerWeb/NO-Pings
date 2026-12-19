@@ -1,6 +1,7 @@
 # NO-Pings: plan
 
-Status 2026-12-19: planning; the repo holds a scaffold that builds. Spec by Seb and Gerry (Discord, 2026-12-19),
+Status 2026-12-20: phase 1 is built (branch `feat/phase-1`, 0.2.0) and waits for the in-game test. Spec by Seb and
+Gerry (Discord, 2026-12-19),
 research against game 0.35 (build 7890779edb9c).
 
 ## What the mod does
@@ -53,7 +54,11 @@ are not affected.
   - The game already sets up the relay.
   - Teammates come from `UnitRegistry.playerLookupSteamId`.
   - The receiver checks the sender's team before it shows anything.
-  - Relay-only, so no IP addresses leak.
+  - Relayed or direct is Steam's choice, not the mod's: neither the game nor the mod sets any Steam networking config,
+    so the default applies (`P2P_Transport_ICE_Enable` = "use the player's Steam setting"). As far as known, Steam
+    then allows a direct connection, which shows both players each other's IP address, only between Steam friends.
+    Forcing relays would take a global setting that also changes the game's own server connection (open, phase 1
+    test: the debug log says per teammate whether the session is relayed or direct).
 - **Server path:** the server says hello first, and clients send only after that. A client then also sends a copy of
   each player ping to the server, so the commander and the web map see them.
 - **Friends** (wingmen) pair over Steam: mutual, several, kept as Steam IDs on each client, so they outlive rounds and
@@ -106,11 +111,27 @@ are not affected.
   - players' pings reach the commander as comms entries; an enemy designation carries the exact unit.
 - **Rules text** goes through the Playbook for Seb's review.
 
+## Phase 1 as built (2026-12-20)
+
+- **Core** (Unity-free, tested): `Ping`, `PingBook` (cap per player, lifetime per kind, remove-last, clear, sweep),
+  `PingWire` (one ASCII line, prefix `NOP1`, max 1000 bytes, strict decoding), `ChordTracker`/`BindingSet` (short
+  versus hold), `PeerRoster` (hello back-off), `RateLimiter`, `PingLook`, `ScreenEdge`.
+- **Steam transport:** `SteamNetworkingMessages` on channel `0x4E4F50`. Hello to every teammate after 0, 3, 7, 20 and
+  60 s, then silent; whoever answers gets the own active pings. Pings carry their age, not a time stamp.
+- **Input:** armed only on the maximized map with the cursor on the map itself (not on a side panel) and nobody typing.
+  While a press is owned, the game's map click (`UnitMapIcon`/`AirbaseMapIcon.ClickIcon`), `CombatHUD.TargetSelect`
+  and the Cancel reactions inside `ExtraUiInput.Update` are skipped.
+- **Map, cockpit, tab:** markers under `iconLayer`; a screen-space overlay with edge arrows and km/nm; the "PNG" tab on
+  the first free left side-panel button (a stripped copy of the HUD tab).
+- **Assumptions for Gerry and Seb** (config values, see the table): ground pings 90 s, target designations 300 s, at most
+  5 per player; own pings always show, even with player pings switched off; a designation goes when its target is
+  destroyed; a binding without a hold partner fires on the press, one with a hold partner on the release.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
 1. Player pings over Steam: map, cockpit, bindings, cancel, the settings on the map. These work on any server
-   (decision 3).
+   (decision 3). Built 2026-12-20, in-game test open.
 2. Friends: requests, colours from the Steam ID, waypoints and the follow waypoint for friends.
 3. Client-only tools: the measuring line and stale colours.
 4. Server path and NO-Commander:
@@ -131,3 +152,7 @@ are not affected.
 | 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
 | 7 | Pings in the round log and AARs | Open, Seb decides |
 | 8 | Bindings | `Alt+Select` = ping, `Alt+Cancel` = unping last, `Alt+Cancel:hold` = clear all; game action, key or mouse button, all customizable (Gerry) |
+| 9 | Ping lifetimes and cap | Assumed: ground 90 s, target 300 s, 5 per player; config values. Open, Gerry and Seb confirm |
+| 10 | Own pings with player pings off | Assumed: own pings still show. Open, Gerry and Seb confirm |
+| 11 | Designated target destroyed | Assumed: the designation goes on every client. Open, Gerry and Seb confirm |
+| 12 | Relay-only for player pings | Open: Steam's default (direct only between Steam friends, as far as known); forcing relays needs a global Steam setting that also affects the game's server link |

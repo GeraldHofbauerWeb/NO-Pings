@@ -15,15 +15,15 @@ links:
   P4b: ping-api
   NOC: no-commander
   PLAN: plan
-updated: 2026-12-19T21:54:09Z
+updated: 2026-12-19T22:26:13Z
 author: claude
 ---
 
-Source: [the plan](../nodes/plan.md) (`docs/plan.md`). Status 2026-12-20: the scaffold runs in Gerry's game; phase 0 is done (WP tab bottom right, colours, the game's Select/Cancel actions). Next: phase 1.
+Source: [the plan](../nodes/plan.md) (`docs/plan.md`). Status 2026-12-20: phase 1 is built on `feat/phase-1` (0.2.0) and waits for the in-game test with Gerry and Seb.
 
 ```mermaid
 flowchart LR
-    P0["Phase 0<br/>Runtime UI dump<br/>(done)"] --> P1["Phase 1<br/>Player pings over Steam<br/>on every server"]:::now
+    P0["Phase 0<br/>Runtime UI dump<br/>(done)"] --> P1["Phase 1<br/>Player pings over Steam<br/>on every server<br/>(built, test open)"]:::now
     P1 --- P1b["Map layer"]
     P1 --- P1c["Cockpit overlay"]
     P1 --- P1d["Ping settings<br/>on the map"]
@@ -50,4 +50,8 @@ flowchart LR
 | 6b | Early tick, `/ffe pinged` | Open, Seb decides |
 | 7 | Round log and AARs | Open, Seb decides |
 | 8 | Bindings | `Alt+Select` ping, `Alt+Cancel` unping last, `Alt+Cancel:hold` clear all; key or mouse button possible (Gerry) |
+| 9 | Lifetimes and cap | Assumed 90 s ground, 300 s target, 5 per player; open, Gerry and Seb confirm |
+| 10 | Own pings with player pings off | Assumed: still shown; open |
+| 11 | Destroyed target | Assumed: the designation goes; open |
+| 12 | Relay-only | Open: Steam's default applies; forcing relays needs a global Steam setting |
 | - | Readable chat callout as a fallback | Idea, waits for Seb's approval |

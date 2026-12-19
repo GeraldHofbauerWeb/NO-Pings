@@ -1,19 +1,25 @@
 ---
 kind: component
 title: Map layer
-summary: "Planned: draws pings, waypoints and the measuring line on the in-game map and picks what is under the cursor."
-tags: [planned, client]
-updated: 2026-12-19T21:20:07Z
+summary: "Draws the active pings on the maximized map: markers under DynamicMap.iconLayer with the sender's name, a pulse and a fade."
+anchors:
+  - path: src/Game/MapLayer.cs
+    symbol: MapLayer
+    lines: [15, 140]
+    hash: sha256:a5379bf9552faf38
+    quote: internal static class MapLayer
+tags: [client]
+updated: 2026-12-19T22:26:13Z
 author: claude
 ---
 
-## What (planned, phases 1-3)
-Child objects of `DynamicMap.iconLayer`, placed at `(x, z) * mapDisplayFactor`. The measuring line clones the game's `mapWaypointVector`.
-
-## How
-- The cursor ground position comes from `DynamicMap.TryGetCursorCoordinates`.
-- The unit under the cursor comes from the same nearest-icon search the game's `SelectFromMap` uses.
-- The result goes through [PingRules](../nodes/ping-rules.md).
+## What (phase 1, built)
+One container under `DynamicMap.iconLayer` with a marker per ping, placed like the game places unit icons (`UnitMapIcon.UpdateIcon`: `(x, z, 0) * mapDisplayFactor`).
+- Size is compensated each frame by the icon layer's scale, so markers stay the same on screen at every zoom.
+- Ground pings: a ring in the friendly map blue `#2AA3FF`; target designations: a diamond in `#FFEE2F`.
+- A label with the sender's name ("You" for own pings), a pulse when new, a fade with age ([PingLook](../nodes/ping-look.md)).
+- Targets follow the unit's known position ([PingPositions](../nodes/ping-positions.md)).
+- Kept drawn above unit icons (moved to the last sibling twice a second).
 
 ## Why
-Gerry: map interface only. The layer must not replace the game's `MapControls`, which changed in 0.35.
+`DynamicMap.ClearMap` only removes MapIcons (0.35 IL), so the container survives a side change; a new map is noticed each frame and the container rebuilt. The game's `MapControls` stays untouched (it changed in 0.35). The measuring line (phase 3) will live here too.

@@ -1,23 +1,28 @@
 ---
 kind: service
 title: Steam transport
-summary: "Planned: carries all player pings and friend requests, client to client over Steam's relay, on every server."
-tags: [planned, network]
-updated: 2026-12-19T21:39:01Z
+summary: Player pings between modded teammates over SteamNetworkingMessages, on every server; never through the game server.
+anchors:
+  - path: src/Game/SteamTransport.cs
+    symbol: SteamTransport
+    lines: [20, 298]
+    hash: sha256:ba0b296ee2dd7131
+    quote: internal static class SteamTransport
+tags: [network]
+updated: 2026-12-19T22:26:13Z
 author: claude
 ---
 
-## What (planned, phases 1-2)
-This transport carries player pings, waypoints and friend requests.
-- Steamworks.NET's `SteamNetworkingMessages` sends packets between two Steam users through Valve's relay network (Steam Datagram Relay).
-- Addresses are Steam IDs, so there is no port forwarding and no IP exposure.
-- The game already initialises the relay (`SteamNetworkingUtils.InitRelayNetworkAccess`).
+## What (phase 1, built)
+`SteamNetworkingMessages` (Steamworks.NET, interface 002) on channel `0x4E4F50` ("NOP"). The game itself uses no `SteamNetworkingMessages`; its server link is `SteamNetworkingSockets.ConnectP2P`.
+- **Discovery:** every teammate (`UnitRegistry.playerLookupSteamId`, same HQ) gets a hello after 0, 3, 7, 20 and 60 s ([PeerRoster](../nodes/peer-roster.md)); whoever answers with a hello-ack, or says hello himself, runs the mod and gets the own active pings.
+- **Sessions:** a session request is accepted only from a player in the current match on our side, checked live.
+- **Receive:** polled each frame; every message is checked again: current teammate, rate limit, strict [PingWire](../nodes/ping-wire.md) decode, and the payload sender must be the Steam sender.
+- **Send:** reliable, to the modded teammates only.
+- **Lifecycle:** leavers' pings go and our channel with them is closed; a mission or side change closes all and starts over.
 
-## How
-- Teammates' Steam IDs come from `UnitRegistry.playerLookupSteamId`.
-- The receiver accepts sessions only from teammates and friends, and checks the sender's team before it shows a ping.
-- Relay-only.
-- Steam keeps no messages, so a friend request only arrives while the other player runs the game.
+## IP exposure
+Neither the game nor the mod sets Steam networking config, so Steam's default applies ("use the player's Steam setting" for ICE). With `DebugOutput` on, the log says per teammate whether the session is relayed or direct.
 
 ## Why
-Gerry (2026-12-19): player pings come "over Valve" from other players, on any server. Chat is no carrier, because every player would see it. The game server never sees this traffic, so a vanilla server cannot kick anyone for it.
+Gerry (2026-12-19): player pings "over Valve", on any server. A vanilla server never sees this traffic, so nobody can be kicked for it. Global Steam config stays untouched because it would also change the game's own server connection.

@@ -15,7 +15,7 @@ links:
   P4b: ping-api
   NOC: no-commander
   PLAN: plan
-updated: 2026-12-19T23:24:02Z
+updated: 2026-12-19T23:48:45Z
 author: claude
 ---
 
@@ -59,4 +59,5 @@ flowchart LR
 | 15 | Where the keys are set | The game's own controls settings, category NO-Pings: Ping modifier (Left/Right Alt) with Select and Cancel, plus optional direct keys (Gerry) |
 | 16 | PNG tab | Two pages: Pings (default) and Settings (what shows, lifetimes, pings per player, sounds) (Gerry) |
 | 17 | Lifetime | One lifetime per kind for every ping, own ones included; changes apply to existing pings (Gerry) |
+| 18 | Modifier defaults | Left/Right Alt as before, added once at run time; a deliberate unbind sticks; Restore defaults brings them back (Gerry) |
 | - | Readable chat callout as a fallback | Idea, waits for Seb's approval |

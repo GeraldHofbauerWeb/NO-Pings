@@ -1,7 +1,7 @@
 ---
 kind: test
 title: Core tests
-summary: "xunit tests of the Unity-free core: rules, distance, bindings (lists, Mod, direct), ping book and limits, wire, press tracker, roster, look, contexts, cockpit pick, ping list and steppers (189 tests)."
+summary: "xunit tests of the Unity-free core: rules, distance, bindings (lists, Mod, direct), ping book and limits, wire, press tracker, roster, look, contexts, cockpit pick, ping list, steppers and the modifier defaults (205 tests)."
 anchors:
   - path: tests/CoreTests.cs
   - path: tests/BindingTests.cs
@@ -13,7 +13,7 @@ anchors:
   - path: tests/ContextTests.cs
   - path: tests/TabTests.cs
 tags: [test]
-updated: 2026-12-19T23:24:02Z
+updated: 2026-12-19T23:48:45Z
 author: claude
 ---
 

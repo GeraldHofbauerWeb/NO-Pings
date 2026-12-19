@@ -5,11 +5,11 @@ summary: "The \"PNG\" tab on the map's left side panel with two pages: Pings (th
 anchors:
   - path: src/Game/SettingsTab.cs
     symbol: SettingsTab
-    lines: [24, 604]
-    hash: sha256:80df48de75889097
+    lines: [24, 613]
+    hash: sha256:c9cffdaf87df65af
     quote: internal static class SettingsTab
 tags: [client]
-updated: 2026-12-19T23:24:02Z
+updated: 2026-12-19T23:49:08Z
 author: claude
 ---
 

@@ -86,6 +86,16 @@ namespace NOPings.Game
             return true;
         }
 
+        /// <summary>Removes one own ping (the PNG tab's remove button); true when it was there.</summary>
+        internal static bool RemoveOwn(uint id)
+        {
+            ulong self = Self;
+            if (self == 0 || !Book.Remove(self, id)) return false;
+            Plugin.Debug("own ping removed from the list: " + self + "/" + id);
+            SteamTransport.Broadcast(PingWire.Remove(self, id));
+            return true;
+        }
+
         /// <summary>Removes all own pings; returns how many there were.</summary>
         internal static int ClearOwn()
         {

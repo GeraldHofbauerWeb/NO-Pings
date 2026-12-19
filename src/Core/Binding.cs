@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace NOPings.Core
@@ -79,8 +80,37 @@ namespace NOPings.Core
             return new Binding(modifiers, TriggerKind.GameAction, trigger, hold);
         }
 
+        /// <summary>
+        /// Parses a config text that may list several bindings separated by ',', e.g. "Alt+Select, Alt+Mouse0".
+        /// Empty entries are skipped; entries that do not parse go to <paramref name="invalid"/> and the others still count.
+        /// </summary>
+        public static List<Binding> ParseList(string text, Func<string, bool> isKeyName, List<string> invalid = null)
+        {
+            var result = new List<Binding>();
+            if (string.IsNullOrWhiteSpace(text)) return result;
+            foreach (string part in text.Split(','))
+            {
+                if (string.IsNullOrWhiteSpace(part)) continue;
+                Binding b = Parse(part, isKeyName);
+                if (b != null) result.Add(b);
+                else invalid?.Add(part.Trim());
+            }
+            return result;
+        }
+
         /// <summary>True when exactly these modifiers are held: Alt+Select must not fire on Ctrl+Alt+Select.</summary>
         public bool ModifiersMatch(Modifiers held) => held == Modifiers;
+
+        /// <summary>
+        /// Gerry (2026-12-20): the left and right mouse buttons are Fire and Free Look in the cockpit, so bindings on
+        /// them act on the map only. Game actions, keys and the other mouse buttons work in both places.
+        /// </summary>
+        public bool WorksIn(InputContext context)
+        {
+            if (context == InputContext.None) return false;
+            if (context == InputContext.Map) return true;
+            return !(Kind == TriggerKind.Mouse && (MouseButton == 0 || MouseButton == 1));
+        }
 
         public override string ToString()
         {

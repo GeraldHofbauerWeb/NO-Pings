@@ -1,0 +1,258 @@
+using System;
+using System.Globalization;
+using System.Text;
+
+namespace NOPings.Core
+{
+    public enum WireType
+    {
+        Hello,
+        HelloAck,
+        Ping,
+        Remove,
+        Clear,
+    }
+
+    /// <summary>A decoded message. Which fields are set depends on <see cref="Type"/>.</summary>
+    public sealed class WireMessage
+    {
+        public WireType Type { get; internal set; }
+        /// <summary>Hello and hello-ack: the sender's mod version, for the log.</summary>
+        public string Version { get; internal set; }
+        /// <summary>Ping, remove and clear: whose ping it is. The Steam receiver checks it against the transport's
+        /// sender; a server relay (phase 4) uses it to forward other players' pings.</summary>
+        public ulong Sender { get; internal set; }
+        public uint Id { get; internal set; }
+        public PingKind Kind { get; internal set; }
+        public double X { get; internal set; }
+        public double Z { get; internal set; }
+        public uint UnitId { get; internal set; }
+        /// <summary>The ping's age when it was sent, in milliseconds: clocks differ between clients, ages do not.</summary>
+        public int AgeMs { get; internal set; }
+
+        /// <summary>The ping this message carries, dated on the receiver's clock.</summary>
+        public Ping ToPing(double now) => new Ping(Sender, Id, Kind, X, Z, UnitId, now - AgeMs / 1000.0);
+    }
+
+    /// <summary>
+    /// The wire format: one line of printable ASCII, fields joined by '|', with a version prefix.
+    /// <code>
+    /// NOP1|H|0.2.0                               hello (mod version)
+    /// NOP1|A|0.2.0                               hello-ack
+    /// NOP1|P|sender|id|G|x|z|0|ageMs             ground ping
+    /// NOP1|P|sender|id|T|x|z|unitId|ageMs        target designation
+    /// NOP1|R|sender|id                           remove one ping
+    /// NOP1|C|sender                              clear all pings of a sender
+    /// </code>
+    /// Decoding is strict and never throws: unknown versions, unknown types, wrong field counts, bad numbers and
+    /// anything over <see cref="MaxBytes"/> are rejected with a reason.
+    /// </summary>
+    public static class PingWire
+    {
+        public const string Prefix = "NOP1";
+        /// <summary>Well under Steam's and Mirage's limits; a ping line is about 60 bytes.</summary>
+        public const int MaxBytes = 1000;
+        /// <summary>Map coordinates beyond this are no map position (the game's maps are well under 100 km).</summary>
+        public const double MaxCoordinate = 1000000;
+        public const int MaxAgeMs = 24 * 3600 * 1000;
+        private const int MaxVersionLength = 32;
+
+        public static string Hello(string modVersion) => Prefix + "|H|" + CleanVersion(modVersion);
+
+        public static string HelloAck(string modVersion) => Prefix + "|A|" + CleanVersion(modVersion);
+
+        public static string Encode(Ping ping, double now)
+        {
+            if (ping == null) throw new ArgumentNullException(nameof(ping));
+            if (!PingRules.CarriedInPhase1(ping.Kind)) throw new ArgumentException("not a wire ping kind: " + ping.Kind);
+            long age = (long)Math.Round(ping.Age(now) * 1000);
+            return string.Join("|", Prefix, "P", ping.Sender.ToString(CultureInfo.InvariantCulture),
+                ping.Id.ToString(CultureInfo.InvariantCulture), ping.Kind == PingKind.Target ? "T" : "G",
+                Coordinate(ping.X), Coordinate(ping.Z), ping.UnitId.ToString(CultureInfo.InvariantCulture),
+                Math.Min(age, MaxAgeMs).ToString(CultureInfo.InvariantCulture));
+        }
+
+        public static string Remove(ulong sender, uint id) =>
+            Prefix + "|R|" + sender.ToString(CultureInfo.InvariantCulture) + "|" + id.ToString(CultureInfo.InvariantCulture);
+
+        public static string Clear(ulong sender) => Prefix + "|C|" + sender.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>Decodes raw bytes from the network: at most <see cref="MaxBytes"/>, printable ASCII only.</summary>
+        public static bool TryDecode(byte[] data, int length, out WireMessage message, out string error)
+        {
+            message = null;
+            if (data == null || length <= 0) { error = "empty"; return false; }
+            if (length > MaxBytes || length > data.Length) { error = "oversize (" + length + " bytes)"; return false; }
+            for (int i = 0; i < length; i++)
+            {
+                if (data[i] < 0x20 || data[i] > 0x7E) { error = "not printable ASCII"; return false; }
+            }
+            return TryDecode(Encoding.ASCII.GetString(data, 0, length), out message, out error);
+        }
+
+        public static bool TryDecode(string text, out WireMessage message, out string error)
+        {
+            message = null;
+            if (string.IsNullOrEmpty(text)) { error = "empty"; return false; }
+            if (text.Length > MaxBytes) { error = "oversize (" + text.Length + " chars)"; return false; }
+            string[] f = text.Split('|');
+            if (f[0] != Prefix)
+            {
+                error = f[0].StartsWith("NOP", StringComparison.Ordinal) ? "unknown version " + Short(f[0]) : "not a NO-Pings message";
+                return false;
+            }
+            if (f.Length < 2) { error = "no type"; return false; }
+            var m = new WireMessage();
+            switch (f[1])
+            {
+                case "H":
+                case "A":
+                    if (!Count(f, 3, out error)) return false;
+                    if (!IsVersion(f[2])) { error = "bad version"; return false; }
+                    m.Type = f[1] == "H" ? WireType.Hello : WireType.HelloAck;
+                    m.Version = f[2];
+                    break;
+                case "P":
+                    if (!Count(f, 9, out error)) return false;
+                    if (!TrySender(f[2], out ulong sender, out error) || !TryId(f[3], out uint id, out error)) return false;
+                    PingKind kind;
+                    if (f[4] == "G") kind = PingKind.Ground;
+                    else if (f[4] == "T") kind = PingKind.Target;
+                    else { error = "bad kind"; return false; }
+                    if (!TryCoordinate(f[5], out double x) || !TryCoordinate(f[6], out double z)) { error = "bad coordinate"; return false; }
+                    if (!TryUInt(f[7], out uint unit)) { error = "bad unit id"; return false; }
+                    if (kind == PingKind.Target && unit == 0) { error = "target without a unit"; return false; }
+                    if (kind == PingKind.Ground && unit != 0) { error = "ground ping with a unit"; return false; }
+                    if (!TryUInt(f[8], out uint age) || age > MaxAgeMs) { error = "bad age"; return false; }
+                    m.Type = WireType.Ping;
+                    m.Sender = sender;
+                    m.Id = id;
+                    m.Kind = kind;
+                    m.X = x;
+                    m.Z = z;
+                    m.UnitId = unit;
+                    m.AgeMs = (int)age;
+                    break;
+                case "R":
+                    if (!Count(f, 4, out error)) return false;
+                    if (!TrySender(f[2], out ulong rSender, out error) || !TryId(f[3], out uint rId, out error)) return false;
+                    m.Type = WireType.Remove;
+                    m.Sender = rSender;
+                    m.Id = rId;
+                    break;
+                case "C":
+                    if (!Count(f, 3, out error)) return false;
+                    if (!TrySender(f[2], out ulong cSender, out error)) return false;
+                    m.Type = WireType.Clear;
+                    m.Sender = cSender;
+                    break;
+                default:
+                    error = "unknown type " + Short(f[1]);
+                    return false;
+            }
+            message = m;
+            error = null;
+            return true;
+        }
+
+        private static bool Count(string[] fields, int expected, out string error)
+        {
+            error = fields.Length == expected ? null : "expected " + expected + " fields, got " + fields.Length;
+            return error == null;
+        }
+
+        private static bool TrySender(string s, out ulong sender, out string error)
+        {
+            error = null;
+            if (TryULong(s, out sender) && sender != 0) return true;
+            error = "bad sender";
+            return false;
+        }
+
+        private static bool TryId(string s, out uint id, out string error)
+        {
+            error = null;
+            if (TryUInt(s, out id) && id != 0) return true;
+            error = "bad id";
+            return false;
+        }
+
+        /// <summary>Digits only, no sign, no leading zeros ("0" itself is fine).</summary>
+        private static bool IsPlainDigits(string s, int maxLength)
+        {
+            if (s.Length == 0 || s.Length > maxLength) return false;
+            if (s.Length > 1 && s[0] == '0') return false;
+            foreach (char c in s) if (c < '0' || c > '9') return false;
+            return true;
+        }
+
+        private static bool TryUInt(string s, out uint value)
+        {
+            value = 0;
+            return IsPlainDigits(s, 10) && uint.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+        }
+
+        private static bool TryULong(string s, out ulong value)
+        {
+            value = 0;
+            return IsPlainDigits(s, 20) && ulong.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+        }
+
+        /// <summary>"-123.4": an optional minus, up to 7 digits, an optional fraction of 1 to 3 digits.</summary>
+        private static bool TryCoordinate(string s, out double value)
+        {
+            value = 0;
+            int i = 0, n = s.Length;
+            if (i < n && s[i] == '-') i++;
+            int intStart = i;
+            while (i < n && s[i] >= '0' && s[i] <= '9') i++;
+            int intDigits = i - intStart;
+            if (intDigits == 0 || intDigits > 7) return false;
+            if (i < n)
+            {
+                if (s[i] != '.') return false;
+                i++;
+                int fracStart = i;
+                while (i < n && s[i] >= '0' && s[i] <= '9') i++;
+                int fracDigits = i - fracStart;
+                if (fracDigits == 0 || fracDigits > 3 || i != n) return false;
+            }
+            if (!double.TryParse(s, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value))
+                return false;
+            return Math.Abs(value) <= MaxCoordinate;
+        }
+
+        private static string Coordinate(double v)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v)) v = 0;
+            v = Math.Max(-MaxCoordinate, Math.Min(MaxCoordinate, v));
+            string s = v.ToString("0.0", CultureInfo.InvariantCulture);
+            return s == "-0.0" ? "0.0" : s;
+        }
+
+        private static bool IsVersion(string s)
+        {
+            if (s.Length == 0 || s.Length > MaxVersionLength) return false;
+            foreach (char c in s)
+            {
+                bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-' || c == '+' || c == '_';
+                if (!ok) return false;
+            }
+            return true;
+        }
+
+        private static string CleanVersion(string version)
+        {
+            var sb = new StringBuilder();
+            foreach (char c in version ?? "")
+            {
+                if (sb.Length == MaxVersionLength) break;
+                bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-' || c == '+' || c == '_';
+                if (ok) sb.Append(c);
+            }
+            return sb.Length > 0 ? sb.ToString() : "0";
+        }
+
+        private static string Short(string s) => s.Length > 12 ? s.Substring(0, 12) + "..." : s;
+    }
+}

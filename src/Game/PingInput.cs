@@ -118,39 +118,41 @@ namespace NOPings.Game
             Plugin.Debug("binding fired: " + action);
             switch (action)
             {
+                // The game's target select and deselect sounds, only when something happened (as the game does).
                 case PingAction.Ping:
-                    PingHere();
+                    if (PingHere()) Sounds.Play(PingSound.Ping);
                     break;
                 case PingAction.UnpingLast:
-                    PingService.UnpingLast();
+                    if (PingService.UnpingLast()) Sounds.Play(PingSound.UnpingLast);
                     break;
                 case PingAction.ClearAll:
-                    PingService.ClearOwn();
+                    if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
                     break;
             }
         }
 
-        private static void PingHere()
+        /// <summary>Pings what is under the cursor; true when a ping was placed.</summary>
+        private static bool PingHere()
         {
             DynamicMap map = DynamicMap.i;
-            if (map == null) return;
+            if (map == null) return false;
             HoverTarget hover = HoverPick.Pick(map, out Unit unit, out GlobalPosition ground);
             PingKind kind = PingRules.KindFor(hover);
             Plugin.Debug("ping: hover " + hover + (unit != null ? " (" + unit.unitName + ", id " + unit.persistentID.Id + ")" : "") + " -> " + kind);
             switch (kind)
             {
                 case PingKind.Ground:
-                    PingService.PlaceOwn(PingKind.Ground, ground, 0);
-                    break;
+                    return PingService.PlaceOwn(PingKind.Ground, ground, 0);
                 case PingKind.Target:
                     FactionHQ hq = GameContext.LocalHQ;
                     GlobalPosition at = hq != null && hq.TryGetKnownPosition(unit, out GlobalPosition known) ? known : ground;
-                    PingService.PlaceOwn(PingKind.Target, at, unit.persistentID.Id);
-                    break;
+                    return PingService.PlaceOwn(PingKind.Target, at, unit.persistentID.Id);
                 case PingKind.Wingman:
                 case PingKind.Follow:
                     Plugin.Debug("ping: " + kind + " comes with friends in phase 2; nothing sent");
-                    break;
+                    return false;
+                default:
+                    return false;
             }
         }
 

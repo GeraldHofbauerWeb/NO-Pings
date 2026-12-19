@@ -245,7 +245,7 @@ namespace NOPings.Game
             AddToggle(go.transform, "Objectives*", Plugin.ShowObjectives);
             Label(go.transform, "* needs a server with NO-Pings (later)", 13, 18).color = offColor;
             Spacer(go.transform, 6);
-            Row(go.transform, "Clear my pings", out _, PingService.ClearOwn);
+            Row(go.transform, "Clear my pings", out _, () => { if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll); });
             Spacer(go.transform, 6);
             Label(go.transform, "Bindings", 16, 22).color = offColor;
             bindingsText = Label(go.transform, PingInput.Describe(), 15, 64);

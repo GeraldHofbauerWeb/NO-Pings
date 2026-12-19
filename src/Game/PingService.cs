@@ -53,40 +53,46 @@ namespace NOPings.Game
             }
         }
 
-        internal static void PlaceOwn(PingKind kind, GlobalPosition at, uint unitId)
+        /// <summary>Places an own ping; true when it is in the book now.</summary>
+        internal static bool PlaceOwn(PingKind kind, GlobalPosition at, uint unitId)
         {
             ulong self = Self;
-            if (self == 0 || !PingRules.CarriedInPhase1(kind)) return;
+            if (self == 0 || !PingRules.CarriedInPhase1(kind)) return false;
             var ping = new Ping(self, nextId++, kind, at.x, at.z, kind == PingKind.Target ? unitId : 0, Now);
             if (nextId == 0) nextId = 1;
             AddResult result = Book.Add(ping, Now, out Ping dropped);
             Plugin.Debug("own " + ping + ": " + result + (dropped != null ? ", dropped " + dropped : ""));
-            if (result != AddResult.Added && result != AddResult.Replaced) return;
+            if (result != AddResult.Added && result != AddResult.Replaced) return false;
             SteamTransport.Broadcast(PingWire.Encode(ping, Now));
             // Teammates apply their own cap, which may be larger: tell them which one went.
             if (dropped != null) SteamTransport.Broadcast(PingWire.Remove(self, dropped.Id));
+            return true;
         }
 
-        internal static void UnpingLast()
+        /// <summary>Removes the newest own ping; true when there was one.</summary>
+        internal static bool UnpingLast()
         {
             ulong self = Self;
             Ping last = self != 0 ? Book.RemoveLast(self) : null;
             if (last == null)
             {
                 Plugin.Debug("unping last: no own ping");
-                return;
+                return false;
             }
             Plugin.Debug("own ping removed: " + last);
             SteamTransport.Broadcast(PingWire.Remove(self, last.Id));
+            return true;
         }
 
-        internal static void ClearOwn()
+        /// <summary>Removes all own pings; returns how many there were.</summary>
+        internal static int ClearOwn()
         {
             ulong self = Self;
-            if (self == 0) return;
+            if (self == 0) return 0;
             int n = Book.Clear(self);
             Plugin.Debug("own pings cleared: " + n);
             SteamTransport.Broadcast(PingWire.Clear(self));
+            return n;
         }
 
         /// <summary>The own active pings, encoded for a teammate who just turned out to be modded.</summary>

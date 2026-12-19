@@ -5,13 +5,26 @@ summary: "The client's pings: the book, own ping ids, placing and removing own p
 anchors:
   - path: src/Game/PingService.cs
     symbol: PingService
-    lines: [11, 141]
-    hash: sha256:0f32857be775349d
+    lines: [11, 147]
+    hash: sha256:c3dbb7fff5e252c8
     quote: internal static class PingService
 tags: [client]
-updated: 2026-12-19T22:26:13Z
+updated: 2026-12-19T22:44:29Z
 author: claude
 ---
+
+Anchors now:
+  src/Game/PingService.cs PingService: changed 11-141
+Relations:
+  <- reads cockpit-overlay [cockpit-overlay.reads.ping-service]: The book's snapshot when its revision changed.
+  <- reads map-layer [map-layer.reads.ping-service]: The book's snapshot when its revision changed.
+  <- calls ping-input [ping-input.calls.ping-service]: Place, unping last, clear all.
+  -> publishes steam-transport [ping-service.publishes.steam-transport]: Own pings, removes and clears to the modded teammates.
+  -> uses ping-book [ping-service.uses.ping-book]: Holds everyone's active pings.
+  <- calls ping-settings [ping-settings.calls.ping-service]: Clear my pings; display toggles re-applied.
+  <- calls plugin [plugin.calls.ping-service]: EarlyDriver: mission check and sweep every frame.
+  <- configures plugin [plugin.configures.ping-service]: Lifetimes, cap and display toggles.
+  <- calls steam-transport [steam-transport.calls.ping-service]: Checked messages from teammates; leavers' pings dropped.
 
 ## What
 - Own pings go into the [PingBook](../nodes/ping-book.md) at once and to the modded teammates; a ping dropped by the cap is announced as a remove.
@@ -19,3 +32,5 @@ author: claude
 - A mission, local player or side change clears everything and resets the transport.
 - Expired pings are swept twice a second; a destroyed target's designation is removed on every client by itself.
 - Display filter: own pings always show.
+
+`PlaceOwn`, `UnpingLast` and `ClearOwn` report whether something happened (placed, removed, how many cleared), so the input plays a sound only then.

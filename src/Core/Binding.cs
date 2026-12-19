@@ -11,6 +11,11 @@ namespace NOPings.Core
         Alt = 1,
         Ctrl = 2,
         Shift = 4,
+        /// <summary>
+        /// "Mod": the NO-Pings modifier, an action in the game's own controls settings (Rewired, default Left or
+        /// Right Alt), so players bind it where they bind everything else (Gerry, 2026-12-20).
+        /// </summary>
+        Mod = 8,
     }
 
     public enum TriggerKind
@@ -39,12 +44,24 @@ namespace NOPings.Core
         /// <summary>Fires when held for the press delay; otherwise on a short press (on release).</summary>
         public bool Hold { get; }
 
-        private Binding(Modifiers modifiers, TriggerKind kind, string trigger, bool hold)
+        /// <summary>A game action that fires by itself, whatever modifier keys are held: the mod's own actions in the
+        /// game's controls settings, where Rewired already handles any modifier keys of the player's binding.</summary>
+        public bool AnyModifiers { get; }
+
+        private Binding(Modifiers modifiers, TriggerKind kind, string trigger, bool hold, bool anyModifiers = false)
         {
             Modifiers = modifiers;
             Kind = kind;
             Trigger = trigger;
             Hold = hold;
+            AnyModifiers = anyModifiers;
+        }
+
+        /// <summary>A game action as a binding of its own (see <see cref="AnyModifiers"/>).</summary>
+        public static Binding Direct(string actionName, bool hold = false)
+        {
+            if (string.IsNullOrWhiteSpace(actionName)) throw new ArgumentException("needs an action name");
+            return new Binding(Modifiers.None, TriggerKind.GameAction, actionName.Trim(), hold, anyModifiers: true);
         }
 
         public int MouseButton => Kind == TriggerKind.Mouse ? int.Parse(Trigger.Substring(5)) : -1;
@@ -98,8 +115,19 @@ namespace NOPings.Core
             return result;
         }
 
-        /// <summary>True when exactly these modifiers are held: Alt+Select must not fire on Ctrl+Alt+Select.</summary>
-        public bool ModifiersMatch(Modifiers held) => held == Modifiers;
+        /// <summary>
+        /// Keys: exactly these modifier keys are held, so Alt+Select does not fire on Ctrl+Alt+Select. With "Mod": the
+        /// NO-Pings modifier and the keys written with it are held. A direct action matches always.
+        /// </summary>
+        public bool ModifiersMatch(Modifiers held)
+        {
+            if (AnyModifiers) return true;
+            const Modifiers keys = Modifiers.Alt | Modifiers.Ctrl | Modifiers.Shift;
+            // With "Mod" the NO-Pings modifier must be held, plus any keys written next to it; other keys do not matter,
+            // because the modifier is itself usually one of them (Left Alt).
+            if ((Modifiers & Modifiers.Mod) != 0) return (held & Modifiers) == Modifiers;
+            return (held & keys) == Modifiers;
+        }
 
         /// <summary>
         /// Gerry (2026-12-20): the left and right mouse buttons are Fire and Free Look in the cockpit, so bindings on
@@ -114,7 +142,7 @@ namespace NOPings.Core
 
         public override string ToString()
         {
-            string mods = string.Concat(new[] { Modifiers.Alt, Modifiers.Ctrl, Modifiers.Shift }
+            string mods = string.Concat(new[] { Modifiers.Mod, Modifiers.Alt, Modifiers.Ctrl, Modifiers.Shift }
                 .Where(m => (Modifiers & m) != 0).Select(m => m + "+"));
             return mods + Trigger + (Hold ? ":hold" : "");
         }
@@ -126,6 +154,7 @@ namespace NOPings.Core
                 case "alt": return Modifiers.Alt;
                 case "ctrl": case "control": return Modifiers.Ctrl;
                 case "shift": return Modifiers.Shift;
+                case "mod": return Modifiers.Mod;
                 default: return Modifiers.None;
             }
         }

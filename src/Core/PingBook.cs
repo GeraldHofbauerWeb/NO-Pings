@@ -31,7 +31,28 @@ namespace NOPings.Core
             Limits = limits ?? new PingLimits();
         }
 
-        public PingLimits Limits { get; set; }
+        /// <summary>
+        /// One lifetime per kind for every ping on this client, own ones included (Gerry, 2026-12-20). Expiry is worked
+        /// out from these limits each time, so a changed lifetime applies to the pings already there.
+        /// </summary>
+        public PingLimits Limits { get; private set; }
+
+        /// <summary>Sets new limits; a lower cap drops each sender's oldest pings at once. Returns the dropped ones.</summary>
+        public List<Ping> ApplyLimits(PingLimits limits)
+        {
+            Limits = limits ?? new PingLimits();
+            var dropped = new List<Ping>();
+            foreach (List<Ping> list in bySender.Values)
+            {
+                while (list.Count > Limits.MaxPerSender)
+                {
+                    dropped.Add(list[0]);
+                    list.RemoveAt(0);
+                }
+            }
+            Revision++;
+            return dropped;
+        }
         public int Revision { get; private set; }
         public int Count
         {

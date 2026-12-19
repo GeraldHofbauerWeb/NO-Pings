@@ -14,7 +14,7 @@ namespace NOPings.Game
         /// <summary>The map's selected-hostile yellow (MapIconNeutralSelected #FFEE2F), distinct from every icon colour.</summary>
         internal static readonly Color TargetColor = Hex(0xFF, 0xEE, 0x2F);
 
-        private static Sprite ring, diamond, dot, arrow;
+        private static Sprite ring, diamond, dot, arrow, cross;
         private static TMP_FontAsset font;
         private static Material fontMaterial;
 
@@ -29,12 +29,16 @@ namespace NOPings.Game
             return Fill(Mathf.Min(a, b), 1.75f);
         });
 
+        /// <summary>A cross of two strokes, for "remove".</summary>
+        internal static Sprite Cross => cross ? cross : cross = Make("NOPings.Cross", 32, (x, y) =>
+            Fill(Mathf.Min(Segment(x, y, -9, -9, 9, 9), Segment(x, y, -9, 9, 9, -9)), 1.75f));
+
         internal static Sprite ShapeFor(NOPings.Core.PingKind kind) => kind == NOPings.Core.PingKind.Target ? Diamond : Ring;
 
         internal static Color ColorFor(NOPings.Core.PingKind kind) => kind == NOPings.Core.PingKind.Target ? TargetColor : GroundColor;
 
         /// <summary>A text in the game's font (taken from one of its TMP texts), not a raycast target.</summary>
-        internal static TextMeshProUGUI Text(Transform parent, string name, float size, TextAlignmentOptions align)
+        internal static TextMeshProUGUI Text(Transform parent, string name, float size, TextAlignmentOptions align, bool outline = true)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
@@ -52,7 +56,7 @@ namespace NOPings.Game
             // The outline lives in a material instance. A text under an inactive parent has none yet (TMP's Awake has
             // not run), and the setter throws there (seen 2026-12-20 when the settings tab was built under its inactive
             // holder). Panel texts need no outline; map and cockpit labels are made active and get one.
-            if (go.activeInHierarchy && text.fontSharedMaterial != null)
+            if (outline && go.activeInHierarchy && text.fontSharedMaterial != null)
             {
                 text.outlineWidth = 0.2f;
                 text.outlineColor = new Color32(0, 0, 0, 200);

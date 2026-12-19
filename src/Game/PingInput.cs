@@ -30,18 +30,6 @@ namespace NOPings.Game
 
         private static bool IsKeyName(string name) => Enum.IsDefined(typeof(KeyCode), name);
 
-        /// <summary>The bindings as the player set them, for the settings tab: "Alt+Select or Alt+Mouse0 (map)".</summary>
-        internal static string Describe() =>
-            "Ping: " + DescribeOne(Plugin.PingBinding.Value) + "\nUnping last: " + DescribeOne(Plugin.UnpingLastBinding.Value) +
-            "\nClear all: " + DescribeOne(Plugin.ClearAllBinding.Value);
-
-        private static string DescribeOne(string text)
-        {
-            List<Binding> list = Binding.ParseList(text, IsKeyName);
-            if (list.Count == 0) return "(none)";
-            return string.Join(" or ", list.Select(b => b + (b.WorksIn(InputContext.Cockpit) ? "" : " (map)")));
-        }
-
         internal static void Rebuild()
         {
             var bindings = new List<KeyValuePair<PingAction, Binding>>();

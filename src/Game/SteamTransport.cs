@@ -34,6 +34,8 @@ namespace NOPings.Game
         private static bool ready;
         private static double nextRoster;
         private static bool warnedUnavailable;
+        /// <summary>When to log a peer's route again: ICE may upgrade a relayed session to a direct one after a while.</summary>
+        private static readonly List<(ulong id, double at)> routeChecks = new List<(ulong, double)>();
 
         internal static bool Ready => ready;
 
@@ -64,11 +66,41 @@ namespace NOPings.Game
                     Send(id, PingWire.Hello(MyPluginInfo.PLUGIN_VERSION));
                 }
                 Receive(now);
+                if (Plugin.DebugOutput.Value) CheckRoutes(now);
             }
             catch (Exception e)
             {
                 Plugin.Log.LogError("Steam transport: " + e);
             }
+        }
+
+        // Debug only: whether a session runs through Valve's relays (no IP exchange) or directly (ICE, the two players
+        // see each other's address). The mod does not choose; Steam's defaults and the players' Steam settings do.
+        private static void CheckRoutes(double now)
+        {
+            for (int i = routeChecks.Count - 1; i >= 0; i--)
+            {
+                (ulong id, double at) = routeChecks[i];
+                if (now < at) continue;
+                routeChecks.RemoveAt(i);
+                if (!roster.IsModded(id)) continue;
+                var identity = new SteamNetworkingIdentity();
+                identity.SetSteamID64(id);
+                ESteamNetworkingConnectionState state = SteamNetworkingMessages.GetSessionConnectionInfo(ref identity, out SteamNetConnectionInfo_t info, out _);
+                bool relayed = (info.m_nFlags & Constants.k_nSteamNetworkConnectionInfoFlags_Relayed) != 0;
+                Plugin.Debug("route to " + id + " (" + GameContext.NameOf(id) + "): " + state +
+                             (state == ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connected
+                                 ? relayed ? ", relayed (no IP exchange)" : ", direct (ICE: both see each other's IP address)"
+                                 : ""));
+            }
+        }
+
+        /// <summary>Logs the route a few seconds after a peer turned out to be modded, and again after ICE had time.</summary>
+        private static void ScheduleRouteChecks(ulong id, double now)
+        {
+            if (!Plugin.DebugOutput.Value) return;
+            routeChecks.Add((id, now + 3));
+            routeChecks.Add((id, now + 30));
         }
 
         /// <summary>Sends to every teammate known to run the mod.</summary>
@@ -87,6 +119,7 @@ namespace NOPings.Game
             }
             roster.Clear();
             limiter.Clear();
+            routeChecks.Clear();
             nextRoster = 0;
         }
 
@@ -172,6 +205,7 @@ namespace NOPings.Game
                 case WireType.Hello:
                     Plugin.Debug("hello <- " + from + " (" + GameContext.NameOf(from) + ", NO-Pings " + m.Version + ")");
                     if (!roster.IsTeammate(from)) RefreshRoster(now);
+                    if (!roster.IsModded(from)) ScheduleRouteChecks(from, now);
                     roster.OnHello(from);
                     Send(from, PingWire.HelloAck(MyPluginInfo.PLUGIN_VERSION));
                     // He may have restarted his game and lost our pings: send them again.
@@ -182,7 +216,11 @@ namespace NOPings.Game
                     if (!roster.IsTeammate(from)) RefreshRoster(now);
                     bool wasModded = roster.IsModded(from);
                     roster.OnAck(from);
-                    if (!wasModded) SendOwnPings(from);
+                    if (!wasModded)
+                    {
+                        ScheduleRouteChecks(from, now);
+                        SendOwnPings(from);
+                    }
                     break;
                 default:
                     if (m.Sender != from)

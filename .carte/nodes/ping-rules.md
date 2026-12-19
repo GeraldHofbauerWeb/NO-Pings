@@ -1,15 +1,20 @@
 ---
 kind: class
 title: PingRules
-summary: "The hover rule: what is under the cursor decides what the ping key does."
+summary: "The hover rule: what is under the cursor decides what the ping key does; plus which kinds phase 1 carries and the display filter."
 anchors:
   - path: src/Core/PingKind.cs
     symbol: PingRules
-    lines: [33, 48]
-    hash: sha256:4cd417fccb4bd0fa
+    lines: [33, 54]
+    hash: sha256:3997c6a6bb277131
     quote: public static class PingRules
+  - path: src/Core/PingKind.cs
+    symbol: DisplaySettings
+    lines: [57, 79]
+    hash: sha256:d7fe0bcf6c76c412
+    quote: public sealed class DisplaySettings
 tags: [core]
-updated: 2026-12-19T21:20:07Z
+updated: 2026-12-19T22:26:28Z
 author: claude
 ---
 
@@ -21,6 +26,10 @@ author: claude
 - your own aircraft: a follow waypoint.
 
 A friendly AI unit marks the ground under it, because it can be no wingman.
+
+`CarriedInPhase1(kind)`: only ground pings and target designations live in the ping book and go over the wire; wingman and follow come with friends in phase 2.
+
+`DisplaySettings.Shows(source, own)`: the settings tab's toggles per ping source; own pings always show.
 
 ## Why
 Seb's spec (2026-12-19) puts all four actions on one key. The rule is Unity-free, so it is tested without the game.

@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>NOPings</AssemblyName>
+    <RootNamespace>NOPings</RootNamespace>
+    <Version>0.1.0</Version>
+    <BepInExPluginGuid>xyz.geraldhofbauer.nopings</BepInExPluginGuid>
+    <BepInExPluginName>NO-Pings</BepInExPluginName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <RestoreAdditionalProjectSources>
+      https://nuget.bepinex.dev/v3/index.json;
+      https://nuget.samboy.dev/v3/index.json
+    </RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" IncludeAssets="compile" />
+    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" />
+    <PackageReference Include="UnityEngine.Modules" Version="2022.3.6" IncludeAssets="compile" />
+    <!-- The game ships HarmonyX 2.9.0 (BepInEx/core/0Harmony.dll). -->
+    <PackageReference Include="HarmonyX" Version="2.9.0" IncludeAssets="compile" />
+  </ItemGroup>
+
+  <!-- The game's own assemblies, as reference-only stubs made from YOUR install
+       by scripts/make-refs.sh. Not in the repo: they are the game's code.
+       Steamworks.NET carries the peer-to-peer transport (SteamNetworkingMessages),
+       Mirage the transport through a server that runs the mod. -->
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp" HintPath="../lib/refs/Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Mirage" HintPath="../lib/refs/Mirage.dll" Private="false" />
+    <Reference Include="UniTask" HintPath="../lib/refs/UniTask.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="../lib/refs/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="../lib/refs/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="com.rlabrecque.steamworks.net" HintPath="../lib/refs/com.rlabrecque.steamworks.net.dll" Private="false" />
+  </ItemGroup>
+
+</Project>

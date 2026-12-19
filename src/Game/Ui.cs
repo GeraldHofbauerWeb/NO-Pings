@@ -49,8 +49,14 @@ namespace NOPings.Game
             text.raycastTarget = false;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
-            text.outlineWidth = 0.2f;
-            text.outlineColor = new Color32(0, 0, 0, 200);
+            // The outline lives in a material instance. A text under an inactive parent has none yet (TMP's Awake has
+            // not run), and the setter throws there (seen 2026-12-20 when the settings tab was built under its inactive
+            // holder). Panel texts need no outline; map and cockpit labels are made active and get one.
+            if (go.activeInHierarchy && text.fontSharedMaterial != null)
+            {
+                text.outlineWidth = 0.2f;
+                text.outlineColor = new Color32(0, 0, 0, 200);
+            }
             return text;
         }
 

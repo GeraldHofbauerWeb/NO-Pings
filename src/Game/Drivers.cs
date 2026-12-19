@@ -22,6 +22,7 @@ namespace NOPings.Game
                 Guard.Run("bindings", PingInput.Rebuild);
             }
             Guard.Run("steam transport", () => SteamTransport.Tick(now));
+            Guard.Run("controls", RewiredActions.Tick);
             Guard.Run("input", () => PingInput.Tick(now));
             Guard.Run("settings tab", SettingsTab.Tick);
             Guard.Run("runtime dump", () => RuntimeDump.Tick(this));

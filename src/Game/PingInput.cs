@@ -27,6 +27,7 @@ namespace NOPings.Game
         private static readonly List<RaycastResult> raycastResults = new List<RaycastResult>();
         private static EventSystem pointerSystem;
         private static readonly Dictionary<string, KeyCode> keyCodes = new Dictionary<string, KeyCode>();
+        private static bool warnedModUnbound;
 
         private static bool IsKeyName(string name) => Enum.IsDefined(typeof(KeyCode), name);
 
@@ -90,6 +91,12 @@ namespace NOPings.Game
                         armed = true;
                         pressContext[g] = context.Value;
                     }
+                }
+                if (down && !g.Tracker.WasDown && !armed && (g.Chord.Modifiers & Modifiers.Mod) != 0 && (held & Modifiers.Mod) == 0 && !warnedModUnbound &&
+                    RewiredActions.State != ModifierState.Fallback && !RewiredActions.ModifierBound())
+                {
+                    warnedModUnbound = true;
+                    Plugin.Debug("binding " + g.Chord + " pressed: the Ping modifier has no key (Controls > Edit bindings > NO-Pings), so Mod bindings cannot fire");
                 }
                 PressEvent e = g.Tracker.Update(down, armed, now, delay);
                 PingAction? action = g.ActionFor(e);
@@ -258,14 +265,9 @@ namespace NOPings.Game
             if (alt) m |= Modifiers.Alt;
             if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) m |= Modifiers.Ctrl;
             if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) m |= Modifiers.Shift;
-            // "Mod": the "Ping modifier" action from the game's controls settings; without it (Rewired data not
-            // extended), the Alt keys as before.
-            if (RewiredActions.Available)
-            {
-                Rewired.Player player = GameManager.playerInput;
-                if (player != null && player.GetButton(RewiredActions.Modifier)) m |= Modifiers.Mod;
-            }
-            else if (alt) m |= Modifiers.Mod;
+            // "Mod": the "Ping modifier" action from the game's controls settings; the Alt keys only in the fallback
+            // (actions not injected, or the default keys could not be added).
+            if (RewiredActions.ModifierHeld(alt)) m |= Modifiers.Mod;
             return m;
         }
 

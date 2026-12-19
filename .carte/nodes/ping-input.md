@@ -5,11 +5,11 @@ summary: Reads the three bindings each frame and runs ping, unping last and clea
 anchors:
   - path: src/Game/PingInput.cs
     symbol: PingInput
-    lines: [17, 205]
-    hash: sha256:fb5cab830280f193
+    lines: [17, 216]
+    hash: sha256:a2f7b3b8458f61cf
     quote: internal static class PingInput
 tags: [client]
-updated: 2026-12-19T22:26:13Z
+updated: 2026-12-19T22:27:18Z
 author: claude
 ---
 

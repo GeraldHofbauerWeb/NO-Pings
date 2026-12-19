@@ -48,6 +48,13 @@ namespace NOPings.Game
             Add(bindings, PingAction.Ping, Plugin.PingBinding.Value);
             Add(bindings, PingAction.UnpingLast, Plugin.UnpingLastBinding.Value);
             Add(bindings, PingAction.ClearAll, Plugin.ClearAllBinding.Value);
+            // The mod's own actions in the game's controls settings, each a binding of its own.
+            if (RewiredActions.Available)
+            {
+                bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.Ping, Binding.Direct(RewiredActions.Ping)));
+                bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.UnpingLast, Binding.Direct(RewiredActions.UnpingLast)));
+                bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.ClearAll, Binding.Direct(RewiredActions.ClearAll)));
+            }
             var warnings = new List<string>();
             groups = BindingSet.Build(bindings, warnings);
             pressContext.Clear();
@@ -89,7 +96,7 @@ namespace NOPings.Game
                 {
                     if (context == null) context = CurrentContext(out block);
                     if (context == InputContext.None) Plugin.Debug("binding " + g.Chord + " pressed but not armed: " + block);
-                    else if (!g.Chord.WorksIn(context.Value)) Plugin.Debug("binding " + g.Chord + " pressed but not armed: left and right mouse bindings work on the map only");
+                    else if (!WorksIn(g.Chord, context.Value)) Plugin.Debug("binding " + g.Chord + " pressed but not armed: left and right mouse bindings work on the map only");
                     else
                     {
                         armed = true;
@@ -139,7 +146,15 @@ namespace NOPings.Game
         {
             if (g.Tracker.Owned) return true;
             if (g.Tracker.WasDown || !IsDown(g.Chord) || !g.Chord.ModifiersMatch(HeldModifiers())) return false;
-            return g.Chord.WorksIn(CurrentContext(out _));
+            return WorksIn(g.Chord, CurrentContext(out _));
+        }
+
+        /// <summary>Binding.WorksIn, plus: a mod action bound in the controls settings to the left or right mouse button
+        /// counts on the map only, like a Mouse0/Mouse1 binding in the config.</summary>
+        private static bool WorksIn(Binding b, InputContext context)
+        {
+            if (!b.WorksIn(context)) return false;
+            return !(b.AnyModifiers && context == InputContext.Cockpit && RewiredActions.FromLeftOrRightMouse(b.Trigger));
         }
 
         private static void Run(PingAction action, InputContext context)
@@ -251,9 +266,18 @@ namespace NOPings.Game
         internal static Modifiers HeldModifiers()
         {
             var m = Modifiers.None;
-            if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr)) m |= Modifiers.Alt;
+            bool alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr);
+            if (alt) m |= Modifiers.Alt;
             if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) m |= Modifiers.Ctrl;
             if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) m |= Modifiers.Shift;
+            // "Mod": the "Ping modifier" action from the game's controls settings; without it (Rewired data not
+            // extended), the Alt keys as before.
+            if (RewiredActions.Available)
+            {
+                Rewired.Player player = GameManager.playerInput;
+                if (player != null && player.GetButton(RewiredActions.Modifier)) m |= Modifiers.Mod;
+            }
+            else if (alt) m |= Modifiers.Mod;
             return m;
         }
 

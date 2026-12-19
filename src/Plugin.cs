@@ -28,7 +28,9 @@ namespace NOPings
         internal static ConfigEntry<bool> PingSounds;
         internal static ConfigEntry<int> ConfigVersion;
 
-        private const string DefaultPing = "Alt+Select, Alt+Mouse0";
+        private const string DefaultPing = "Mod+Select, Mod+Mouse0";
+        private const string DefaultUnpingLast = "Mod+Cancel";
+        private const string DefaultClearAll = "Mod+Cancel:hold";
         internal static ConfigEntry<bool> DebugOutput;
         internal static ConfigEntry<bool> RuntimeDump;
 
@@ -56,29 +58,38 @@ namespace NOPings
             // the player's own press delay from the game settings.
             // Gerry (2026-12-20): not map-only. Several bindings per action, separated by ','; Alt+Select also pings in the
             // cockpit, Alt+left click on the map; bindings on the left or right mouse button act on the map only.
-            const string format = " Format: modifiers (Alt, Ctrl, Shift) and one trigger, joined by '+': a game action (\"Alt+Select\"), " +
-                "a key (\"Ctrl+P\") or a mouse button (\"Alt+Mouse2\"); \":hold\" at the end fires on a long press. Several bindings are " +
-                "separated by ','. Game actions: Select (Target Select), Cancel (Target Cancel). Bindings work on the open map (cursor on the " +
-                "map) and in the cockpit, except Mouse0 and Mouse1 (Fire and Free Look in the cockpit), which work on the map only.";
+            // Gerry (2026-12-20, later): the keys belong in the game's controls settings. "Mod" is the "Ping modifier" action
+            // there (category NO-Pings, default Left/Right Alt), next to direct "Ping", "Unping last" and "Clear all pings"
+            // actions; these texts only say how the modifier combines with the game's own Select and Cancel.
+            const string format = " Normally set in the game: Controls > Edit bindings > NO-Pings. Format here: modifiers and one trigger, " +
+                "joined by '+': \"Mod\" is the Ping modifier from the game's controls settings, or Alt, Ctrl, Shift for fixed keys; the " +
+                "trigger is a game action (\"Mod+Select\"), a key (\"Ctrl+P\") or a mouse button (\"Mod+Mouse2\"); \":hold\" at the end " +
+                "fires on a long press. Several bindings are separated by ','. Game actions: Select (Target Select), Cancel (Target " +
+                "Cancel). Bindings work on the open map (cursor on the map) and in the cockpit, except Mouse0 and Mouse1 (Fire and " +
+                "Free Look in the cockpit), which work on the map only.";
             PingBinding = Config.Bind("Bindings", "Ping", DefaultPing,
                 "Ping: on the map what is under the cursor, in the cockpit what the game's target select would pick there (else the " +
                 "ground in view). Ground pings your team, an enemy is designated; a friendly player (friend request) and your own " +
                 "aircraft (follow waypoint) come in phase 2." + format);
-            UnpingLastBinding = Config.Bind("Bindings", "UnpingLast", "Alt+Cancel", "Removes your last ping." + format);
-            ClearAllBinding = Config.Bind("Bindings", "ClearAll", "Alt+Cancel:hold", "Removes all your pings." + format);
+            UnpingLastBinding = Config.Bind("Bindings", "UnpingLast", DefaultUnpingLast, "Removes your last ping." + format);
+            ClearAllBinding = Config.Bind("Bindings", "ClearAll", DefaultClearAll, "Removes all your pings." + format);
             ConfigVersion = Config.Bind("General", "ConfigVersion", 1, "Lets the mod update old defaults once; leave it alone.");
-            if (ConfigVersion.Value < 2)
+            if (ConfigVersion.Value < 3)
             {
-                // 0.2.0 saved "Alt+Select" as the ping default; the new default adds Alt+left click on the map.
-                if (PingBinding.Value.Trim() == "Alt+Select") PingBinding.Value = DefaultPing;
-                ConfigVersion.Value = 2;
+                // 0.2.0 and 0.2.1 saved their Alt defaults; the defaults now use the modifier from the game's controls.
+                string ping = PingBinding.Value.Replace(" ", "");
+                if (ping == "Alt+Select" || ping == "Alt+Select,Alt+Mouse0") PingBinding.Value = DefaultPing;
+                if (UnpingLastBinding.Value.Trim() == "Alt+Cancel") UnpingLastBinding.Value = DefaultUnpingLast;
+                if (ClearAllBinding.Value.Trim() == "Alt+Cancel:hold") ClearAllBinding.Value = DefaultClearAll;
+                ConfigVersion.Value = 3;
             }
 
             // Assumed defaults (2026-12-19), to be confirmed by Gerry and Seb.
             GroundLifetime = Config.Bind("Pings", "GroundLifetime", (float)Core.PingLimits.DefaultGroundLifetime,
-                "Seconds a ground ping stays (5 to 3600). Applies to the pings you see, also other players' ones.");
+                "Seconds a ground ping stays (5 to 3600). One lifetime for every ping you see, your own and other players' ones " +
+                "(Gerry, 2026-12-20); a change applies to the pings already there. The PNG tab's settings page offers 30 s to 10 min.");
             TargetLifetime = Config.Bind("Pings", "TargetLifetime", (float)Core.PingLimits.DefaultTargetLifetime,
-                "Seconds a target designation stays unless removed or the target is destroyed (5 to 3600).");
+                "Seconds a target designation stays unless removed or the target is destroyed (5 to 3600), for every ping you see.");
             MaxPerPlayer = Config.Bind("Pings", "MaxPerPlayer", Core.PingLimits.DefaultMaxPerSender,
                 "Active pings per player (1 to 20); a new one removes that player's oldest.");
 

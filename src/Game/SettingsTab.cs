@@ -119,11 +119,13 @@ namespace NOPings.Game
             Refresh();
         }
 
+        /// <summary>The active page's tab: filled in the on colour with dark text; the other one dark with grey text.</summary>
         private static void Highlight((Image bg, TextMeshProUGUI text) tab, bool on)
         {
             if (tab.bg == null) return;
-            tab.bg.color = on ? new Color(onColor.r, onColor.g, onColor.b, 0.25f) : new Color(0, 0, 0, 0.45f);
-            tab.text.color = on ? onColor : Color.white;
+            tab.bg.color = on ? new Color(onColor.r, onColor.g, onColor.b, 0.85f) : new Color(0, 0, 0, 0.45f);
+            tab.text.color = on ? new Color(0.05f, 0.05f, 0.05f, 1f) : offColor;
+            tab.text.fontStyle = on ? FontStyles.Bold : FontStyles.Normal;
         }
 
         /// <summary>Fills the row pool from the ping book: newest first, own and teammates', as the display toggles allow.</summary>
@@ -325,8 +327,9 @@ namespace NOPings.Game
             h.spacing = 6;
             h.childControlWidth = h.childControlHeight = true;
             h.childForceExpandWidth = true;
-            h.childForceExpandHeight = false;
-            bar.AddComponent<LayoutElement>().minHeight = 32;
+            h.childForceExpandHeight = true;
+            LayoutElement barSize = bar.AddComponent<LayoutElement>();
+            barSize.minHeight = barSize.preferredHeight = 32;
             pingsTab = TabButton(bar.transform, "PINGS", () => ShowPage(pings: true));
             settingsTab = TabButton(bar.transform, "SETTINGS", () => ShowPage(pings: false));
 
@@ -358,7 +361,8 @@ namespace NOPings.Game
             AddStepper(settingsPage.transform, "Pings per player", NOPings.Core.Stepper.PingsPerPlayer, () => Plugin.MaxPerPlayer.Value,
                 v => Plugin.MaxPerPlayer.Value = (int)v, v => ((int)v).ToString());
             AddToggle(settingsPage.transform, "Ping sounds", Plugin.PingSounds);
-            Label(settingsPage.transform, "Keys: Controls > Edit bindings > NO-Pings", 13, 18).color = offColor;
+            Label(settingsPage.transform, "Keys: Controls > Edit bindings > NO-Pings. Hold the Ping modifier (Alt) with Select to " +
+                                          "ping, with Cancel to unping the last (hold: clear all), or left-click the map with it.", 13, 50).color = offColor;
 
             showingPings = true;
             settingsPage.SetActive(false);
@@ -404,6 +408,11 @@ namespace NOPings.Game
             go.transform.SetParent(parent, false);
             var bg = go.AddComponent<Image>();
             bg.raycastTarget = true;
+            // Without a size of its own a sprite-less image in a layout group is 0 high: the text shows, the click
+            // area does not (0.2.2: "can't switch to Settings").
+            var le = go.AddComponent<LayoutElement>();
+            le.minHeight = le.preferredHeight = 32;
+            le.flexibleWidth = 1;
             go.AddComponent<ClickRow>().OnClick = onClick;
             TextMeshProUGUI label = Ui.Text(go.transform, "Text", 15, TextAlignmentOptions.Center, outline: false);
             label.text = text;

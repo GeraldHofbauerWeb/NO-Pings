@@ -27,6 +27,7 @@ namespace NOPings
         internal static ConfigEntry<bool> ShowObjectives;
         internal static ConfigEntry<bool> PingSounds;
         internal static ConfigEntry<bool> InGameControls;
+        internal static ConfigEntry<bool> DefaultKeysApplied;
         internal static ConfigEntry<int> ConfigVersion;
 
         private const string DefaultPing = "Mod+Select, Mod+Mouse0";
@@ -102,6 +103,9 @@ namespace NOPings
             InGameControls = Config.Bind("Controls", "InGameControls", true,
                 "Adds the NO-Pings keys (Ping modifier, Ping, Unping last, Clear all pings) to the game's own controls settings. " +
                 "Set to false if the game's controls ever misbehave with them; the bindings below then work as they are.");
+            DefaultKeysApplied = Config.Bind("Controls", "DefaultKeysApplied", false,
+                "Set by the mod once it has given the Ping modifier its default keys (Left Alt, Right Alt), so a player who removes " +
+                "them in the controls settings does not get them back at every start. \"Restore defaults\" there adds them again.");
             PingSounds = Config.Bind("Sound", "PingSounds", true,
                 "Plays the game's own target sounds: the select sound on a ping, the deselect sound when you remove your last " +
                 "ping and the deselect-all sound when you clear all your pings (Gerry, 2026-12-20).");

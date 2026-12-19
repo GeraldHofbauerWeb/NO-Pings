@@ -19,11 +19,17 @@ namespace NOPings.Game
     // - "Ping", "Unping last", "Clear all pings": unbound by default, for players who want a key of their own.
     // How (0.35 IL): MainMenuResourceLoader.CreateRewiredInstance reads the Rewired prefab's InputManager userData and
     // only then instantiates it, which is when Rewired initialises; BepInEx has loaded the mod long before (Player.log:
-    // chainloader done, then "Rewired Windows input source"). A prefix adds the category, the actions and the default
-    // keyboard bindings to that userData, and the category to the ControlMapper's mapping set that shows the game's
-    // Select, so the rows appear with the game's own. ControlMapper names rows by InputAction.descriptiveName; saving
-    // goes through the game's UserDataStore (Close -> userDataStore.Save), whose loader adds the defaults of actions it
-    // has not seen yet to saved maps (AddDefaultMappingsForNewActions), and "Restore defaults" reloads the default maps.
+    // chainloader done, then "Rewired Windows input source"). A prefix adds the category and the actions to that
+    // userData, and the category to the ControlMapper's mapping set that shows the game's Select, so the rows appear
+    // with the game's own. ControlMapper names rows by InputAction.descriptiveName.
+    // The default keys cannot go into that data: a keyboard ActionElementMap looks its key up through Rewired.Keyboard,
+    // which does not exist before Rewired runs (0.2.2: NullReferenceException in the prefix). So they are added at run
+    // time with the public ControllerMap.CreateElementMap(action, pole, KeyCode, modifiers), after the saved bindings are
+    // in: Rewired's start (inside Instantiate) calls UserDataStore.Initialize, whose OnInitialize loads every player's
+    // maps synchronously, so a postfix on CreateRewiredInstance comes after the load. Only the changed keyboard map is
+    // saved (UserDataStore.SaveControllerMap, which writes the data store's file), one frame later, never a full Save
+    // that could write joystick data not loaded yet. Controls.DefaultKeysApplied remembers it, so a deliberate unbind
+    // stays; "Restore defaults" (ControlMapper -> MapHelper.LoadDefaultMaps, its only caller) adds them again.
     // The ids are fixed and far above the game's own, so a game update that adds actions does not take them over.
     internal static class RewiredActions
     {
@@ -36,7 +42,8 @@ namespace NOPings.Game
 
         private static readonly (int id, string name, string label)[] Definitions =
         {
-            (4097, Modifier, "Ping modifier (with Select, Cancel or left click)"),
+            // Short, the menu wraps long labels; the PNG tab's settings page says how it combines.
+            (4097, Modifier, "Ping modifier"),
             (4098, Ping, "Ping"),
             (4099, UnpingLast, "Unping last"),
             (4100, ClearAll, "Clear all pings"),
@@ -48,6 +55,13 @@ namespace NOPings.Game
         internal static string Problem { get; private set; }
 
         private static bool? available;
+        private static int mapCategoryId;
+        private static bool ensured;
+        private static (int player, ControllerMap map, int frame)? pendingSave;
+        private static readonly int ModifierId = 4097;
+
+        /// <summary>How "Mod" is held; decided once the saved bindings are loaded.</summary>
+        internal static Core.ModifierState State { get; private set; } = Core.ModifierState.Unknown;
 
         /// <summary>Rewired is up and knows the mod's actions.</summary>
         internal static bool Available
@@ -86,6 +100,113 @@ namespace NOPings.Game
                     Plugin.Log.LogError("Controls: could not add the NO-Pings actions: " + e);
                 }
             }
+
+            // Rewired has started and the game's data store has loaded the saved bindings by now.
+            private static void Postfix() => EnsureDefaultKeys(restore: false, why: "start");
+        }
+
+        // "Restore defaults" in the controls menu: the game's default maps do not carry the mod's keys.
+        [HarmonyPatch(typeof(Rewired.Player.ControllerHelper.MapHelper), nameof(Rewired.Player.ControllerHelper.MapHelper.LoadDefaultMaps), typeof(ControllerType))]
+        internal static class LoadDefaultMapsPatch
+        {
+            private static void Postfix(ControllerType controllerType)
+            {
+                if (controllerType == ControllerType.Keyboard) EnsureDefaultKeys(restore: true, why: "restore defaults");
+            }
+        }
+
+        /// <summary>Each frame: the deferred save, and the defaults if the postfix could not decide yet.</summary>
+        internal static void Tick()
+        {
+            if (!ensured && ReInput.isReady) EnsureDefaultKeys(restore: false, why: "first frame with Rewired");
+            if (pendingSave.HasValue && Time.frameCount > pendingSave.Value.frame)
+            {
+                (int player, ControllerMap map, int _) = pendingSave.Value;
+                pendingSave = null;
+                try
+                {
+                    if (ReInput.userDataStore is UserDataStore store && map != null)
+                    {
+                        store.SaveControllerMap(player, map);
+                        Plugin.Debug("controls: keyboard map with the modifier's default keys saved");
+                    }
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("Controls: could not save the modifier's default keys: " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gives the "Ping modifier" Left Alt and Right Alt unless the player has a binding for it or removed the defaults
+        /// on purpose (Core.ModifierDefaults), and logs the outcome in one line.
+        /// </summary>
+        internal static void EnsureDefaultKeys(bool restore, string why)
+        {
+            if (!ReInput.isReady) return;
+            ensured = true;
+            try
+            {
+                Rewired.Player player = ReInput.players.GetPlayer(0);
+                bool bound = player != null && Available && player.controllers.maps.GetAllMaps().Any(m => m != null && m.ContainsAction(ModifierId));
+                Core.DefaultKeysDecision decision = Core.ModifierDefaults.Decide(Available && player != null, bound, Plugin.DefaultKeysApplied.Value, restore);
+                switch (decision)
+                {
+                    case Core.DefaultKeysDecision.Fallback:
+                        State = Core.ModifierState.Fallback;
+                        Plugin.Log.LogInfo("Controls (" + why + "): " + (Injected ? "no Rewired player" : "actions not injected: " + (Problem ?? "the prefix did not run")) +
+                                           "; \"Mod\" is the Alt keys.");
+                        return;
+                    case Core.DefaultKeysDecision.SkipBound:
+                        State = Core.ModifierState.Bound;
+                        if (!Plugin.DefaultKeysApplied.Value) Plugin.DefaultKeysApplied.Value = true;
+                        Plugin.Log.LogInfo("Controls (" + why + "): injected; Ping modifier already bound, defaults skipped.");
+                        return;
+                    case Core.DefaultKeysDecision.SkipUnbound:
+                        State = Core.ModifierState.Unbound;
+                        Plugin.Log.LogInfo("Controls (" + why + "): injected; Ping modifier unbound on purpose (defaults given once before), " +
+                                           "so \"Mod\" bindings do not fire until it gets a key again in Controls > Edit bindings > NO-Pings.");
+                        return;
+                }
+                ControllerMap map = player.controllers.maps.GetAllMaps(ControllerType.Keyboard)
+                    .Where(m => m != null && m.categoryId == mapCategoryId).OrderBy(m => m.layoutId).FirstOrDefault();
+                if (map == null) throw new InvalidOperationException("the player has no keyboard map in map category " + mapCategoryId);
+                bool left = map.CreateElementMap(ModifierId, Pole.Positive, KeyCode.LeftAlt, ModifierKey.None, ModifierKey.None, ModifierKey.None);
+                bool right = map.CreateElementMap(ModifierId, Pole.Positive, KeyCode.RightAlt, ModifierKey.None, ModifierKey.None, ModifierKey.None);
+                if (!left && !right) throw new InvalidOperationException("CreateElementMap refused both keys");
+                Plugin.DefaultKeysApplied.Value = true;
+                State = Core.ModifierState.Added;
+                pendingSave = (player.id, map, Time.frameCount);
+                Plugin.Log.LogInfo("Controls (" + why + "): injected; defaults added to the Ping modifier (" + (left ? "Left Alt" : "") +
+                                   (left && right ? ", " : "") + (right ? "Right Alt" : "") + ", keyboard map category " + mapCategoryId + ").");
+            }
+            catch (Exception e)
+            {
+                State = Core.ModifierState.Fallback;
+                Plugin.Log.LogWarning("Controls (" + why + "): could not add the default keys (" + e.Message + "); \"Mod\" is the Alt keys until the " +
+                                      "Ping modifier gets a key in Controls > Edit bindings > NO-Pings.");
+            }
+        }
+
+        /// <summary>Whether "Mod" is held now (Core.ModifierDefaults.ModHeld).</summary>
+        internal static bool ModifierHeld(bool altHeld)
+        {
+            bool action = false;
+            if (Available)
+            {
+                Rewired.Player player = GameManager.playerInput;
+                action = player != null && player.GetButton(Modifier);
+            }
+            return Core.ModifierDefaults.ModHeld(Available ? State : Core.ModifierState.Fallback, altHeld, action);
+        }
+
+        /// <summary>The modifier has a key, button or axis in any of the local player's maps.</summary>
+        internal static bool ModifierBound()
+        {
+            if (!Available) return false;
+            Rewired.Player player = GameManager.playerInput ?? ReInput.players.GetPlayer(0);
+            return player != null && player.controllers.maps.GetAllMaps().Any(m => m != null && m.ContainsAction(ModifierId));
         }
 
         private static void Inject(GameObject prefab)
@@ -129,11 +250,9 @@ namespace NOPings.Game
                 categoryMap.AddAction(category.id, id);
             }
 
-            int mapCategory = ShowInControlMapper(prefab, select, out string shown);
-            int bound = AddDefaultKeys(data, mapCategory);
+            mapCategoryId = ShowInControlMapper(prefab, select, out string shown);
             Injected = true;
-            Plugin.Log.LogInfo("Controls: NO-Pings actions added (map category " + mapCategory + ", " + shown + ", " + bound +
-                               " default key(s) for the modifier).");
+            Plugin.Log.LogInfo("Controls: NO-Pings actions added (map category " + mapCategoryId + ", " + shown + "); the default keys follow once Rewired runs.");
         }
 
         /// <summary>
@@ -173,25 +292,6 @@ namespace NOPings.Game
             }
             shown = "shown with the game's controls in mapping set " + Array.IndexOf(sets, chosen);
             return mapCategory;
-        }
-
-        /// <summary>Left Alt and Right Alt for the modifier in every keyboard map of that map category.</summary>
-        private static int AddDefaultKeys(UserData data, int mapCategory)
-        {
-            var keyboardMaps = Field<List<ControllerMap_Editor>>(data, "keyboardMaps");
-            int modifierId = Definitions[0].id;
-            int added = 0;
-            foreach (ControllerMap_Editor map in keyboardMaps.Where(m => m != null && m.categoryId == mapCategory))
-            {
-                foreach (KeyboardKeyCode key in new[] { KeyboardKeyCode.LeftAlt, KeyboardKeyCode.RightAlt })
-                {
-                    var element = new ActionElementMap(modifierId, ControllerElementType.Button, Pole.Positive, key, ModifierKey.None, ModifierKey.None, ModifierKey.None);
-                    AccessTools.Field(typeof(ActionElementMap), "_actionCategoryId")?.SetValue(element, CategoryId);
-                    map.actionElementMaps.Add(element);
-                    added++;
-                }
-            }
-            return added;
         }
 
         private static void Set(Type type, object o, string field, object value) =>

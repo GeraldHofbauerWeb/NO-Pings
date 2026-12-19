@@ -212,3 +212,30 @@ public class StepperTests
     [InlineData(600, "10 min")]
     public void Duration_IsShort(double seconds, string expected) => Assert.Equal(expected, Stepper.Duration(seconds));
 }
+
+public class ModifierDefaultsTests
+{
+    [Theory]
+    [InlineData(false, false, false, false, DefaultKeysDecision.Fallback)]
+    [InlineData(false, true, true, true, DefaultKeysDecision.Fallback)]
+    [InlineData(true, false, false, false, DefaultKeysDecision.Add)]
+    [InlineData(true, true, false, false, DefaultKeysDecision.SkipBound)]
+    [InlineData(true, true, true, false, DefaultKeysDecision.SkipBound)]
+    [InlineData(true, false, true, false, DefaultKeysDecision.SkipUnbound)]
+    [InlineData(true, false, true, true, DefaultKeysDecision.Add)]
+    [InlineData(true, true, true, true, DefaultKeysDecision.SkipBound)]
+    public void Decide_RespectsADeliberateUnbind(bool available, bool bound, bool appliedBefore, bool restore, DefaultKeysDecision expected) =>
+        Assert.Equal(expected, ModifierDefaults.Decide(available, bound, appliedBefore, restore));
+
+    [Theory]
+    [InlineData(ModifierState.Bound, true, false, false)]
+    [InlineData(ModifierState.Bound, false, true, true)]
+    [InlineData(ModifierState.Added, true, false, false)]
+    [InlineData(ModifierState.Unbound, true, false, false)]
+    [InlineData(ModifierState.Fallback, true, false, true)]
+    [InlineData(ModifierState.Fallback, false, true, true)]
+    [InlineData(ModifierState.Fallback, false, false, false)]
+    [InlineData(ModifierState.Unknown, true, false, true)]
+    public void ModHeld_UsesAltOnlyInTheFallback(ModifierState state, bool alt, bool action, bool expected) =>
+        Assert.Equal(expected, ModifierDefaults.ModHeld(state, alt, action));
+}

@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 GAME="${GAME:-/mnt/games/SteamLibrary/steamapps/common/Nuclear Option}"
 MANAGED="$GAME/NuclearOption_Data/Managed"
-DLLS="Assembly-CSharp.dll Mirage.dll UniTask.dll Unity.TextMeshPro.dll UnityEngine.UI.dll com.rlabrecque.steamworks.net.dll"
+DLLS="Assembly-CSharp.dll Mirage.dll UniTask.dll Unity.TextMeshPro.dll UnityEngine.UI.dll com.rlabrecque.steamworks.net.dll Rewired_Core.dll"
 
 mkdir -p lib/refs
 # Without a running Docker the game's assemblies are copied as they are: lib/refs/ stays out of git either way.

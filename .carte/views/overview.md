@@ -2,9 +2,9 @@
 kind: graph
 title: Overview
 summary: All parts of NO-Pings, built and planned, and the game classes they hook into.
-nodes: [plan, plugin, ping-rules, distance, core-tests, map-layer, wp-tab, stale-colours, cockpit-overlay, server-transport, steam-transport, wingman-store, ping-settings, ping-api, game-dynamic-map, game-unit-map-icon, game-virtual-mfd, game-mirage, game-steamworks, no-commander]
+nodes: [plan, plugin, ping-rules, distance, core-tests, runtime-dump, map-layer, wp-tab, stale-colours, cockpit-overlay, server-transport, steam-transport, wingman-store, ping-settings, ping-api, game-dynamic-map, game-unit-map-icon, game-virtual-mfd, game-mirage, game-steamworks, no-commander]
 depth: 0
-updated: 2026-12-19T21:39:01Z
+updated: 2026-12-19T21:48:27Z
 author: claude
 ---
 

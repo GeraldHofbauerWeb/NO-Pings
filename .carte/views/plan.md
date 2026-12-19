@@ -1,0 +1,52 @@
+---
+kind: mermaid
+title: "Plan: phases and decisions"
+summary: The phases from scaffold to NO-Commander integration with their status, and who decided what.
+links:
+  P0: runtime-dump
+  P1: steam-transport
+  P1b: map-layer
+  P1c: cockpit-overlay
+  P1d: ping-settings
+  P2: wingman-store
+  P3a: distance
+  P3b: stale-colours
+  P4: server-transport
+  P4b: ping-api
+  NOC: no-commander
+  PLAN: plan
+updated: 2026-12-19T21:48:27Z
+author: claude
+---
+
+Source: [the plan](../nodes/plan.md) (`docs/plan.md`). Status 2026-12-20: the scaffold is built and runs in Gerry's game; phase 0 is waiting for the first map dump.
+
+```mermaid
+flowchart LR
+    P0["Phase 0<br/>Runtime UI dump<br/>(running)"]:::now --> P1["Phase 1<br/>Player pings over Steam<br/>on every server"]
+    P1 --- P1b["Map layer"]
+    P1 --- P1c["Cockpit overlay"]
+    P1 --- P1d["Ping settings<br/>on the map"]
+    P1 --> P2["Phase 2<br/>Friends: requests,<br/>colours, waypoints"]
+    P2 --> P3a["Phase 3<br/>Measuring line"]
+    P2 --> P3b["Phase 3<br/>Stale colours"]
+    P3a --> P4["Phase 4<br/>Server pings and<br/>player-ping copies"]
+    P3b --> P4
+    P4 --> P4b["PingApi"]
+    P4b --> NOC["NO-Commander:<br/>commander, web map"]
+    classDef now stroke-width:3px
+```
+
+## Decisions
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Name | NO-Pings (Gerry) |
+| 2 | GCR code | Own code, GCR only as a reference (Gerry) |
+| 3 | Vanilla servers | Player pings over Steam on every server, from the start (Gerry) |
+| 4 | Friends | Mutual, several, kept across rounds and servers; colour from the Steam ID, adjustable (Gerry) |
+| 5 | Web map | Pings, waypoints and friend links in the faction views and the global map (Gerry) |
+| 6a | Commander markers | Mission targets, objectives, accepted requests; each type switchable on the client (Gerry) |
+| 6b | Early tick, `/ffe pinged` | Open, Seb decides |
+| 7 | Round log and AARs | Open, Seb decides |
+| - | Readable chat callout as a fallback | Idea, waits for Seb's approval |

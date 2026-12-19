@@ -15,6 +15,7 @@ namespace NOPings
         internal static ConfigEntry<KeyboardShortcut> PingKey;
         internal static ConfigEntry<KeyboardShortcut> CancelKey;
         internal static ConfigEntry<bool> DebugOutput;
+        internal static ConfigEntry<bool> RuntimeDump;
 
         private void Awake()
         {
@@ -27,7 +28,12 @@ namespace NOPings
             CancelKey = Config.Bind("Bindings", "CancelAll", new KeyboardShortcut(KeyCode.Mouse2, KeyCode.LeftControl),
                 "Removes all your pings.");
             DebugOutput = Config.Bind("Debug", "DebugOutput", false, "Logs what the mod sends and receives.");
+            RuntimeDump = Config.Bind("Debug", "RuntimeDump", true,
+                "Once per game start, when the map is first maximized: writes the map's UI layout, its side panels, the faction " +
+                "colours and the mouse bindings to BepInEx/NO-Pings-dump.txt, plus a screenshot NO-Pings-map.png (phase 0).");
             Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} {MyPluginInfo.PLUGIN_VERSION} loaded (scaffold).");
         }
+
+        private void Update() => Game.RuntimeDump.Tick(this);
     }
 }

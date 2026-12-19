@@ -34,6 +34,7 @@
     <Reference Include="UniTask" HintPath="../lib/refs/UniTask.dll" Private="false" />
     <Reference Include="UnityEngine.UI" HintPath="../lib/refs/UnityEngine.UI.dll" Private="false" />
     <Reference Include="Unity.TextMeshPro" HintPath="../lib/refs/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="Rewired_Core" HintPath="../lib/refs/Rewired_Core.dll" Private="false" />
     <Reference Include="com.rlabrecque.steamworks.net" HintPath="../lib/refs/com.rlabrecque.steamworks.net.dll" Private="false" />
   </ItemGroup>
 

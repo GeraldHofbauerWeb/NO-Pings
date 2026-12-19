@@ -110,4 +110,4 @@ are not affected.
 | 5 | Web map | Pings, waypoints and friend links in the faction views and the global map (Gerry) |
 | 6a | Commander markers | Mission targets, objectives, accepted requests; no free marker tool; each type switchable on the client (Gerry) |
 | 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
-| 7 | Pings in the round log and AARs | Open |
+| 7 | Pings in the round log and AARs | Open, Seb decides |

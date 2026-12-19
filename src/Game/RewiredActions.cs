@@ -69,6 +69,13 @@ namespace NOPings.Game
         {
             private static void Prefix(Object prefabObj)
             {
+                // The off switch: should the added actions ever upset Rewired (all game input runs through it), the player
+                // sets Controls.InGameControls = false and the mod falls back to its config bindings, without uninstalling.
+                if (Plugin.InGameControls != null && !Plugin.InGameControls.Value)
+                {
+                    Problem = "switched off in the config (Controls.InGameControls = false)";
+                    return;
+                }
                 try
                 {
                     Inject(prefabObj as GameObject);

@@ -26,6 +26,7 @@ namespace NOPings
         internal static ConfigEntry<bool> ShowAcceptedRequests;
         internal static ConfigEntry<bool> ShowObjectives;
         internal static ConfigEntry<bool> PingSounds;
+        internal static ConfigEntry<bool> InGameControls;
         internal static ConfigEntry<int> ConfigVersion;
 
         private const string DefaultPing = "Mod+Select, Mod+Mouse0";
@@ -98,6 +99,9 @@ namespace NOPings
             ShowAcceptedRequests = Config.Bind("Display", "AcceptedRequests", true, "Show accepted requests from the server (needs a server with NO-Pings).");
             ShowObjectives = Config.Bind("Display", "Objectives", true, "Show objectives from the server (needs a server with NO-Pings).");
 
+            InGameControls = Config.Bind("Controls", "InGameControls", true,
+                "Adds the NO-Pings keys (Ping modifier, Ping, Unping last, Clear all pings) to the game's own controls settings. " +
+                "Set to false if the game's controls ever misbehave with them; the bindings below then work as they are.");
             PingSounds = Config.Bind("Sound", "PingSounds", true,
                 "Plays the game's own target sounds: the select sound on a ping, the deselect sound when you remove your last " +
                 "ping and the deselect-all sound when you clear all your pings (Gerry, 2026-12-20).");

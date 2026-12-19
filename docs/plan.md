@@ -145,8 +145,11 @@ are not affected.
   click, as the game's objective list) and "Settings" (toggles and steppers, stored in the BepInEx config).
 - **Controls in the game's settings:** a prefix on `MainMenuResourceLoader.CreateRewiredInstance` adds the action
   category "NO-Pings" with four actions (fixed ids from 4096) to the Rewired prefab's data before Rewired starts, and the
-  category to the ControlMapper mapping set that shows `Select`. The game's save keeps the player's keys; its loader adds
-  the defaults of actions new since the last save; "Restore defaults" brings Left/Right Alt back.
+  category to the ControlMapper mapping set that shows `Select`. The modifier's default keys (Left Alt, Right Alt) cannot
+  be built before Rewired runs (a keyboard binding needs `Rewired.Keyboard`; 0.2.2 failed there), so a postfix adds
+  them after Rewired's start, which loads the saved bindings synchronously, and saves that keyboard map once. A flag
+  (`Controls.DefaultKeysApplied`) keeps a deliberate unbind; "Restore defaults" adds them again. Without the actions, or
+  when the keys cannot be added, `Mod` means the Alt keys. `Controls.InGameControls = false` switches all of it off.
 - **Assumptions for Gerry and Seb** (config values, see the table): ground pings 90 s, target designations 300 s, at most
   5 per player; own pings always show, even with player pings switched off; a designation goes when its target is
   destroyed; a binding without a hold partner fires on the press, one with a hold partner on the release.
@@ -185,3 +188,4 @@ are not affected.
 | 15 | Where the keys are set | In the game's own controls settings, category NO-Pings: a "Ping modifier" action (default Left/Right Alt) with the game's Select and Cancel, plus optional direct "Ping", "Unping last", "Clear all pings"; not on the PNG tab (Gerry, 2026-12-20) |
 | 16 | PNG tab | Two pages: "Pings" (default; the active pings, centre the map, remove own) and "Settings" (what shows, lifetimes, pings per player, sounds) (Gerry, 2026-12-20) |
 | 17 | Lifetime | One lifetime per kind for every ping on a client, own ones included; a change applies to the pings already there (Gerry, 2026-12-20) |
+| 18 | Modifier defaults | Left Alt and Right Alt, as before, added once at run time; removing them on purpose sticks, "Restore defaults" brings them back; the other three keys stay unbound (Gerry, 2026-12-20) |

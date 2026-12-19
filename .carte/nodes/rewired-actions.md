@@ -1,27 +1,25 @@
 ---
 kind: class
 title: RewiredActions
-summary: "Puts the mod's keys into the game's own controls settings: a Rewired action category NO-Pings with a ping modifier and three direct actions."
+summary: "Puts the mod's keys into the game's own controls settings: a Rewired action category NO-Pings with the Ping modifier (Left/Right Alt) and three unbound direct actions."
 anchors:
   - path: src/Game/RewiredActions.cs
     symbol: RewiredActions
-    lines: [28, 214]
-    hash: sha256:abd1576327519db6
+    lines: [34, 321]
+    hash: sha256:24e34b91f04cc328
     quote: internal static class RewiredActions
 tags: [client]
-updated: 2026-12-19T23:24:02Z
+updated: 2026-12-19T23:48:45Z
 author: claude
 ---
 
 ## What (verified in the 0.35 IL)
-- **Hook:** `MainMenuResourceLoader.CreateRewiredInstance` reads the Rewired prefab's `InputManager.userData` and then instantiates it, which starts Rewired. BepInEx is done loading before that (Player.log). A prefix adds to the prefab's data:
-  - the action category "NO-Pings" (id 4096) and the actions "Ping modifier" (4097, default Left and Right Alt), "Ping", "Unping last", "Clear all pings" (4098-4100, unbound), through the serialized fields `actions`, `actionCategories`, `actionCategoryMap` (the setters are internal);
-  - the modifier's default keys in every keyboard map of the map category the controls menu shows;
-  - the category in the ControlMapper mapping set that lists the game's `Select` (`_mappingSets`, by reflection).
-- **Controls menu:** ControlMapper lists the user-assignable actions of each action category in a mapping set and names them by `descriptiveName`.
-- **Saving:** `ControlMapper.Close` saves through `ReInput.userDataStore`; `UserDataStore_KeyValue.LoadControllerMap` adds the defaults of actions it has not seen (`AddDefaultMappingsForNewActions`), so the Alt default arrives in saved maps too; "Restore defaults" calls `LoadDefaultMaps`.
-- **Ids** are fixed and far above the game's, so actions a game update adds cannot take over saved NO-Pings keys.
+- **Before Rewired starts** (prefix on `MainMenuResourceLoader.CreateRewiredInstance`, which reads the Rewired prefab's data and then instantiates it): the action category "NO-Pings" (id 4096) and the actions "Ping modifier" (4097), "Ping", "Unping last", "Clear all pings" (4098-4100) go into the serialized fields `actions`, `actionCategories`, `actionCategoryMap`; the category goes into the ControlMapper mapping set that lists the game's `Select`.
+- **Default keys at run time:** a keyboard `ActionElementMap` built from a key code looks it up through `Rewired.Keyboard`, which does not exist before Rewired runs (0.2.2 failed there with a NullReferenceException, leaving the actions unbound). `InputManager_Base.Awake` starts Rewired inside `Instantiate`, and Rewired's start calls `UserDataStore.Initialize`, whose `OnInitialize` loads all players' saved maps; so a postfix on `CreateRewiredInstance` runs after the load. It adds Left Alt, then Right Alt with the public `ControllerMap.CreateElementMap(action, Pole, KeyCode, modifiers)` to the keyboard map of that map category, decided by [ModifierDefaults](../nodes/modifier-defaults.md), and saves only that map one frame later (`UserDataStore.SaveControllerMap` writes the data store's file); never a full `Save`, which could write joystick data not loaded yet. A first-frame check covers a late Rewired.
+- **Restore defaults:** ControlMapper's only call to `MapHelper.LoadDefaultMaps`; a postfix for the keyboard adds the keys again.
+- **Saved bindings:** `ControlMapper.Close` saves through `ReInput.userDataStore`; ids are fixed and far above the game's own.
+- **Off switch:** `Controls.InGameControls = false` skips the injection; `Mod` is then the Alt keys.
 - `FromLeftOrRightMouse`: a direct action fired from the left or right mouse button counts on the map only.
 
 ## Why
-Gerry (2026-12-20): "bindings should be in the control settings". Rewired's mouse maps carry no modifier keys, so Alt + mouse 5 cannot be one Rewired binding: the modifier is an action of its own, held with the game's Select or Cancel.
+Gerry (2026-12-20): the keys belong in the game's controls settings, with the defaults as before. Rewired's mouse maps carry no modifier keys, so Alt + mouse 5 cannot be one Rewired binding: the modifier is an action of its own, held with the game's Select or Cancel.

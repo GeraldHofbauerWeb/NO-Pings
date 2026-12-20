@@ -73,13 +73,15 @@ namespace NOPings.Core
     }
 
     /// <summary>
-    /// How long pings live and how many one player may have. Defaults are assumptions for Gerry and Seb to confirm
-    /// (2026-12-19): ground pings 90 s, target designations 300 s, at most 5 per player.
+    /// How long pings live and how many one player may have: at most 5 per player. Since 0.6.0 one lifetime for ground
+    /// and target pings, 30 s by default (Seb, 2026-12-20, PanelChoices); clients set it from their config. The server
+    /// half uses these defaults for its copies and for the remaining time it reports to NO-Commander's web map, aligned
+    /// with the players' default (decision 63, Seb 2026-12-21; was 90 s and 300 s).
     /// </summary>
     public sealed class PingLimits
     {
-        public const double DefaultGroundLifetime = 90;
-        public const double DefaultTargetLifetime = 300;
+        public const double DefaultGroundLifetime = PanelChoices.DefaultLifetime;
+        public const double DefaultTargetLifetime = PanelChoices.DefaultLifetime;
         public const int DefaultMaxPerSender = 5;
         public const int DefaultMaxWaypoints = 12;
 

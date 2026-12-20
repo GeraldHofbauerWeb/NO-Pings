@@ -236,6 +236,9 @@ namespace NOPings.Server
             }
             foreach (Ping p in r.Removed) RaiseRemoved(p, now);
             foreach (Ping p in r.Placed) if (p.Category == PingCategory.Ping) PingApi.RaisePlaced(View(p, now));
+            if (r.Placed.Count > 0 || r.Removed.Count > 0)
+                Plugin.Debug("server path: copy from " + player.SteamID + " (" + team + "): " + m.Type + ", +" + r.Placed.Count
+                    + " -" + r.Removed.Count + (r.Relay ? ", relayed" : ""));
             if (r.Relay)
                 foreach (INetworkPlayer other in TeamPeers(team, player.SteamID)) Send(other, line);
         }

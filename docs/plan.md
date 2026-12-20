@@ -63,7 +63,8 @@ map and in the cockpit.
   - "Settings": which ping types show (on by default: mission targets, accepted requests, objectives, player pings), the
     fade of unseen enemies and its time, the lifetimes of ground pings and target designations, the pings per player, the sounds.
 
-  The wingmen, their colours (a default made from the Steam ID, adjustable) and the requests are on the WP tab.
+  The wingmen, the player colours (yours included; a default from the Steam ID, adjustable) and the requests are on the
+  WP tab.
 
 ## Transport: two kinds of pings (Gerry, 2026-12-19)
 
@@ -169,7 +170,7 @@ are not affected.
 ## Phases 2 and 3 as built (0.3.0, 2026-12-20)
 
 - **Core** (tested): `FriendBook` (request, accept, decline, remove, 120 s timeout, saved as one config line),
-  `FriendColours` (a colour from the Steam ID, kept away from the hostile red and the target yellow; ten picks),
+  `PlayerColours` (0.3.6: a palette of eight; the default from the Steam ID, the viewer's pick kept per Steam ID),
   `ShareRules` (who gets what), `RouteState` (current, done, hidden, arrival), `WaypointHeights`, `WaypointList` (the
   WP tab's rows), `StaleFade` (0.3.4), `ClickActions`. `PingWire` has five new lines: `W` waypoint (number, height in
   metres or `G`), `F` request, `K` answer, `U` unfriend, `X` take back my waypoints. Decoding stays strict.
@@ -226,7 +227,7 @@ are not affected.
 | 1 | Name | NO-Pings (Gerry, 2026-12-19) |
 | 2 | GCR code | Own code; GCR only as a reference (Gerry) |
 | 3 | Vanilla servers | Player pings go over Steam on every server, from the start (Gerry) |
-| 4 | Wingman | Friends: mutual, several, kept across rounds, independent of the server; colour from the Steam ID, adjustable (Gerry) |
+| 4 | Wingman | Friends: mutual, several, kept across rounds, independent of the server; the colour scheme is decision 39 (Gerry) |
 | 5 | Web map | Pings, waypoints and friend links in the faction views and the global map (Gerry) |
 | 6a | Commander markers | Mission targets, objectives, accepted requests; no free marker tool; each type switchable on the client (Gerry) |
 | 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
@@ -259,6 +260,8 @@ are not affected.
 | 33 | Requests | Only between teammates who run the mod; they expire after 2 minutes; notices in the game's own message line (`GameplayUI.GameMessage`) and on the WP tab (assumption for the timeout) |
 | 34 | Pings at the screen edge | The game's own off-screen target arrow (`CombatHUD.targetArrow`: sprite, size, pivot, text at its tail), placed by the game's `HUDFunctions.PinToScreenEdge`; the mod's colours stay; the mod's chevron only as a fallback (Gerry, 2026-12-20, 0.3.1) |
 | 35 | Clear button on the Route page | With own done waypoints one click removes them ("Clear done (2)", the deselect sound); without done ones it removes all own waypoints after a second click within 3 s ("Clear all (3)", then "Click again to clear all", the deselect-all sound); without own waypoints it is greyed and does nothing. Only own waypoints; the follow waypoint and the wingmen's stay; each removal goes out as a single delete does (Gerry, 2026-12-20, 0.3.2; keeping the follow waypoint is the choice made here) |
-| 36 | Cockpit labels | The game's HUD text style: font and a copy of the material of the legacy HUD's target text (`CombatHUD.targetText`, else the climb-rate readout), its size on screen, face white so each label shows its marker's colour (target yellow, ground blue, wingman colour); without a HUD text a bold label with a strong dark outline; map labels keep the map's font with a white face and outline (Gerry, 2026-12-20, 0.3.3) |
+| 36 | Cockpit labels | Modelled on the game's objective label (`ObjectiveOverlay.objectiveInfo`, "Capture Airstrip 9.1nm"): its font, `fontStyle`, `fontWeight` and a copy of its material, its size (`PlayerSettings.overlayTextSize` in the HUD layer's scale, read live), one line ("You 7.3nm") centred under the icon; full brightness in the player's colour (white face, dark edges; the lifetime fade dims only the icon and the arrow). Without the objective label: the target text or the climb-rate readout, shown bold (Gerry, 2026-12-20, 0.3.3, reworked in 0.3.6) |
 | 37 | Route lines | A "Route lines" switch on the WP tab's Route page, on by default; off hides the lines between waypoints on the map, the markers stay (Seb, 2026-12-20, 0.3.4) |
 | 38 | Which contacts fade | Only units that can move: aircraft (helicopters on the ground too), ground vehicles, ships, missiles, dismounted pilots, containers. Buildings (depots, airbase structures), scenery and observers keep the game's red, and so do ground vehicles whose prefab has the game's own `GroundVehicle.mobile = false` (emplacements the game never drives). By the game's `Unit` subclasses and that flag; a unit class the mod does not know fades (Gerry, 2026-12-20, 0.3.5) |
+| 39 | Player colours | Every friendly ping and waypoint takes its player's colour everywhere (map, minimap, cockpit labels, off-screen arrow, the HUD's objective markers for waypoints, the PNG list); the kind is the shape: ring ground, diamond target, the game's waypoint marker for waypoints. Replaces the colours by kind (ground blue, target yellow) and the random wingman hue. A palette of eight: white, cyan `#40FFFF`, magenta `#FF40FF`, spring green `#40FF9F`, violet `#A98BFF`, pink `#FF8FD0`, lime `#A0FF50`, lavender `#E6C8FF`; checked in CIE Lab to keep at least ΔE 30 from the hostile red, the friendly blue, both yellows, the HUD green and the neutral grey, 50 from the stale fade, 30 from each other, L* 60 or more. Default from the Steam ID (same on every client); a click on the swatch on the WP tab's Wingmen page picks the next one, kept per Steam ID (`Colours.Players`, local to the viewer); the page lists you, the wingmen and the other teammates with NO-Pings (with an ASK button for a request); old wingman colours carry over if they are palette colours (Gerry, 2026-12-20, 0.3.6) |
+| 40 | Minimap | Pings, waypoints and route lines also show on the cockpit minimap: in the same icon layer, upright on the heading-up map, scaled like the game's icons (pings relative to the maximized size, measured once the map was open, 0.6 until then; waypoints by the game's own geometry), without labels (Gerry, 2026-12-20, 0.3.6) |

@@ -206,7 +206,7 @@ namespace NOPings.Core
         {
             if (Get(id) is FriendEntry e)
             {
-                e.Colour = colour != null && FriendColours.TryParse(colour, out _) ? colour.ToUpperInvariant() : null;
+                e.Colour = colour != null && PlayerColours.TryParse(colour, out _) ? colour.ToUpperInvariant() : null;
                 Revision++;
             }
         }
@@ -233,7 +233,7 @@ namespace NOPings.Core
                 string[] f = part.Trim().Split(':');
                 if (f.Length < 2 || !ulong.TryParse(f[0], NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) || id == 0) continue;
                 if (f[1] != "0" && f[1] != "1") continue;
-                string colour = f.Length > 2 && FriendColours.TryParse(f[2], out _) ? f[2].ToUpperInvariant() : null;
+                string colour = f.Length > 2 && PlayerColours.TryParse(f[2], out _) ? f[2].ToUpperInvariant() : null;
                 entries[id] = new FriendEntry { SteamId = id, Status = FriendStatus.Friend, Selected = f[1] == "1", Colour = colour };
                 n++;
             }
@@ -248,71 +248,6 @@ namespace NOPings.Core
         }
     }
 
-    /// <summary>Colours of players: one made from the Steam ID (stable on every client), and a palette to pick from.</summary>
-    public static class FriendColours
-    {
-        /// <summary>Colours to cycle through when the player picks one.</summary>
-        public static readonly string[] Palette =
-        {
-            "#4FD1C5", "#9F7AEA", "#F6AD55", "#68D391", "#F687B3", "#63B3ED", "#FC8181", "#D6BCFA", "#B7E4C7", "#FBD38D",
-        };
-
-        /// <summary>
-        /// A bright colour from the Steam ID: the hue comes from a hash of the ID, saturation and brightness are fixed.
-        /// Hues close to the map's hostile red and the target yellow are moved aside, so a wingman never looks like an
-        /// enemy or a designation.
-        /// </summary>
-        public static string FromSteamId(ulong steamId)
-        {
-            ulong h = steamId;
-            // SplitMix64: neighbouring IDs end up far apart.
-            h += 0x9E3779B97F4A7C15UL;
-            h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9UL;
-            h = (h ^ (h >> 27)) * 0x94D049BB133111EBUL;
-            h ^= h >> 31;
-            double hue = h % 3600 / 10.0;
-            if (hue >= 340 || hue < 20) hue = (hue + 40) % 360; // hostile red
-            if (hue >= 45 && hue < 65) hue += 25; // target yellow
-            return FromHsv(hue, 0.6, 0.95);
-        }
-
-        /// <summary>The next palette colour after <paramref name="current"/> (the automatic one counts as before the first).</summary>
-        public static string Next(string current)
-        {
-            int i = current == null ? -1 : Array.FindIndex(Palette, c => string.Equals(c, current, StringComparison.OrdinalIgnoreCase));
-            return i + 1 >= Palette.Length ? null : Palette[i + 1];
-        }
-
-        public static string FromHsv(double hue, double saturation, double value)
-        {
-            double c = value * saturation, x = c * (1 - Math.Abs(hue / 60 % 2 - 1)), m = value - c;
-            double r, g, b;
-            if (hue < 60) (r, g, b) = (c, x, 0);
-            else if (hue < 120) (r, g, b) = (x, c, 0);
-            else if (hue < 180) (r, g, b) = (0, c, x);
-            else if (hue < 240) (r, g, b) = (0, x, c);
-            else if (hue < 300) (r, g, b) = (x, 0, c);
-            else (r, g, b) = (c, 0, x);
-            return Hex((byte)Math.Round((r + m) * 255), (byte)Math.Round((g + m) * 255), (byte)Math.Round((b + m) * 255));
-        }
-
-        public static string Hex(byte r, byte g, byte b) => "#" + r.ToString("X2") + g.ToString("X2") + b.ToString("X2");
-
-        /// <summary>"#RRGGBB" to bytes; anything else fails.</summary>
-        public static bool TryParse(string text, out (byte r, byte g, byte b) rgb)
-        {
-            rgb = default;
-            if (string.IsNullOrEmpty(text) || text.Length != 7 || text[0] != '#') return false;
-            if (!byte.TryParse(text.Substring(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte r)) return false;
-            if (!byte.TryParse(text.Substring(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte g)) return false;
-            if (!byte.TryParse(text.Substring(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte b)) return false;
-            rgb = (r, g, b);
-            return true;
-        }
-
-        /// <summary>A friend's colour: his picked one, else the one from his Steam ID.</summary>
-        public static string Of(FriendEntry e) => e?.Colour ?? FromSteamId(e?.SteamId ?? 0);
-    }
 
     /// <summary>Who gets what (Gerry, 2026-12-20).</summary>
     public static class ShareRules

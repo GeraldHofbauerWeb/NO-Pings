@@ -11,16 +11,30 @@ namespace NOPings.Game
     // (GameplayUI.GameMessage, the line the game uses for "joined" and captured airbases) and as a row in the WP pane.
     // The visible list holds the wingmen who are on the server and run the mod right now; one who leaves drops out and
     // comes back with his sharing switch as it was, because the book keeps it.
+    // Player colours (0.3.6, Gerry): every friendly ping and waypoint takes its player's colour from Core.PlayerColours,
+    // a default from the Steam ID or the viewer's pick, kept in Colours.Players (own colour included).
     internal static class Wingmen
     {
         internal static readonly FriendBook Book = new FriendBook();
+        internal static readonly PlayerColourBook Colours = new PlayerColourBook();
         private static double nextExpiry;
-        private static int savedRevision = -1;
+        private static int savedRevision = -1, savedColours = -1;
 
         internal static void Load()
         {
             int n = Book.Load(Plugin.FriendList.Value);
-            savedRevision = Book.Revision;
+            Colours.Load(Plugin.PlayerColours.Value);
+            // Before 0.3.6 a wingman's picked colour sat in his entry; one that is a palette colour carries over.
+            int moved = 0;
+            foreach (FriendEntry e in Book.Friends.ToList())
+            {
+                if (e.Colour == null) continue;
+                if (Colours.Migrate(e.SteamId, e.Colour)) moved++;
+                Book.SetColour(e.SteamId, null);
+            }
+            if (moved > 0) Plugin.Log.LogInfo("Colours: " + moved + " picked wingman colours carried over.");
+            savedRevision = -1;
+            savedColours = -1;
             if (n > 0) Plugin.Log.LogInfo("Wingmen: " + n + " kept from before.");
         }
 
@@ -39,6 +53,12 @@ namespace NOPings.Game
                 string line = Book.Serialize();
                 if (Plugin.FriendList.Value != line) Plugin.FriendList.Value = line;
             }
+            if (savedColours != Colours.Revision)
+            {
+                savedColours = Colours.Revision;
+                string line = Colours.Serialize();
+                if (Plugin.PlayerColours.Value != line) Plugin.PlayerColours.Value = line;
+            }
         }
 
         /// <summary>The wingmen on the server and on our side who run the mod, by name.</summary>
@@ -52,12 +72,10 @@ namespace NOPings.Game
 
         internal static bool IsSelectedOnline(ulong id) => Book.IsSelectedFriend(id) && SteamTransport.IsModded(id);
 
+        /// <summary>A player's colour as this client shows it (own colour too).</summary>
         internal static Color ColourOf(ulong id)
         {
-            // The own colour and that of a non-wingman come from the Steam ID; a wingman may have a picked one.
-            FriendEntry e = Book.Get(id);
-            string hex = e != null ? FriendColours.Of(e) : FriendColours.FromSteamId(id);
-            return FriendColours.TryParse(hex, out (byte r, byte g, byte b) c) ? new Color32(c.r, c.g, c.b, 255) : Color.white;
+            return PlayerColours.TryParse(Colours.Of(id), out (byte r, byte g, byte b) c) ? new Color32(c.r, c.g, c.b, 255) : Color.white;
         }
 
         /// <summary>Mod+Select on a friendly player: ask him (or accept his open request).</summary>
@@ -118,11 +136,15 @@ namespace NOPings.Game
             else SteamTransport.SendTo(id, PingWire.ClearWaypoints(PingService.Self));
         }
 
+        /// <summary>The swatch on the WP tab: the next palette colour for this player (anyone, the own one too).</summary>
         internal static void NextColour(ulong id)
         {
-            FriendEntry e = Book.Get(id);
-            if (e != null) Book.SetColour(id, FriendColours.Next(e.Colour));
+            if (id != 0) Colours.Next(id);
         }
+
+        /// <summary>Modded teammates on our side who are not wingmen, by name (their colour can be set too).</summary>
+        internal static List<ulong> OtherModdedTeammates() =>
+            SteamTransport.ModdedPeers.Where(id => !Book.IsFriend(id)).OrderBy(GameContext.NameOf).ToList();
 
         /// <summary>A wingman message from a teammate (the transport checked he is one).</summary>
         internal static void OnRemote(WireMessage m)

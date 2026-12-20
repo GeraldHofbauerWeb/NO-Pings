@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/SettingsTab.cs
     symbol: SettingsTab
     lines: [17, 249]
-    hash: sha256:42a8ac03092c9eea
+    hash: sha256:7a61232c5cf9d6fe
     quote: internal static class SettingsTab
 tags: [client]
-updated: 2026-12-20T02:17:59Z
+updated: 2026-12-20T02:47:00Z
 author: claude
 ---
 
@@ -27,3 +27,5 @@ Gerry (2026-12-20): "bindings should be in the control settings, not shown here;
 **0.2.3:** the page tabs got a size of their own (before, a sprite-less image in the layout had no height, so "Settings" could not be clicked); the active one is filled in the on colour. The settings page explains the Ping modifier.
 
 **0.3.4:** "Fade unseen enemies" and its stepper "Red to yellow in" replace the faction-colour switch ([stale contacts](../nodes/stale-colours.md)).
+
+**0.3.6:** the ping rows' icons are in the sender's player colour.

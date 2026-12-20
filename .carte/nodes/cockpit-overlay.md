@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [25, 329]
-    hash: sha256:3fc0b53df51e37da
+    lines: [25, 372]
+    hash: sha256:eb057735cdf4fdcc
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-20T02:07:20Z
+updated: 2026-12-20T02:46:47Z
 author: claude
 ---
 
@@ -27,3 +27,5 @@ The game has two HUD modes (legacy canvas and physical 3D). The physical one is 
 **0.3.1:** off screen a ping gets the game's own target arrow (Gerry: "the vanilla arrow shape", colours kept): sprite, size and pivot of `CombatHUD.targetArrow`, its scale on screen, the text at `targetArrowTail`, placed by `HUDFunctions.PinToScreenEdge` and rotated by the angle minus 90 degrees, as `CombatHUD.UpdateTargetArrow` does. The same pin places the arrow in the physical HUD (`PhysicalHMDCenter`), the unit markers and the airbase markers. The objective pointer (`ObjectiveOverlay`) was not used: it sits at the objective itself whenever it is more than 10 degrees off axis. The mod's chevron and `Core.ScreenEdge` stay as the fallback.
 
 **0.3.3:** the labels (pings, the waypoint fallback, the text at the arrow's tail) use the HUD's text style ([HudText](../nodes/hud-text.md)) in their marker's colour; the label box grows with the font and sits just under the icon. Markers made before the HUD exists are rebuilt once its style and arrow are found.
+
+**0.3.6:** labels modelled on the objective label ([HudText](../nodes/hud-text.md)): one line ("You 7.3nm"), centred 25 px under the icon like the game's, its size read live; full brightness in the player's colour, the lifetime fade only on the icon and the arrow. A waypoint in the fallback uses the game's waypoint sprite; colour by player throughout.

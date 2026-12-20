@@ -123,7 +123,7 @@ namespace NOPings.Game
                 NOPings.Core.PingRow row = list[i];
                 r.Ping = row.Ping;
                 r.Shape.sprite = Ui.ShapeFor(row.Ping.Kind);
-                r.Shape.color = Ui.ColorFor(row.Ping.Kind);
+                r.Shape.color = Wingmen.ColourOf(row.Ping.Sender);
                 r.Who.text = row.KindLabel + "  " + row.Sender;
                 r.Distance.text = row.DistanceLabel;
                 r.Left.text = row.RemainingLabel;

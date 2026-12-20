@@ -5,11 +5,11 @@ summary: Shows each route's current waypoint (and wingmen's follow waypoints) th
 anchors:
   - path: src/Game/WaypointHud.cs
     symbol: WaypointHud
-    lines: [21, 188]
-    hash: sha256:d460407096a89238
+    lines: [21, 214]
+    hash: sha256:2313721fda54293f
     quote: internal static class WaypointHud
 tags: [client]
-updated: 2026-12-20T01:53:10Z
+updated: 2026-12-20T02:46:47Z
 author: claude
 ---
 
@@ -23,3 +23,5 @@ author: claude
 Only the HUD's local result lists grow; the mission's objectives, their order and completion are untouched. With the HUD limited to one objective, the mod's current waypoints come on top of it.
 
 The text patches log once and leave the game's text when anything fails.
+
+**0.3.6:** the game's markers for the mod's waypoints take the player's colour (`ObjectiveOverlay.SetColor` on the classic HUD, the text colour on the physical one) and get the game's colour back when they show an objective again.

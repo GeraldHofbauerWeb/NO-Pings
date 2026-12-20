@@ -7,16 +7,27 @@ using UnityEngine.UI;
 
 namespace NOPings.Game
 {
-    // The active pings on the maximized map. One container under DynamicMap.iconLayer holds a marker per ping, placed
-    // like the game places unit icons (UnitMapIcon.UpdateIcon: localPosition (x, z, 0) * mapDisplayFactor in the
-    // icon layer). The icon layer moves and scales with pan and zoom, so the position stays put; only the size is
-    // compensated each frame to stay constant on screen. DynamicMap.ClearMap only removes MapIcons (0.35 IL), so the
-    // container survives a side change; a new map (new scene) is noticed and the container rebuilt there.
+    // The active pings on the map, maximized and minimized. One container under DynamicMap.iconLayer holds a marker per
+    // ping, placed like the game places unit icons (UnitMapIcon.UpdateIcon: localPosition (x, z, 0) * mapDisplayFactor
+    // in the icon layer). The game updates the same icons in both states (DynamicMap.Update -> UpdateIcons): Minimize
+    // moves the map into the HUD's minimap anchor and the map image under mapScaleCenter, and CenterMinimizedMap follows
+    // the aircraft and turns the map heading-up (0.35 IL). So the container stays in the icon layer and only the size and
+    // the rotation need care:
+    //  - maximized: a fixed size on screen (30 px at 1080p);
+    //  - minimized: scaled with the map like the game's icons (they scale with 1 / mapImage.localScale, i.e. with the
+    //    map's own scale without the zoom), relative to the maximized size, measured once the map has been open;
+    //  - upright: the minimap turns, the markers do not (the game resets its icons' rotation too);
+    //  - no labels on the minimap, which shows none for the game's icons either.
+    // Colour = the sender's player colour (0.3.6), the kind is the shape: ring ground, diamond target.
+    // DynamicMap.ClearMap only removes MapIcons (0.35 IL), so the container survives a side change; a new map (new
+    // scene) is noticed and the container rebuilt there.
     internal static class MapLayer
     {
-        /// <summary>Marker size in pixels at 1080p.</summary>
+        /// <summary>Marker size in pixels at 1080p on the maximized map.</summary>
         private const float MarkerSize = 30f;
         private const float LabelSize = 15f;
+        /// <summary>The minimap's size factor until the maximized map has been measured.</summary>
+        private const float DefaultMinimapFactor = 0.6f;
 
         private sealed class Marker
         {
@@ -31,14 +42,36 @@ namespace NOPings.Game
 
         private static GameObject root;
         private static DynamicMap boundMap;
-        private static int builtRevision = -1;
+        private static int builtRevision = -1, builtColours = -1;
         private static readonly Dictionary<(ulong, uint), Marker> markers = new Dictionary<(ulong, uint), Marker>();
         private static float nextOrder;
+        /// <summary>Screen pixels per icon-layer unit at zoom 1 on the maximized map, once measured.</summary>
+        private static float maximizedBase;
+
+        /// <summary>
+        /// The map's scale on screen without the zoom (iconLayer's lossy scale divided by mapImage.localScale): what the
+        /// game's icons scale with. Its ratio to the maximized value sizes markers on the minimap as the icons are sized.
+        /// </summary>
+        internal static float MapBase(DynamicMap map) =>
+            Mathf.Abs(map.iconLayer.transform.lossyScale.x) / Mathf.Max(1e-6f, Mathf.Abs(map.mapImage.transform.localScale.x));
+
+        /// <summary>The marker size factor for the current map state (1 on the maximized map).</summary>
+        internal static float StateFactor(DynamicMap map)
+        {
+            float b = MapBase(map);
+            if (DynamicMap.mapMaximized)
+            {
+                if (b > 1e-9f) maximizedBase = b;
+                return 1f;
+            }
+            if (maximizedBase <= 1e-9f || b <= 1e-9f) return DefaultMinimapFactor;
+            return Mathf.Clamp(b / maximizedBase, 0.2f, 1.5f);
+        }
 
         internal static void LateTick(double now)
         {
             DynamicMap map = DynamicMap.i;
-            bool show = map != null && DynamicMap.mapMaximized && map.iconLayer != null && GameContext.InMatch;
+            bool show = map != null && map.iconLayer != null && map.mapImage != null && GameContext.InMatch;
             if (!show)
             {
                 if (root != null && root.activeSelf) root.SetActive(false);
@@ -46,6 +79,14 @@ namespace NOPings.Game
             }
             if (root == null || boundMap != map || root.transform.parent != map.iconLayer.transform) Bind(map);
             if (!root.activeSelf) root.SetActive(true);
+            if (builtColours != Wingmen.Colours.Revision)
+            {
+                // A colour was changed: every marker again.
+                builtColours = Wingmen.Colours.Revision;
+                foreach (Marker m in markers.Values) Object.Destroy(m.Go);
+                markers.Clear();
+                builtRevision = -1;
+            }
             if (builtRevision != PingService.Book.Revision) Rebuild(now);
 
             // New unit icons are appended to the icon layer; keep the pings drawn above them.
@@ -55,8 +96,9 @@ namespace NOPings.Game
                 root.transform.SetAsLastSibling();
             }
 
+            bool maximized = DynamicMap.mapMaximized;
             float layerScale = Mathf.Max(1e-6f, map.iconLayer.transform.lossyScale.x);
-            float pixels = Screen.height / 1080f;
+            float size = Screen.height / 1080f * StateFactor(map);
             foreach (Marker m in markers.Values)
             {
                 Ping p = m.Ping;
@@ -65,10 +107,13 @@ namespace NOPings.Game
                 if (!visible) continue;
                 GlobalPosition at = PingPositions.Map(p);
                 m.Rect.localPosition = new Vector3(at.x, at.z, 0) * map.mapDisplayFactor;
+                // Upright on the heading-up minimap, as the game keeps its icons.
+                m.Rect.rotation = Quaternion.identity;
                 double age = p.Age(now);
-                m.Rect.localScale = Vector3.one * (pixels / layerScale);
+                m.Rect.localScale = Vector3.one * (size / layerScale);
                 m.Shape.rectTransform.localScale = Vector3.one * (float)PingLook.Pulse(age);
                 m.Group.alpha = (float)PingLook.Alpha(age, PingService.Book.Limits.LifetimeOf(p.Kind));
+                if (m.Label.enabled != maximized) m.Label.enabled = maximized;
             }
         }
 
@@ -123,7 +168,7 @@ namespace NOPings.Game
             var group = go.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;
-            Color color = Ui.ColorFor(p.Kind);
+            Color color = Wingmen.ColourOf(p.Sender);
             Image shape = Ui.Image(go.transform, "Shape", Ui.ShapeFor(p.Kind), new Vector2(MarkerSize, MarkerSize));
             shape.color = color;
             Image centre = Ui.Image(go.transform, "Centre", Ui.Dot, new Vector2(MarkerSize * 0.4f, MarkerSize * 0.4f));

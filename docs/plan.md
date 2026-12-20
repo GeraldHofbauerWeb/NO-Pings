@@ -30,8 +30,9 @@ map and in the cockpit.
     colour and check box (who gets your waypoints, and your pings with Team off), remove, open requests with accept
     and decline.
 - **Measuring line:** click, draw, click; shows km and nm. Deferred, low priority (decision 26).
-- **Stale contacts** (0.3.4): an enemy contact that is no longer observed fades on the map from the hostile red through
-  orange to yellow, over 1 min by default (red = seen, orange = recently lost, yellow = long lost).
+- **Stale contacts** (0.3.4, the game's own outdated test since 0.4.4, decision 51): an enemy contact the game calls
+  outdated fades on the map from the hostile red through orange to yellow, over 1 min by default (red = current,
+  orange = recently outdated, yellow = long outdated).
 - **Bindings** (Gerry, 2026-12-19 and 2026-12-20), set in the game's own controls settings (Controls > Edit bindings >
   NO-Pings): a "Ping modifier" (default Left or Right Alt) held with the game's own actions, plus optional direct keys
   "Ping", "Unping last" and "Clear all pings" (unbound by default):
@@ -309,3 +310,4 @@ are not affected.
 | 48 | Relay and dedup | The server relays team pings of team-sharing players to the team's NO-Pings clients; one ping per (sender, id), removals remembered 60 s (0.4.0) |
 | 49 | Dedicated server | NO-Pings loads in any process; headless, only the server half runs (0.4.0) |
 | 50 | Seb's open points | No early tick for player pings, no "/ffe pinged", no pings in round logs or AARs until Seb decides (Gerry, 2026-12-20) |
+| 51 | Stale means outdated, as the game says | A contact fades only when the game itself calls it outdated: not observed and its last known position more than 20 m from the unit (`FactionHQ.IsTargetPositionAccurate(unit, 20)`, the test behind the HUD's outdated markers and the map tooltip's speed/heading). A parked unit seen once stays red. The fade counts from the moment it turned outdated (Gerry, 2026-12-20; 0.4.4) |

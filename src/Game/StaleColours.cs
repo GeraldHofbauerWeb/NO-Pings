@@ -12,8 +12,13 @@ namespace NOPings.Game
     // yellow = long lost.
     // - UnitMapIcon.GetColor (0.35 IL) returns the theme's MapIconHostile for an unselected enemy; the postfix blends that
     //   very colour toward the yellow (Core.StaleFade, HSV), so the start is whatever red the theme has.
-    // - TrackingInfo.Observed() is "seen within 4 s" on Time.timeSinceLevelLoad; the fade counts from lastSpottedTime and
-    //   starts when Observed turns false.
+    // - "Current" is the game's own test (0.4.4, Gerry: "the Boltstrike is not stale, use the game's info"): the viewer's
+    //   FactionHQ.IsTargetPositionAccurate(unit, 20 m), true while TrackingInfo.Observed() (seen within 4 s) or while the
+    //   last known position is still within 20 m of the unit. HUDUnitMarker.UpdateVisibility marks a HUD target outdated
+    //   and MapToolTip drops speed and heading on exactly that test (0.35 IL), so a parked SAM that was seen once stays red
+    //   like everywhere else in the game, and only a contact that moved away from where it was seen fades.
+    // - The fade counts from the moment the contact turned outdated (Core.StaleFade.FadeStart); an icon that is already
+    //   outdated the first time the mod checks it counts from the end of its last sighting.
     // - The game sets an icon's colour only on events, so the postfix on UpdateIcon (every map frame) repaints an icon at
     //   once when its observed state flips, and every 0.5 s while it fades, until it is fully yellow.
     // - Selected icons keep the game's selected colour. Switch: Display.StaleContacts ("Fade unseen enemies").
@@ -30,7 +35,10 @@ namespace NOPings.Game
 
         private sealed class Seen
         {
-            public bool Observed = true;
+            public bool Current = true;
+            public bool Checked;
+            /// <summary>Game time (timeSinceLevelLoad) the fade counts from, or NaN while current or never checked.</summary>
+            public double FadeStart = double.NaN;
             public float NextRepaint;
             public bool Full;
             public int Generation;
@@ -41,19 +49,34 @@ namespace NOPings.Game
         private static int generation;
         private static bool warned;
 
+        /// <summary>
+        /// The game's own view of the contact: current while observed or while its known position is within 20 m of the
+        /// unit (FactionHQ.IsTargetPositionAccurate, from the map's side). Without the map's HQ, only Observed counts.
+        /// </summary>
+        private static bool IsCurrent(UnitMapIcon icon, TrackingInfo info)
+        {
+            if (info.Observed()) return true;
+            FactionHQ viewer = DynamicMap.i != null ? DynamicMap.i.HQ : null;
+            if (viewer == null || icon.unit == null) return false;
+            return viewer.IsTargetPositionAccurate(icon.unit, Core.StaleFade.OutdatedMetres);
+        }
+
         /// <summary>The fade progress (0..1) of an icon that fades, or -1.</summary>
         private static double FadeOf(UnitMapIcon icon)
         {
             if (!Plugin.StaleContacts.Value) return -1;
             TrackingInfo info = trackingInfo(icon);
             if (info == null) return -1;
-            bool observed = info.Observed();
-            if (observed) return -1;
+            if (IsCurrent(icon, info)) return -1;
             FactionHQ hq = getHQ(icon);
             if (hq == null) return -1;
             bool enemy = DynamicMap.GetFactionMode(hq, true) == FactionMode.Enemy;
             if (!Core.StaleFade.Applies(true, enemy, isSelected(icon), tracked: true, observed: false, moves: Moves(icon.unit))) return -1;
-            return Core.StaleFade.Progress(Time.timeSinceLevelLoad - info.lastSpottedTime, Plugin.StaleFadeSeconds.Value);
+            double now = Time.timeSinceLevelLoad;
+            double start = seen.TryGetValue(icon, out Seen s) && !double.IsNaN(s.FadeStart)
+                ? s.FadeStart
+                : Core.StaleFade.FadeStart(firstLook: true, now, info.lastSpottedTime);
+            return Core.StaleFade.ProgressFrom(start, now, Plugin.StaleFadeSeconds.Value);
         }
 
         /// <summary>Gerry (2026-12-20): a structure's known position never goes stale, so only units that can move fade.</summary>
@@ -103,7 +126,7 @@ namespace NOPings.Game
                 {
                     TrackingInfo info = trackingInfo(__instance);
                     if (info == null || __instance.unit == null) return;
-                    bool observed = info.Observed();
+                    bool current = IsCurrent(__instance, info);
                     Seen s = seen.GetOrCreateValue(__instance);
                     float now = Time.unscaledTime;
                     if (s.Generation != generation)
@@ -111,16 +134,19 @@ namespace NOPings.Game
                         s.Generation = generation;
                         s.Full = false;
                     }
-                    if (s.Observed != observed)
+                    bool firstLook = !s.Checked;
+                    s.Checked = true;
+                    if (s.Current != current)
                     {
-                        // Seen again: back to the game's red at once; lost: the fade starts.
-                        s.Observed = observed;
+                        // Current again: back to the game's red at once; outdated: the fade starts.
+                        s.Current = current;
+                        s.FadeStart = current ? double.NaN : Core.StaleFade.FadeStart(firstLook, Time.timeSinceLevelLoad, info.lastSpottedTime);
                         s.Full = false;
                         s.NextRepaint = now + RepaintEvery;
                         __instance.UpdateColor();
                         return;
                     }
-                    if (observed || s.Full || !Plugin.StaleContacts.Value || now < s.NextRepaint) return;
+                    if (current || s.Full || !Plugin.StaleContacts.Value || now < s.NextRepaint) return;
                     s.NextRepaint = now + RepaintEvery;
                     double t = FadeOf(__instance);
                     if (t < 0) return;

@@ -14,7 +14,8 @@ namespace NOPings.Core
     /// </summary>
     public sealed class RouteState
     {
-        public const double DefaultArrivalRadius = 1500;
+        /// <summary>2 nm (Seb, 2026-12-20, phase 7); 1.5 km before 0.6.0.</summary>
+        public const double DefaultArrivalRadius = PanelChoices.DefaultArrivalRadius;
 
         private readonly HashSet<(ulong, uint)> done = new HashSet<(ulong, uint)>();
         private readonly HashSet<(ulong, uint)> hidden = new HashSet<(ulong, uint)>();

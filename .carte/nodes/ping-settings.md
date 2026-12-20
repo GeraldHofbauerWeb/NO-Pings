@@ -1,15 +1,15 @@
 ---
 kind: component
 title: Ping settings (PNG tab)
-summary: "The \"PNG\" tab on the map's left side panel with two pages: Pings (the active pings) and Settings (what shows, lifetimes, pings per player, sounds)."
+summary: "The \"PNG\" tab on the map's left side panel in the game's look (phase 7): Pings (the active pings as TGT rows) and Settings (MAP OPTIONS rows: what shows, the one lifetime, pings per player, sounds)."
 anchors:
   - path: src/Game/SettingsTab.cs
     symbol: SettingsTab
-    lines: [18, 258]
-    hash: sha256:47747d46b40f7641
+    lines: [20, 287]
+    hash: sha256:0b2ca305b2012594
     quote: internal static class SettingsTab
 tags: [client]
-updated: 2026-12-20T22:02:49Z
+updated: 2026-12-20T23:07:09Z
 author: claude
 ---
 
@@ -33,3 +33,6 @@ Gerry (2026-12-20): "bindings should be in the control settings, not shown here;
 **0.3.11:** the footnote sits directly under the three starred rows; the fade rows follow it.
 
 **0.5.0:** on the lowest free left button (`PanelButtons.Order`); the status line says where pings go (the whole team, the wingmen, or no wingman yet).
+
+## Phase 7 (0.6.0)
+Built from [GameLook](../nodes/game-look.md): the HUD screen's title as "NO-PINGS", outlined page tabs, TGT rows without a box (shape, "Ground · Gerry", "2.1nm | 0:24", DEL on own pings), CLEAR MY PINGS in the clear button's style (red with own pings, grey without). Settings as MAP OPTIONS rows in an outlined group: SHOW (PLAYER, TARGETS*, REQUESTS*, OBJECTIVES*), ENEMIES (MARK OUTDATED), LIFETIME (15S 30S 1M 5M, one for both kinds), PER PLAYER (1 3 5 10), SOUND; values from [PanelChoices](../nodes/panel-choices.md). Help lines small and grey.

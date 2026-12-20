@@ -16,9 +16,12 @@ anchors:
   - path: tests/RouteTests.cs
   - path: tests/ServerTests.cs
 tags: [test]
-updated: 2026-12-20T22:02:50Z
+updated: 2026-12-20T23:07:09Z
 author: claude
 ---
 
 ## What
 Run with `scripts/build.sh` (through lowcpu). They need no game files, so CI can run them later.
+
+## 0.6.0
+422 tests. `PanelChoicesTests` (value sets, defaults in their sets, snapping with ties, the lifetime, radius and per-player migrations, km/nm labels) replace the stepper tests.

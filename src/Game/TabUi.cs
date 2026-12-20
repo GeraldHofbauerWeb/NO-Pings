@@ -155,38 +155,6 @@ namespace NOPings.Game
             });
         }
 
-        /// <summary>A row with the value between two arrows that step through <paramref name="steps"/>.</summary>
-        internal static void Stepper(Transform parent, string text, double[] steps, Func<double> get, Action<double> set, Func<double, string> format,
-            List<Action> refreshers, Action changed)
-        {
-            GameObject go = Bar(parent, "Stepper " + text, 30);
-            TextMeshProUGUI label = Ui.Text(go.transform, "Text", 15, TextAlignmentOptions.MidlineLeft, outline: false);
-            label.text = text;
-            Place(label.rectTransform, 0, 0.55f, 10, 0);
-            TextMeshProUGUI value = Ui.Text(go.transform, "Value", 15, TextAlignmentOptions.Center, outline: false);
-            Place(value.rectTransform, 0.55f, 1, 26, -26);
-            Image down = IconButton(go.transform, "Down", Ui.Arrow, 180, () => Step(-1));
-            Place(down.rectTransform, 0.55f, 0.55f, 2, 26);
-            Image up = IconButton(go.transform, "Up", Ui.Arrow, 0, () => Step(1));
-            Place(up.rectTransform, 1, 1, -26, -2);
-
-            void Step(int direction)
-            {
-                double next = NOPings.Core.Stepper.Step(steps, get(), direction);
-                if (Math.Abs(next - get()) < 1e-6) return;
-                set(next);
-                changed?.Invoke();
-            }
-
-            refreshers.Add(() =>
-            {
-                double v = get();
-                value.text = format(v);
-                down.color = NOPings.Core.Stepper.AtStart(steps, v) ? OffColor : Color.white;
-                up.color = NOPings.Core.Stepper.AtEnd(steps, v) ? OffColor : Color.white;
-            });
-        }
-
         /// <summary>
         /// A list that scrolls like the game's target list (Gerry, 2026-12-20: "scrollable, not '+n more'"): as high as its
         /// rows up to <c>visibleRows</c>, beyond that the mouse wheel or the thin bar on the right moves it. Rows go into
@@ -200,6 +168,8 @@ namespace NOPings.Game
             internal LayoutElement Layout;
             internal int VisibleRows;
             internal float RowHeight, Spacing;
+            /// <summary>Phase 7: a copy of the TGT list box adds its frame (outline, padding) to the height, and its top padding.</summary>
+            internal float Extra, Top;
             private int rows;
 
             internal void Fit(int count)
@@ -208,7 +178,7 @@ namespace NOPings.Game
                 bool any = count > 0;
                 if (Go.activeSelf != any) Go.SetActive(any);
                 int shown = Math.Min(count, VisibleRows);
-                float height = shown <= 0 ? 0 : shown * RowHeight + (shown - 1) * Spacing;
+                float height = shown <= 0 ? 0 : shown * RowHeight + (shown - 1) * Spacing + Extra;
                 if (Math.Abs(Layout.preferredHeight - height) > 0.5f) Layout.minHeight = Layout.preferredHeight = height;
             }
 
@@ -221,12 +191,12 @@ namespace NOPings.Game
                 if (Go.transform.parent is RectTransform column) LayoutRebuilder.ForceRebuildLayoutImmediate(column);
                 float step = RowHeight + Spacing;
                 float view = VisibleRows * RowHeight + (VisibleRows - 1) * Spacing;
-                float top = index * step, bottom = top + RowHeight;
+                float top = Top + index * step, bottom = top + RowHeight;
                 float y = Content.anchoredPosition.y;
                 if (top < y) y = top;
                 else if (bottom > y + view) y = bottom - view;
                 else return;
-                float max = Math.Max(0, rows * step - Spacing - view);
+                float max = Math.Max(0, Top + rows * step - Spacing - view);
                 Content.anchoredPosition = new Vector2(Content.anchoredPosition.x, Math.Max(0, Math.Min(max, y)));
             }
         }

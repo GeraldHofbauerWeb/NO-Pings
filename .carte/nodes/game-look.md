@@ -1,0 +1,36 @@
+---
+kind: component
+title: GameLook
+summary: "Phase 7: the PNG and WP panels' pieces copied from the game's screens (title, outlined and red buttons, MAP OPTIONS rows, TGT list and rows), each with the TabUi look as its fallback."
+anchors:
+  - path: src/Game/GameLook.cs
+    symbol: GameLook
+    lines: [29, 1038]
+    hash: sha256:11c690cf0932e7f9
+    quote: internal static class GameLook
+tags: [client, phase-7]
+updated: 2026-12-20T23:08:00Z
+author: claude
+---
+
+## What (0.6.0)
+Found at run time by type and field, never by child name; the first piece found wins, a missing or failing one keeps the TabUi look, and each element logs once (`Panels: <element>: ...`).
+
+| Element | Game piece | Fallback |
+|---|---|---|
+| Title | topmost plain text of the copied screen | TabUi label |
+| Outlined button | `toggleLaser`, `toggleFollowHUD`, `HUDOptions.listModes`, the two buttonPrefabs | TabUi bar button |
+| Red button | TGT clear button (smallest object holding `clearButtonImage` and `Label`) | outlined, painted red |
+| List | the box around `TargetListSelector.container` (ScrollRect, outline parents, scrollbar re-hooked) | `TabUi.ScrollingList` |
+| Row | `TargetListSelector.unitPrefab`; box = the Selectable calling `ToggleSelect` | TabUi bar row (whole, for rows that need the box) |
+| Group | the buttons' sliced outline sprite | plain column |
+
+## Copies
+`Clone`: instantiated under an inactive holder, game scripts removed except `StyleApplierBase`, every stored listener emptied; Selectables inside get the copy's click (the click goes to the nearest handler above the hit). Parts are found again by sibling-index path. A box Toggle loses its `graphic`, so only the refresh shows the check.
+
+## Colours
+Read from the theme when painted: on `AllClear`, off `colorIsOff` (#808080), red `Alert`, idle `Color.gray`, armed `Warning`, the current waypoint's icon `MapIconFriendlySelected`. `WatchTheme` registers a flag owned by the screen; the tabs repaint on the next tick, after every applier.
+
+## Gotchas
+- Field refs are fault-tolerant (`Ref`/`Read`/`Safe`): a renamed field after a game update costs that piece, not the tabs.
+- The TGT list has no row highlight; the current row's tint is the mod's (decision 65).

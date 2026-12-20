@@ -1,15 +1,15 @@
 ---
 kind: class
 title: RuntimeDump
-summary: "Phase 0: writes what only the running game shows: the map's layout, its side panels, colours and mouse bindings."
+summary: "Phase 0: writes what only the running game shows (map layout, side panels, colours, mouse bindings); phase 7: the panel dump of the game's TGT, MAP and HUD screens and the mod's two panels."
 anchors:
   - path: src/Game/RuntimeDump.cs
     symbol: RuntimeDump
-    lines: [22, 175]
-    hash: sha256:839bdd95a40471c7
+    lines: [29, 369]
+    hash: sha256:fad855f260e4363a
     quote: internal static class RuntimeDump
 tags: [debug, phase-0]
-updated: 2026-12-19T21:48:27Z
+updated: 2026-12-20T23:07:09Z
 author: claude
 ---
 
@@ -28,3 +28,6 @@ The plan has four questions the IL cannot answer:
 - which mouse buttons are free for the ping key.
 
 Each part catches its own errors, so one broken part does not cost the others.
+
+## Panel dump (phase 7, 0.6.0)
+`PanelsBuilt()` (after the tabs' install) arms it; the next driver tick waits 2 s and writes `BepInEx/NO-Pings-panels.txt`, once per game start, while `Debug.PanelDump` is on (default on in 0.6.x): the theme's colours, the TGT, MAP and HUD screens, the TGT row and button prefabs, the HUD button prefab and both NO-Pings panels, each object with anchors, rect, layout settings, sprites with borders, fonts and sizes, colours, appliers with style labels, stored listeners and the game scripts' references. Log: "Panel dump written to BepInEx/NO-Pings-panels.txt".

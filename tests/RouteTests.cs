@@ -34,8 +34,8 @@ public class RouteStateTests
     {
         var r = new RouteState();
         List<Ping> route = Route();
-        Assert.Null(r.Advance(route, Me, 1600, 0, RouteState.DefaultArrivalRadius));
-        Ping done = r.Advance(route, Me, 1400, 0, RouteState.DefaultArrivalRadius);
+        Assert.Null(r.Advance(route, Me, 1600, 0, 1500));
+        Ping done = r.Advance(route, Me, 1400, 0, 1500);
         Assert.Equal(1, done.Number);
         Assert.True(r.IsDone(done));
         Assert.Equal(2, r.Current(route, Me).Number);
@@ -372,11 +372,10 @@ public class ClickFallbackTests
         Assert.Throws<System.ArgumentOutOfRangeException>(() => Binding.Parse("Mod+Select", k => false).OnMouse(-1));
 
     [Fact]
-    public void TheArrivalRadii_StartAtTheDefault()
+    public void TheDefaultArrivalRadius_IsTwoNauticalMiles()
     {
-        Assert.Contains(RouteState.DefaultArrivalRadius, Stepper.ArrivalRadii);
-        Assert.Equal(2000, Stepper.Step(Stepper.ArrivalRadii, RouteState.DefaultArrivalRadius, 1));
-        Assert.Equal(1000, Stepper.Step(Stepper.ArrivalRadii, RouteState.DefaultArrivalRadius, -1));
+        Assert.Equal(3704, RouteState.DefaultArrivalRadius, 6);
+        Assert.Contains(RouteState.DefaultArrivalRadius, PanelChoices.ArrivalRadii);
     }
 }
 

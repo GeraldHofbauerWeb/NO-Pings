@@ -173,44 +173,90 @@ public class PingListTests
     public void Clock_IsMinutesAndSeconds(double seconds, string expected) => Assert.Equal(expected, PingList.Clock(seconds));
 }
 
-public class StepperTests
+public class PanelChoicesTests
 {
     [Fact]
-    public void Lifetimes_GoFrom30sTo10min()
+    public void TheValueSets_AreSebs()
     {
-        Assert.Equal(30, Stepper.Lifetimes.First());
-        Assert.Equal(600, Stepper.Lifetimes.Last());
-        Assert.Contains(90.0, Stepper.Lifetimes);
-        Assert.Contains(300.0, Stepper.Lifetimes);
+        Assert.Equal(new double[] { 15, 30, 60, 300 }, PanelChoices.Lifetimes);
+        Assert.Equal(new[] { "15S", "30S", "1M", "5M" }, PanelChoices.LifetimeLabels);
+        Assert.Equal(new double[] { 1, 3, 5, 10 }, PanelChoices.PingsPerPlayer);
+        Assert.Equal(new double[] { 0.5, 1, 2, 3 }, PanelChoices.ArrivalRadiiNm);
+        Assert.Equal(new[] { 926.0, 1852.0, 3704.0, 5556.0 }, PanelChoices.ArrivalRadii);
     }
-
-    [Theory]
-    [InlineData(90, 1, 120)]
-    [InlineData(90, -1, 60)]
-    [InlineData(600, 1, 600)]
-    [InlineData(30, -1, 30)]
-    [InlineData(100, 1, 120)]
-    [InlineData(100, -1, 90)]
-    [InlineData(5, -1, 30)]
-    [InlineData(5000, 1, 600)]
-    [InlineData(90, 0, 90)]
-    public void Step_MovesOneStepAndClamps(double current, int direction, double expected) =>
-        Assert.Equal(expected, Stepper.Step(Stepper.Lifetimes, current, direction));
 
     [Fact]
-    public void TheEnds_AreKnown()
+    public void TheDefaults_AreInTheirSets()
     {
-        Assert.True(Stepper.AtStart(Stepper.PingsPerPlayer, 1));
-        Assert.False(Stepper.AtStart(Stepper.PingsPerPlayer, 5));
-        Assert.True(Stepper.AtEnd(Stepper.PingsPerPlayer, 20));
+        Assert.Equal(30, PanelChoices.DefaultLifetime);
+        Assert.Equal(5, PanelChoices.DefaultPingsPerPlayer);
+        Assert.Equal(3704, PanelChoices.DefaultArrivalRadius, 6);
+        Assert.True(PanelChoices.Offered(PanelChoices.Lifetimes, PanelChoices.DefaultLifetime));
+        Assert.True(PanelChoices.Offered(PanelChoices.PingsPerPlayer, PanelChoices.DefaultPingsPerPlayer));
+        Assert.True(PanelChoices.Offered(PanelChoices.ArrivalRadii, PanelChoices.DefaultArrivalRadius));
     }
 
     [Theory]
-    [InlineData(45, "45 s")]
-    [InlineData(60, "1 min")]
-    [InlineData(150, "2 min 30 s")]
-    [InlineData(600, "10 min")]
-    public void Duration_IsShort(double seconds, string expected) => Assert.Equal(expected, Stepper.Duration(seconds));
+    [InlineData(5, 15)]
+    [InlineData(15, 15)]
+    [InlineData(22, 15)]
+    [InlineData(22.5, 15)]
+    [InlineData(23, 30)]
+    [InlineData(45, 30)]
+    [InlineData(90, 60)]
+    [InlineData(180, 60)]
+    [InlineData(181, 300)]
+    [InlineData(600, 300)]
+    [InlineData(3600, 300)]
+    public void Snap_TakesTheNearestAndTheSmallerOnATie(double value, double expected) =>
+        Assert.Equal(expected, PanelChoices.Snap(PanelChoices.Lifetimes, value));
+
+    [Fact]
+    public void NearestIndex_CopesWithNaN() => Assert.Equal(0, PanelChoices.NearestIndex(PanelChoices.Lifetimes, double.NaN));
+
+    [Theory]
+    [InlineData(90, 300, 30)]
+    [InlineData(45, 300, 30)]
+    [InlineData(120, 300, 60)]
+    [InlineData(600, 300, 300)]
+    [InlineData(90, 60, 60)]
+    [InlineData(90, 600, 300)]
+    [InlineData(20, 600, 15)]
+    public void MigrateLifetime_KeepsWhatThePlayerChanged(double ground, double target, double expected) =>
+        Assert.Equal(expected, PanelChoices.MigrateLifetime(ground, target));
+
+    [Theory]
+    [InlineData(1500, 3704)]
+    [InlineData(300, 926)]
+    [InlineData(1000, 926)]
+    [InlineData(2000, 1852)]
+    [InlineData(3000, 3704)]
+    [InlineData(5000, 5556)]
+    [InlineData(20000, 5556)]
+    public void MigrateArrivalRadius_SnapsAndTheOldDefaultGetsTheNew(double metres, double expected) =>
+        Assert.Equal(expected, PanelChoices.MigrateArrivalRadius(metres), 6);
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(4, 3)]
+    [InlineData(5, 5)]
+    [InlineData(8, 10)]
+    [InlineData(20, 10)]
+    public void MigratePingsPerPlayer_Snaps(int count, int expected) => Assert.Equal(expected, PanelChoices.MigratePingsPerPlayer(count));
+
+    [Theory]
+    [InlineData(0, true, "0.5NM")]
+    [InlineData(1, true, "1NM")]
+    [InlineData(2, true, "2NM")]
+    [InlineData(3, true, "3NM")]
+    [InlineData(0, false, "0.9KM")]
+    [InlineData(1, false, "1.9KM")]
+    [InlineData(2, false, "3.7KM")]
+    [InlineData(3, false, "5.6KM")]
+    [InlineData(4, false, "")]
+    public void ArrivalRadiusLabel_FollowsTheUnits(int index, bool imperial, string expected) =>
+        Assert.Equal(expected, PanelChoices.ArrivalRadiusLabel(index, imperial));
 }
 
 public class ModifierDefaultsTests

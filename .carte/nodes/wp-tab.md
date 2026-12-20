@@ -1,15 +1,15 @@
 ---
 kind: component
 title: WP tab
-summary: "The WP tab on the 4th button of the map's right side panel (under MIS): pages Route (height group, waypoint list, arrival radius) and Wingmen (Team switch, wingmen with colour and share box, requests)."
+summary: "The WP tab on the lowest free button of the map's right side panel, in the game's look (phase 7): pages Route (height row, waypoint list with the TGT box, CLEAR and DELETE, arrival radius, route lines) and Wingmen (Team and names switches, wingman rows, requests)."
 anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
-    lines: [23, 483]
-    hash: sha256:fafe22d43a837605
+    lines: [25, 467]
+    hash: sha256:0cd87b830a8524a6
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-20T22:02:50Z
+updated: 2026-12-20T23:07:09Z
 author: claude
 ---
 
@@ -32,3 +32,6 @@ Plan decision 19 (Gerry, 2026-12-20): directly under MIS, built like the TGT pan
 **0.3.7:** a "Display wingman info" row on the Wingmen page, shown only while the switch could not be put on the game's MAP tab.
 
 **0.5.0:** on the lowest free right button (`PanelButtons.Order`, bottom right); the wingman-info row is gone, "Wingman names on the HUD" is new on the Wingmen page.
+
+## Phase 7 (0.6.0)
+Built from [GameLook](../nodes/game-look.md): the TGT title as "WAYPOINTS", outlined page tabs, the height row segmented in an outlined group, TGT rows (box = shown on map and HUD, the waypoint sprite as icon, "WP1" in the owner's colour, "30k ft | 2.1nm" right; the current one tinted, bold, icon in `MapIconFriendlySelected`). No per-row delete: DELETE (clear-button style) removes the current waypoint, own ones only; CLEAR is red, the armed "clear all" yellow, grey without own waypoints. "Reached within" 0.5 to 3 nm and ROUTE LINES in a group. Wingmen: WHOLE TEAM and WINGMAN NAMES switches, TGT rows with the swatch as icon (click: next colour), the box = gets my waypoints, REMOVE and ASK as small outlined buttons; requests with ACCEPT (green) and DECLINE (red).

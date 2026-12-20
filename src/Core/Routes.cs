@@ -253,14 +253,100 @@ namespace NOPings.Core
 
 namespace NOPings.Core
 {
+    /// <summary>The MAP tab's tooltip modes (MapOptions.TooltipType, 0.35 IL): HIDE, INFO, AMMO, ORDERS.</summary>
+    public enum TooltipMode
+    {
+        None = 0,
+        Info = 1,
+        Ammo = 2,
+        Order = 3,
+    }
+
+    /// <summary>What a wingman's aircraft shows on the open map besides its icon.</summary>
+    public enum WingmanDisplay
+    {
+        /// <summary>Nothing extra: the game's tooltip on hover only.</summary>
+        Nothing,
+        /// <summary>The game's own tooltip all the time (speed, altitude, heading and the locked target's line, or the weapons).</summary>
+        GameTooltip,
+        /// <summary>His name only, in the tooltip's look.</summary>
+        NameOnly,
+    }
+
     /// <summary>
-    /// Seb (2026-12-20): a wingman's map info (the game's hover tooltip: altitude, speed, locked target with its line, or
-    /// his weapons, as the MAP tab's mode says) shows all the time, not only on hover. One tooltip per wingman while the
-    /// map is open; none while the game's own hover tooltip shows the same aircraft, so it is not drawn twice.
+    /// Seb (2026-12-20, phase 6): a wingman's map info follows the game's own tooltip mode, no switch of the mod's. HIDE
+    /// shows nothing extra; INFO and AMMO show the game's tooltip all the time; ORDERS shows the name only (for aircraft
+    /// the order form has nothing to show, and the game would ask the server for it). One per wingman while the map is
+    /// open; none while the game's own hover shows the same aircraft, so it is not drawn twice.
     /// </summary>
     public static class WingmanInfo
     {
-        public static bool Shows(bool enabled, bool mapMaximized, bool wingman, bool online, bool hasAircraftIcon, bool hoveredByGame) =>
-            enabled && mapMaximized && wingman && online && hasAircraftIcon && !hoveredByGame;
+        public static WingmanDisplay DisplayFor(int tooltipMode)
+        {
+            switch ((TooltipMode)tooltipMode)
+            {
+                case TooltipMode.Info:
+                case TooltipMode.Ammo:
+                    return WingmanDisplay.GameTooltip;
+                case TooltipMode.Order:
+                    return WingmanDisplay.NameOnly;
+                default:
+                    return WingmanDisplay.Nothing;
+            }
+        }
+
+        public static bool Shows(WingmanDisplay display, bool mapMaximized, bool online, bool hasAircraftIcon, bool hoveredByGame) =>
+            display != WingmanDisplay.Nothing && mapMaximized && online && hasAircraftIcon && !hoveredByGame;
+    }
+
+    /// <summary>
+    /// The wingman colour (Gerry, 2026-12-20, "Game / Map Icon Wingman" in the colour document): one colour for every
+    /// wingman on the server, ticked or not, on the map and the HUD. A selected icon keeps the game's selected colour.
+    /// Phase 5 turns this into a colour slot; until then a config hex value.
+    /// </summary>
+    public static class WingmanColour
+    {
+        public const string Default = "#00FFFF";
+
+        public static bool Applies(bool wingmanAircraft, bool selected) => wingmanAircraft && !selected;
+
+        /// <summary>The configured colour, or the default when the text is no "#RRGGBB".</summary>
+        public static (byte r, byte g, byte b) Parse(string hex) =>
+            PlayerColours.TryParse(hex == null ? null : hex.Trim().ToUpperInvariant(), out (byte r, byte g, byte b) c) ? c : ((byte)0x00, (byte)0xFF, (byte)0xFF);
+    }
+
+    /// <summary>
+    /// Seb (2026-12-20): pings go to the wingmen only by default. BepInEx keeps a value already in the config file, so a
+    /// file written before phase 6 (with "Pings to the whole team" on) is reset to off once; the marker remembers it.
+    /// </summary>
+    public static class TeamDefault
+    {
+        public const int Marker = 2;
+
+        public static bool NeedsReset(int storedMarker) => storedMarker < Marker;
+    }
+
+    /// <summary>Which free side-panel buttons the mod's tabs take, first free first: the lowest (phase 6).</summary>
+    public static class PanelButtons
+    {
+        public static readonly int[] Order = { 5, 4, 3 };
+
+        public static int FirstFree(IEnumerable<int> order, Func<int, bool> isFree)
+        {
+            foreach (int i in order) if (isFree(i)) return i;
+            return -1;
+        }
+    }
+
+    /// <summary>
+    /// The TGT tab's unit rows (phase 6): TargetListSelector_UnitItem.Update writes "?" instead of the grid when the game's
+    /// own test fails (ShouldShowGrid: IsTargetPositionAccurate(unit, 100), 0.35 IL), then " | distance" when the position
+    /// is known. A hostile row showing "?" takes the outdated colour; a grid gives the game's colour back.
+    /// </summary>
+    public static class TargetRows
+    {
+        public static bool ShowsUnknown(string distanceText) => !string.IsNullOrEmpty(distanceText) && distanceText[0] == '?';
+
+        public static bool Tinted(bool hostile, string distanceText) => hostile && ShowsUnknown(distanceText);
     }
 }

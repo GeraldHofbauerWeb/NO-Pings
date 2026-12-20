@@ -9,6 +9,8 @@ namespace NOPings.Core
         Ping,
         UnpingLast,
         ClearAll,
+        /// <summary>Places a waypoint at the cursor (map only).</summary>
+        PlaceWaypoint,
     }
 
     public enum PressEvent

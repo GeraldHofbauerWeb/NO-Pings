@@ -59,7 +59,7 @@ namespace NOPings.Game
         internal static bool PlaceOwn(PingKind kind, GlobalPosition at, uint unitId)
         {
             ulong self = Self;
-            if (self == 0 || !PingRules.CarriedInPhase1(kind)) return false;
+            if (self == 0 || !PingRules.IsPing(kind)) return false;
             var ping = new Ping(self, nextId++, kind, at.x, at.z, kind == PingKind.Target ? unitId : 0, Now);
             if (nextId == 0) nextId = 1;
             AddResult result = Book.Add(ping, Now, out Ping dropped);

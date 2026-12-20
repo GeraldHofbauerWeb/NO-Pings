@@ -31,9 +31,13 @@ namespace NOPings.Core
         /// <summary>Creation time on the local clock, in seconds. A received ping is back-dated by its age.</summary>
         public double Created { get; }
         public PingSource Source { get; }
+        /// <summary>A waypoint's number within its owner's route: WP1, WP2 ... (0 for everything else).</summary>
+        public int Number { get; }
+        /// <summary>A waypoint's height above sea level in metres; null means on the ground there.</summary>
+        public double? Altitude { get; }
 
         public Ping(ulong sender, uint id, PingKind kind, double x, double z, uint unitId, double created,
-            PingSource source = PingSource.Player)
+            PingSource source = PingSource.Player, int number = 0, double? altitude = null)
         {
             Sender = sender;
             Id = id;
@@ -43,12 +47,20 @@ namespace NOPings.Core
             UnitId = unitId;
             Created = created;
             Source = source;
+            Number = number;
+            Altitude = altitude;
         }
+
+        public PingCategory Category => PingRules.CategoryOf(Kind);
+
+        /// <summary>"WP3" for a waypoint, "Follow" for a follow waypoint, else empty.</summary>
+        public string Name => Kind == PingKind.Waypoint ? "WP" + Number : Kind == PingKind.Follow ? "Follow" : "";
 
         public double Age(double now) => Math.Max(0, now - Created);
 
         public override string ToString() =>
-            $"{Kind} {Sender}/{Id} at {X:0},{Z:0}" + (UnitId != 0 ? $" unit {UnitId}" : "");
+            $"{Kind} {Sender}/{Id} at {X:0},{Z:0}" + (UnitId != 0 ? $" unit {UnitId}" : "") + (Number != 0 ? " " + Name : "") +
+            (Altitude.HasValue ? $" alt {Altitude.Value:0}" : "");
     }
 
     /// <summary>
@@ -60,21 +72,34 @@ namespace NOPings.Core
         public const double DefaultGroundLifetime = 90;
         public const double DefaultTargetLifetime = 300;
         public const int DefaultMaxPerSender = 5;
+        public const int DefaultMaxWaypoints = 12;
 
         public double GroundLifetime { get; }
         public double TargetLifetime { get; }
         public int MaxPerSender { get; }
+        /// <summary>Waypoints per player; a 13th drops his oldest.</summary>
+        public int MaxWaypoints { get; }
 
         /// <summary>Out-of-range config values are clamped: lifetimes to 5 s to 1 h, the cap to 1 to 20.</summary>
         public PingLimits(double groundLifetime = DefaultGroundLifetime, double targetLifetime = DefaultTargetLifetime,
-            int maxPerSender = DefaultMaxPerSender)
+            int maxPerSender = DefaultMaxPerSender, int maxWaypoints = DefaultMaxWaypoints)
         {
             GroundLifetime = ClampLifetime(groundLifetime);
             TargetLifetime = ClampLifetime(targetLifetime);
             MaxPerSender = Math.Max(1, Math.Min(20, maxPerSender));
+            MaxWaypoints = Math.Max(1, Math.Min(50, maxWaypoints));
         }
 
-        public double LifetimeOf(PingKind kind) => kind == PingKind.Target ? TargetLifetime : GroundLifetime;
+        /// <summary>Waypoints never expire: they stay until deleted or the mission ends.</summary>
+        public double LifetimeOf(PingKind kind)
+        {
+            if (PingRules.IsWaypoint(kind)) return double.PositiveInfinity;
+            return kind == PingKind.Target ? TargetLifetime : GroundLifetime;
+        }
+
+        /// <summary>How many of this kind one sender may have: pings and waypoints have their own caps, and a sender has
+        /// one follow waypoint at most.</summary>
+        public int CapFor(PingKind kind) => kind == PingKind.Follow ? 1 : kind == PingKind.Waypoint ? MaxWaypoints : MaxPerSender;
 
         private static double ClampLifetime(double seconds) =>
             double.IsNaN(seconds) ? 5 : Math.Max(5, Math.Min(3600, seconds));

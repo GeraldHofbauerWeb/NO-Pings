@@ -137,6 +137,7 @@ namespace NOPings.Core
         {
             if (context == InputContext.None) return false;
             if (context == InputContext.Map) return true;
+            if (Kind == TriggerKind.GameAction && ClickActions.IsMapOnly(Trigger)) return false;
             return !(Kind == TriggerKind.Mouse && (MouseButton == 0 || MouseButton == 1));
         }
 

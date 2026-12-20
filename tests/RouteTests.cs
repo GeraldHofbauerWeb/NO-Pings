@@ -203,8 +203,6 @@ public class StaleFadeTests
         Assert.Equal(20f, StaleFade.OutdatedMetres);
     }
 
-    private static readonly (double r, double g, double b) Hostile = (1.0, 0x40 / 255.0, 0x35 / 255.0);
-    private static readonly (double r, double g, double b) Designation = (1.0, 0xEE / 255.0, 0x2F / 255.0);
 
     [Theory]
     [InlineData(true, true, false, true, false, true)]

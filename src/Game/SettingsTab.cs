@@ -192,10 +192,11 @@ namespace NOPings.Game
             TabUi.Toggle(settingsPage.transform, "Mission targets*", Plugin.ShowMissionTargets, refreshers, Changed);
             TabUi.Toggle(settingsPage.transform, "Accepted requests*", Plugin.ShowAcceptedRequests, refreshers, Changed);
             TabUi.Toggle(settingsPage.transform, "Objectives*", Plugin.ShowObjectives, refreshers, Changed);
+            TabUi.Label(settingsPage.transform, "* needs a server with NO-Pings (later)", 13, 18).color = TabUi.OffColor;
+            // 0.3.11: the footnote belongs under the starred rows; the fade of unseen enemies follows it.
             TabUi.Toggle(settingsPage.transform, "Fade unseen enemies", Plugin.StaleContacts, refreshers, Changed);
             TabUi.Stepper(settingsPage.transform, "Red to yellow in", NOPings.Core.Stepper.FadeDurations, () => Plugin.StaleFadeSeconds.Value,
                 v => Plugin.StaleFadeSeconds.Value = (float)v, NOPings.Core.Stepper.Duration, refreshers, Changed);
-            TabUi.Label(settingsPage.transform, "* needs a server with NO-Pings (later)", 13, 18).color = TabUi.OffColor;
             TabUi.Label(settingsPage.transform, "Lifetime (all pings, yours too)", 15, 20).color = TabUi.OffColor;
             TabUi.Stepper(settingsPage.transform, "Ground ping", NOPings.Core.Stepper.Lifetimes, () => Plugin.GroundLifetime.Value,
                 v => Plugin.GroundLifetime.Value = (float)v, NOPings.Core.Stepper.Duration, refreshers, Changed);

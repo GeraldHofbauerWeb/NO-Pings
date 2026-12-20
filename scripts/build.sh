@@ -2,6 +2,8 @@
 # Builds the plugin in a .NET SDK container (no local SDK needed) and packs
 # dist/NO-Pings-<version>.zip: just the DLL at the archive root, the
 # layout NOMM expects (it unpacks into BepInEx/plugins/<id>/ and adds meta.json).
+# Also dist/NO-Pings-<version>-server.zip with NO-Pings/NOPings.dll, for NO-Commander's
+# deploy (deploy/amp/install.sh takes only the folders from a mod zip).
 # Needs lib/refs/ first: scripts/make-refs.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,3 +23,8 @@ version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/NOPings.csproj)
 rm -rf dist && mkdir -p dist
 (cd build && zip -q "../dist/NO-Pings-$version.zip" NOPings.dll)
 echo "dist/NO-Pings-$version.zip"
+srv=$(mktemp -d)
+mkdir -p "$srv/NO-Pings" && cp build/NOPings.dll "$srv/NO-Pings/"
+(cd "$srv" && zip -q -r "$OLDPWD/dist/NO-Pings-$version-server.zip" NO-Pings)
+rm -rf "$srv"
+echo "dist/NO-Pings-$version-server.zip"

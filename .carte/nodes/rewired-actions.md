@@ -5,11 +5,11 @@ summary: "Puts the mod's keys into the game's own controls settings: a Rewired a
 anchors:
   - path: src/Game/RewiredActions.cs
     symbol: RewiredActions
-    lines: [34, 321]
-    hash: sha256:24e34b91f04cc328
+    lines: [34, 408]
+    hash: sha256:44b0153d509f8992
     quote: internal static class RewiredActions
 tags: [client]
-updated: 2026-12-19T23:48:45Z
+updated: 2026-12-20T01:31:38Z
 author: claude
 ---
 
@@ -23,3 +23,5 @@ author: claude
 
 ## Why
 Gerry (2026-12-20): the keys belong in the game's controls settings, with the defaults as before. Rewired's mouse maps carry no modifier keys, so Alt + mouse 5 cannot be one Rewired binding: the modifier is an action of its own, held with the game's Select or Cancel.
+
+**0.3.0:** two click actions, "Map ping (click)" (4101) and "Place waypoint (click)" (4102). Their left and right mouse buttons are added at run time to the player's mouse map of the menu's map category (`Controls.DefaultClicksApplied`, again after "Restore defaults" for the mouse); Rewired keeps the game's own actions on the same buttons. When that fails the click state is Fallback and the bindings are rebuilt with the mouse buttons. Saves of keyboard and mouse maps queue up.

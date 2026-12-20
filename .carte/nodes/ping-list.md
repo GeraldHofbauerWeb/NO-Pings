@@ -5,19 +5,21 @@ summary: "Pure rules of the PNG tab: the ping list rows (newest first, kind, sen
 anchors:
   - path: src/Core/PingList.cs
     symbol: PingList
-    lines: [24, 64]
-    hash: sha256:dfad8c91b26ee1dc
+    lines: [24, 67]
+    hash: sha256:88b078bc21dcc563
     quote: public static class PingList
   - path: src/Core/PingList.cs
     symbol: Stepper
-    lines: [67, 107]
-    hash: sha256:6ec52c16fef30598
+    lines: [70, 113]
+    hash: sha256:8ae7df2faf1d378e
     quote: public static class Stepper
 tags: [core]
-updated: 2026-12-19T23:24:02Z
+updated: 2026-12-20T01:32:12Z
 author: claude
 ---
 
 ## What
 - `PingList.Rows`: the book's live pings, newest first, filtered by the display toggles, with "Ground"/"Target", "You" or the sender's name, `Distance.Label` from the viewer, and `Clock` ("m:ss", rounded up).
 - `Stepper`: lifetimes 30 s, 45 s, 1, 1.5, 2, 3, 4, 5, 7, 10 min; pings per player 1-6, 8, 10, 15, 20; `Step` snaps values from the config file to the next step; `Duration` labels ("2 min 30 s").
+
+**0.3.0:** `Rows` takes the distance reading as a parameter (the game's `UnitConverter.DistanceReading` in the game, one unit) and lists pings only; `Stepper.ArrivalRadii` (300 m to 5 km) for the WP tab.

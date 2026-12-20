@@ -5,20 +5,13 @@ summary: "Parses binding texts: modifiers plus a game action, a key or a mouse b
 anchors:
   - path: src/Core/Binding.cs
     symbol: Binding
-    lines: [38, 164]
-    hash: sha256:5ebf43b36c795646
+    lines: [38, 173]
+    hash: sha256:85ebf76be46acd97
     quote: public sealed class Binding
 tags: [core]
-updated: 2026-12-19T23:24:02Z
+updated: 2026-12-20T01:31:38Z
 author: claude
 ---
-
-Anchors now:
-  src/Core/Binding.cs Binding: changed 38-140
-Relations:
-  <- tests core-tests [core-tests.tests.binding]: Game actions, keys, mouse buttons, malformed texts, exact modifiers.
-  <- uses ping-input [ping-input.uses.binding]: Parses the config texts.
-  <- uses plugin [plugin.uses.binding]: The Ping, UnpingLast and ClearAll config texts are bindings.
 
 ## What
 `Binding.Parse("Alt+Cancel:hold", isKeyName)` gives the modifiers, the kind, the trigger and whether it fires on a hold. `Binding.ParseList("Alt+Select, Alt+Mouse0", ...)` splits at ',' and reports invalid entries; the others still count.
@@ -38,3 +31,5 @@ This mirrors the game: its "Cancel" action (Target Cancel) deselects the last ta
 The defaults follow the player's own game bindings; a keyboard key or a mouse button must work too. Unity-free, so it is tested.
 
 **Mod and direct actions (2026-12-20):** `Mod` is the NO-Pings modifier from the game's controls settings; a `Mod` binding needs it held plus the keys written with it, other keys do not matter (it is usually Left Alt itself). `Binding.Direct(action)` is one of the mod's own game actions and fires whatever modifiers are held, because Rewired already checks the player's modifier keys. Defaults: `Mod+Select, Mod+Mouse0`, `Mod+Cancel`, `Mod+Cancel:hold`.
+
+**0.3.0:** `OnMouse(button)` makes the config fallback of a click action (`Mod+NOPingsMapClick` becomes `Mod+Mouse0`); the click actions act on the map only.

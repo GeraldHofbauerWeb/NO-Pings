@@ -1,20 +1,25 @@
 ---
 kind: component
 title: Stale contact colours
-summary: "Planned: contacts no longer observed get the spectator (faction) colours: Primeva orange, Boscali violet."
-tags: [planned, client]
-updated: 2026-12-19T21:54:08Z
+summary: Enemy map icons whose contact is no longer observed take their faction's own colour (Boscali violet, Primeva orange), as the spectator view does.
+anchors:
+  - path: src/Game/StaleColours.cs
+    symbol: StaleColours
+    lines: [15, 94]
+    hash: sha256:b5c98ae82e1b5dc4
+    quote: internal static class StaleColours
+tags: [client]
+updated: 2026-12-20T01:31:19Z
 author: claude
 ---
 
-## What (planned, phase 3)
-A Harmony postfix on `UnitMapIcon.GetColor`: an enemy icon whose `TrackingInfo.Observed()` is false (more than 4 s unseen) takes its faction's `color`, the colour the spectator view uses. A postfix on `UpdateIcon` repaints when `Observed` flips, because `GetColor` does not run every frame.
+## What (0.3.0, verified in the 0.35 IL)
+- **Postfix on `UnitMapIcon.GetColor`:** for `FactionMode.Enemy` the game returns `MapIconHostile`; when the icon has a `trackingInfo` and `TrackingInfo.Observed()` is false (more than 4 s unseen) the postfix returns `hq.faction.color`, the colour the spectator branch of the same switch uses. Selected icons keep the game's selected colour ([StaleContacts](../nodes/route-state.md) rule: enabled, enemy, not selected, tracked, not observed).
+- **Postfix on `UnitMapIcon.UpdateIcon`** (runs every map frame): remembers per icon whether it was observed and calls `UpdateColor` when that flips, because the game sets colours only on events (select, faction change, theme).
+- **Switch:** `Display.StaleContacts`, on by default, on the PNG tab's settings page; changing it repaints every unit icon.
 
 ## Colours (phase 0 dump)
-- Boscali `#A76BFF` (violet), Primeva `#FFB800` (orange).
-- The normal hostile icon is `#FF4035` (red).
-
-So Seb's "red becomes orange" holds for stale Primeva contacts; stale Boscali contacts turn violet.
+Boscali `#A76BFF` (violet), Primeva `#FFB800` (orange); the normal hostile icon is `#FF4035` (red).
 
 ## Why
-The vanilla map does not style stale contacts at all: the icon only stops rotating. Client only, so it works on any server.
+The vanilla map does not style stale contacts at all; the icon only stops rotating. Client only, so it works on any server (Gerry, 2026-12-20).

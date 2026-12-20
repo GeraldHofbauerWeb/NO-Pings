@@ -1,17 +1,24 @@
 ---
 kind: component
 title: WP tab
-summary: "Planned: the WP tab on the bottom-right side-panel button, with the waypoint list, cancel-all and the key display."
-tags: [planned, client]
-updated: 2026-12-19T21:54:08Z
+summary: "The WP tab on the 4th button of the map's right side panel (under MIS): pages Route (height group, waypoint list, arrival radius) and Wingmen (Team switch, wingmen with colour and share box, requests)."
+anchors:
+  - path: src/Game/WaypointTab.cs
+    symbol: WaypointTab
+    lines: [23, 395]
+    hash: sha256:873cf8729ac7af2a
+    quote: internal static class WaypointTab
+tags: [client]
+updated: 2026-12-20T01:31:19Z
 author: claude
 ---
 
-## What (planned, phase 2)
-A new `MFDScreen` on the map's right side panel (`VirtualMFD`), on the **bottom-right button** (`rightButtons[5]`), built like the target tab (`TargetListSelector`). It holds:
-- the waypoint list, with select and deselect;
-- a button that clears all your pings;
-- the current bindings.
+## What (0.3.0)
+- **Route:** the height group `GRD | 10k | 20k | 30k | 40k | 50k` (ft; `GRD | 3k ... 15k` m under metric units; 30k default, stored as `Waypoints.Height`), up to 7 waypoint rows from [WaypointList](../nodes/waypoint-list.md): `[x] WP1  30k ft  12.4km  [delete]`. The box shows or hides the waypoint on map and HUD; a click on the row makes it current and centres the map on it; delete on own rows; the current row is highlighted, done rows are grey with "done". A stepper "Reached within" sets `Waypoints.ArrivalRadius` (300 m to 5 km, 1.5 km default).
+- **Wingmen:** "Pings to the whole team" (`Wingmen.ShareWithTeam`, on by default); up to 6 wingmen on the server: box = share switch, colour swatch (click: next colour), name, remove; "+N not on this server"; open requests with ACCEPT and DECLINE, outgoing ones as "Waiting for ...". The page tab shows the number of incoming requests.
+
+## How
+Installed by [MfdTabs](../nodes/mfd-tabs.md) on `rightButtons[3]` as a stripped copy of the target tab's screen (`MFD_SelectOptions`); the right column shows and hides at `+hidePos`/`+showPos` (`PressRightButton`). Refreshed every 0.4 s while open.
 
 ## Why this button
-The phase 0 dump (2026-12-19) shows each side column with six buttons, of which only three have a screen: left PALA, MAP, HUD; right BDF, TGT, MIS. The other three show `-`. The bottom-right one is the spot Seb's spec names ("map tab new button in bottom right - WP"), and it needs no layout change.
+Plan decision 19 (Gerry, 2026-12-20): directly under MIS, built like the TGT pane, not the bottom-right one.

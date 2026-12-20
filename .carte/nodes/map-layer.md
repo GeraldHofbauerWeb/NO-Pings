@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/MapLayer.cs
     symbol: MapLayer
     lines: [15, 140]
-    hash: sha256:a5379bf9552faf38
+    hash: sha256:56a8f372bdb99490
     quote: internal static class MapLayer
 tags: [client]
-updated: 2026-12-19T22:26:13Z
+updated: 2026-12-20T01:31:38Z
 author: claude
 ---
 
@@ -23,3 +23,5 @@ One container under `DynamicMap.iconLayer` with a marker per ping, placed like t
 
 ## Why
 `DynamicMap.ClearMap` only removes MapIcons (0.35 IL), so the container survives a side change; a new map is noticed each frame and the container rebuilt. The game's `MapControls` stays untouched (it changed in 0.35). The measuring line (phase 3) will live here too.
+
+**0.3.0:** pings only; waypoints are drawn by [WaypointMap](../nodes/waypoint-map.md).

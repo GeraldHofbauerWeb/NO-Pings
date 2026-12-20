@@ -5,11 +5,11 @@ summary: Player pings between modded teammates over SteamNetworkingMessages, on 
 anchors:
   - path: src/Game/SteamTransport.cs
     symbol: SteamTransport
-    lines: [20, 298]
-    hash: sha256:ba0b296ee2dd7131
+    lines: [20, 318]
+    hash: sha256:ff699f23ababf8ee
     quote: internal static class SteamTransport
 tags: [network]
-updated: 2026-12-19T22:26:13Z
+updated: 2026-12-20T01:31:38Z
 author: claude
 ---
 
@@ -26,3 +26,5 @@ Neither the game nor the mod sets Steam networking config, so Steam's default ap
 
 ## Why
 Gerry (2026-12-19): player pings "over Valve", on any server. A vanilla server never sees this traffic, so nobody can be kicked for it. Global Steam config stays untouched because it would also change the game's own server connection.
+
+**0.3.0:** `SendTo(id)`/`SendTo(ids)` for targeted lines; wingman lines go to [Wingmen](../nodes/wingman-store.md), the rest to the ping service. The burst of the receive limiter is 40 (a resend can carry 20 pings, 12 waypoints and a follow).

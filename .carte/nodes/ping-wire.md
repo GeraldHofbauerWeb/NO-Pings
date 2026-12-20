@@ -1,15 +1,15 @@
 ---
 kind: class
 title: PingWire
-summary: "The wire format: one printable ASCII line with the prefix NOP1 for hello, hello-ack, ping, remove and clear; strict decoding that never throws."
+summary: "The wire format: one printable ASCII line with the prefix NOP1 for hello, hello-ack, ping, remove, clear, waypoint, wingman request, answer, unfriend and take-back; strict decoding that never throws."
 anchors:
   - path: src/Core/PingWire.cs
     symbol: PingWire
-    lines: [50, 257]
-    hash: sha256:6e775e61a4f65eaf
+    lines: [72, 347]
+    hash: sha256:94ad0b3fc0d77016
     quote: public static class PingWire
 tags: [core, network]
-updated: 2026-12-19T22:26:13Z
+updated: 2026-12-20T01:32:12Z
 author: claude
 ---
 
@@ -26,3 +26,5 @@ Rejected with a reason: unknown versions or types, wrong field counts, signs, le
 
 ## Why
 Pings carry their age, not a time stamp, because clocks differ between clients. The sender is in the payload so a server relay (phase 4) can forward other players' pings; over Steam it must equal the transport's sender.
+
+**0.3.0:** five more lines, strictly decoded: `NOP1|W|sender|id|W or L|number|x|z|G or 0..30000|unit|ageMs` (waypoint or follow; a follow needs a unit, a waypoint must have none), `F|sender` (wingman request), `K|sender|1/0` (answer), `U|sender` (unfriend), `X|sender` (take back my waypoints).

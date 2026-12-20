@@ -5,21 +5,21 @@ summary: "The \"PNG\" tab on the map's left side panel with two pages: Pings (th
 anchors:
   - path: src/Game/SettingsTab.cs
     symbol: SettingsTab
-    lines: [24, 613]
-    hash: sha256:c9cffdaf87df65af
+    lines: [17, 247]
+    hash: sha256:c82b37848160e099
     quote: internal static class SettingsTab
 tags: [client]
-updated: 2026-12-19T23:49:30Z
+updated: 2026-12-20T01:31:38Z
 author: claude
 ---
 
 ## What (2026-12-20)
 - **Pings**, the page it opens on: up to 8 rows ([PingList](../nodes/ping-list.md)): shape, kind, sender, distance from the own aircraft, time left. A click centres the map on the ping with `DynamicMap.SetMapTarget`, as the game's objective and unit group lists do; own pings have a remove button (a drawn cross). "Clear my pings" and the status line ("Your pings", "Teammates with NO-Pings") below.
 - **Settings:** the toggles for player pings, mission targets, accepted requests and objectives (the last three need a server with NO-Pings, phase 4); steppers for the ground ping and target designation lifetimes and the pings per player; the sound switch; one hint where the keys are: "Controls > Edit bindings > NO-Pings" ([RewiredActions](../nodes/rewired-actions.md)). Stored in the BepInEx config; changes apply at once, also to the pings already there.
-- **Phase 2 (planned):** the friends list, open requests, each friend's colour.
+- **0.3.0:** a switch for the stale-contact colours on the settings page; distances in the game's own reading (one unit). The wingmen and requests are on the [WP tab](../nodes/wp-tab.md).
 
 ## How
-On the first free left button (index 3 to 5). A copy of the HUD tab's screen, cloned under an inactive holder so none of its scripts wake up (`HUDOptions` is a scene singleton), stripped of the game's scripts and rows, then put into `leftScreens`, with the button enabled again. The tab button's label and highlight sit on the button, so they come from the new button (or a copy of the HUD button's). Rows are the mod's own, in the game's font and the HUD toggles' on/off colours; the page tabs highlight in the on colour. Installed by a postfix on `VirtualMFD.Start`, or later when the map is first opened.
+On the first free left button (index 3 to 5), through [MfdTabs](../nodes/mfd-tabs.md). A copy of the HUD tab's screen, cloned under an inactive holder so none of its scripts wake up (`HUDOptions` is a scene singleton), stripped of the game's scripts and rows, then put into `leftScreens`, with the button enabled again. The tab button's label and highlight sit on the button, so they come from the new button (or a copy of the HUD button's). Rows are the mod's own, in the game's font and the HUD toggles' on/off colours; the page tabs highlight in the on colour. Installed by a postfix on `VirtualMFD.Start`, or later when the map is first opened.
 
 ## Why
 Gerry (2026-12-20): "bindings should be in the control settings, not shown here; two tabs: Pings [default] and Settings, where you set what is shown and also the duration" (his words).

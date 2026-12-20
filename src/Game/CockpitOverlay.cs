@@ -76,7 +76,8 @@ namespace NOPings.Game
         internal static void LateTick(double now)
         {
             Camera cam = CameraStateManager.i != null ? CameraStateManager.i.mainCamera : null;
-            bool show = cam != null && !DynamicMap.mapMaximized && GameContext.InMatch && PingService.Book.Count > 0;
+            // Only in the cockpit view while flying (0.3.9: it showed in the aircraft selection before FLY).
+            bool show = cam != null && !DynamicMap.mapMaximized && GameContext.InMatch && PingService.Book.Count > 0 && GameContext.InCockpitView;
             if (!show)
             {
                 if (canvas != null && canvas.enabled) canvas.enabled = false;

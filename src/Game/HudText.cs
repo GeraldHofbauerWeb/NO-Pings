@@ -99,7 +99,7 @@ namespace NOPings.Game
                 material = new Material(basis) { name = "NO-Pings HUD text (" + source.name + ")", hideFlags = HideFlags.HideAndDontSave };
                 // The "Thicker" look of the game's preset: its face dilate, plus half the outline width, because TMP
                 // centres the outline on the glyph's edge and its inner half would thin the face.
-                const float outlineWidth = 0.22f;
+                const float outlineWidth = 0.18f;
                 if (source.HasProperty(ShaderUtilities.ID_FaceDilate) && material.HasProperty(ShaderUtilities.ID_FaceDilate))
                     material.SetFloat(ShaderUtilities.ID_FaceDilate, source.GetFloat(ShaderUtilities.ID_FaceDilate) + outlineWidth / 2);
                 // Full brightness in the label's own colour, with dark edges only.
@@ -113,17 +113,24 @@ namespace NOPings.Game
                 if (material.HasProperty(ShaderUtilities.ID_UnderlayColor))
                 {
                     material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-                    SetColour(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, 0.75f));
-                    SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.35f);
-                    SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.5f);
+                    SetColour(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, 0.6f));
+                    SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.2f);
+                    SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.45f);
                     SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
                     SetFloat(ShaderUtilities.ID_UnderlayOffsetY, 0f);
                 }
                 material.DisableKeyword(ShaderUtilities.Keyword_Glow);
+                // 0.3.9: TMP scales dilate and outline by ratios stored on the material (_ScaleRatio_A ...), clamped to the
+                // atlas's distance range. The copy still carried the additive preset's ratios (no outline), so the new
+                // outline ran past that range and the glyphs came out dark with a coloured rim. Recompute them, as TMP's
+                // own material editor does, with the ratios switched on.
+                material.DisableKeyword(ShaderUtilities.Keyword_Ratios);
+                ShaderUtilities.UpdateShaderRatios(material);
+                string after = Describe(material) + ", keywords [" + string.Join(" ", material.shaderKeywords) + "]";
                 Plugin.Log.LogInfo("Cockpit overlay: labels in the HUD's text style from " + from + " (object " + sample.name + ", fontStyle " +
                                    sample.fontStyle + ", fontWeight " + sample.fontWeight + ", font " + font.name + ", material " + source.name +
                                    ", shader " + source.shader.name + "; game's " + before + "; drawn with " + drawnWith + ", shader " +
-                                   material.shader.name + ", dark outline and underlay; overlayTextSize " +
+                                   material.shader.name + ", now " + after + "; overlayTextSize " +
                                    PlayerSettings.overlayTextSize.ToString("0.#") + ", " + PixelSize.ToString("0.#") + " px on screen" +
                                    (fromObjective ? "" : "; bold, as the objective label is not reachable") + ").");
                 return true;
@@ -166,9 +173,14 @@ namespace NOPings.Game
             string Col(int id) => m.HasProperty(id) ? "#" + ColorUtility.ToHtmlStringRGBA(m.GetColor(id)) : "-";
             string Num(int id) => m.HasProperty(id) ? m.GetFloat(id).ToString("0.###") : "-";
             return "face " + Col(ShaderUtilities.ID_FaceColor) + ", dilate " + Num(ShaderUtilities.ID_FaceDilate) + ", outline " +
-                   Num(ShaderUtilities.ID_OutlineWidth) + " " + Col(ShaderUtilities.ID_OutlineColor) +
+                   Num(ShaderUtilities.ID_OutlineWidth) + " " + Col(ShaderUtilities.ID_OutlineColor) + ", softness " + Num(ShaderUtilities.ID_OutlineSoftness) +
+                   ", ratios " + Num(ShaderUtilities.ID_ScaleRatio_A) + "/" + Num(ShaderUtilities.ID_ScaleRatio_B) + "/" + Num(ShaderUtilities.ID_ScaleRatio_C) +
                    (m.IsKeywordEnabled(ShaderUtilities.Keyword_Glow) ? ", glow " + Col(ShaderUtilities.ID_GlowColor) : "") +
-                   (m.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay) ? ", underlay " + Col(ShaderUtilities.ID_UnderlayColor) : "");
+                   (m.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay)
+                       ? ", underlay " + Col(ShaderUtilities.ID_UnderlayColor) + " offset " + Num(ShaderUtilities.ID_UnderlayOffsetX) + "/" +
+                         Num(ShaderUtilities.ID_UnderlayOffsetY) + " dilate " + Num(ShaderUtilities.ID_UnderlayDilate) + " softness " +
+                         Num(ShaderUtilities.ID_UnderlaySoftness)
+                       : "");
         }
 
         private static bool Usable(TextMeshProUGUI t) => t != null && t.font != null && t.fontSharedMaterial != null;

@@ -396,6 +396,63 @@ mode; a wingman in cyan on map and HUD; names on the HUD with the switch; a "?" 
   colour on `unitName` and `unitDist`; the game's colours (from `TargetListSelector_UnitItem_OnThemeGroupChanged`)
   come back with a grid, and a colour the game set meanwhile is not overwritten.
 
+## Phase 7 (plan, Seb 2026-12-21): the PNG and WP panels in the game's own look
+
+Seb: buttons, positions and colours copy the game's menus. The title centred and green; buttons in the game's style,
+green when selected or on, grey when off; the waypoint list exactly like the target tab's list (green outline,
+checkmark as the selection).
+
+### What the game has (0.35 IL)
+
+- **TGT tab** (`TargetListSelector`): `unitPrefab` is the row (`TargetListSelector_UnitItem`: `unitIcon`, `unitName`,
+  `unitDist`, the missile and laser indicators, and its selection box), `container` the list inside the green outline,
+  `buttonPrefab` the filter button (`TargetListSelector_ToggleButton`), plus the CLEAR TARGETS and RESET FILTER buttons
+  with their own colours (`clearButtonImage`/`Label`, `clearColor`; `resetButtonImage`/`Label`, `resetColor`).
+- **HUD tab** (`HUDOptions`): `buttonPrefab` is a `HUDOptions_ToggleButton` (`image`, `label`, `colorIsOn`,
+  `colorIsOff`, `status`): the outlined button, green when on, grey when off.
+- **MAP tab** (`MapOptions`): rows with a label on the left and outlined buttons on the right inside an outlined group
+  (MARKERS, TOOLTIP, ICONS), multiple-choice rows as segmented buttons (TINY SMALL MEDIUM LARGE).
+- **Theme styles:** the game's UI elements carry `TextStyleApplier`, `ImageStyleApplier` or `ButtonStyleApplier` with a
+  `StyleLabel` and a theme context (HUD, TacScreen, Menu); `ThemeManager.ThemeGroupChanged` recolours them. A clone of a
+  game element keeps its applier and so follows every theme, the user's own ones too (no NO-Pings colour slots needed
+  for the panels in phase 5).
+- **Titles:** the game's screens have a centred title in the primary (green) colour, e.g. "TARGET SELECTION",
+  "MAP OPTIONS". The PNG and WP screens are copies of a game screen already (`MfdTabs`), so the title object can stay.
+
+### Plan
+
+1. **Runtime dump of the game's TGT, MAP and HUD screens** (extend `RuntimeDump`): hierarchy, sizes, layout
+   components, sprites, fonts and sizes, colours, the style appliers and their labels, the row prefab's selection box.
+   The prefab details are not in the IL.
+2. **Building from the game's pieces instead of TabUi bars:**
+
+   | NO-Pings element | Game model | How |
+   |---|---|---|
+   | Title "NO-PINGS" / "WAYPOINTS" | screen title ("TARGET SELECTION") | keep the copied screen's title, centred green, new text |
+   | Page tabs PINGS/SETTINGS, ROUTE/WINGMEN | outlined toggle buttons | `HUDOptions.buttonPrefab`, the shown page green |
+   | On/off settings (player pings, mission targets, requests, objectives, outdated enemies, sounds, route lines, Team, names on the HUD) | MAP OPTIONS rows | rows of outlined buttons in an outlined group, each button green when on, grey when off ("SHOW: PLAYER TARGETS REQUESTS OBJECTIVES") |
+   | Height group GRD … 50k | ICONS row (TINY … LARGE) | segmented outlined buttons, the chosen one green |
+   | Lifetimes, pings per player, arrival radius (today arrows) | segmented buttons | fixed value sets as segmented rows (values: Seb) |
+   | Waypoint list | TGT list | a copy of the TGT list (`container` with its outline and scrolling), rows from `unitPrefab`: the selection box with the checkmark = shown, the waypoint icon, "WP1" in the owner's colour, "30k ft \| 2.1nm" on the right; the current waypoint highlighted like a selected target |
+   | Ping list (PNG) | TGT list | the same rows: ping shape, "Ground · Gerry", distance and time on the right |
+   | Wingman list | TGT list | the same rows: colour swatch as the icon, name, selection box = gets my waypoints |
+   | Clear waypoints / Clear my pings | CLEAR TARGETS (red) | a copy of the game's clear button and colour |
+   | Requests accept/decline | filter buttons | outlined buttons (accept green, decline red) |
+
+3. **Behaviour stays:** only the look changes; the clicks, the double-click confirmation of "clear all", the scrolling
+   and the row click (centre the map) work as now. The ScrollingList of 0.4.4 gives way to the game's own list.
+4. **Tests:** Core is untouched apart from the value sets; in the game: each panel next to the TGT, MAP and HUD tabs at
+   the same size, a theme switch recolours everything, nothing overlaps.
+
+### Open for Seb
+
+1. **Deleting a waypoint:** the game's rows have no ✕. A small cross in the row's style at the end, a DELETE button for
+   the current waypoint, or right-click on a row.
+2. **Value sets** for the segmented rows (ground ping and target lifetime, pings per player, arrival radius).
+3. **Help lines** (key hints, "needs a server with NO-Pings"): keep them small and grey, or drop them as the game's
+   panels have none.
+4. **Ping list selection box:** what it means for a ping (hide that ping), or no box.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -410,6 +467,8 @@ mode; a wingman in cyan on map and HUD; names on the HUD with the switch; a "?" 
    - PingApi, web map layer, rules text.
 5. Colours in the game's accessibility settings (plan above, Seb 2026-12-20): open decisions and Seb's defaults first.
 6. Wingmen first, tidier panels (Seb 2026-12-20): built 2026-12-20 as 0.5.0 (see above), in-game test open.
+7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-21): built from the game's TGT, MAP and HUD
+   pieces after a runtime dump; four open questions for Seb first.
 
 ## Decisions
 

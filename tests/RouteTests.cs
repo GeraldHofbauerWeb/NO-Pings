@@ -531,15 +531,26 @@ public class ClearButtonTests
 public class WingmanInfoTests
 {
     [Theory]
-    [InlineData(true, true, true, true, true, false, true)]
-    [InlineData(false, true, true, true, true, false, false)]
-    [InlineData(true, false, true, true, true, false, false)]
-    [InlineData(true, true, false, true, true, false, false)]
-    [InlineData(true, true, true, false, true, false, false)]
-    [InlineData(true, true, true, true, false, false, false)]
-    [InlineData(true, true, true, true, true, true, false)]
-    public void TheInfo_ShowsForOnlineWingmenOnTheOpenMap(bool enabled, bool maximized, bool wingman, bool online, bool icon, bool hovered, bool expected) =>
-        Assert.Equal(expected, WingmanInfo.Shows(enabled, maximized, wingman, online, icon, hovered));
+    [InlineData(TooltipMode.None, WingmanDisplay.Nothing)]
+    [InlineData(TooltipMode.Info, WingmanDisplay.GameTooltip)]
+    [InlineData(TooltipMode.Ammo, WingmanDisplay.GameTooltip)]
+    [InlineData(TooltipMode.Order, WingmanDisplay.NameOnly)]
+    public void TheGamesTooltipMode_DecidesWhatAWingmanShows(TooltipMode mode, WingmanDisplay expected) =>
+        Assert.Equal(expected, WingmanInfo.DisplayFor((int)mode));
+
+    [Fact]
+    public void AnUnknownMode_ShowsNothing() => Assert.Equal(WingmanDisplay.Nothing, WingmanInfo.DisplayFor(9));
+
+    [Theory]
+    [InlineData(WingmanDisplay.GameTooltip, true, true, true, false, true)]
+    [InlineData(WingmanDisplay.NameOnly, true, true, true, false, true)]
+    [InlineData(WingmanDisplay.Nothing, true, true, true, false, false)]
+    [InlineData(WingmanDisplay.GameTooltip, false, true, true, false, false)]
+    [InlineData(WingmanDisplay.GameTooltip, true, false, true, false, false)]
+    [InlineData(WingmanDisplay.GameTooltip, true, true, false, false, false)]
+    [InlineData(WingmanDisplay.GameTooltip, true, true, true, true, false)]
+    public void TheInfo_ShowsForOnlineWingmenOnTheOpenMap(WingmanDisplay display, bool maximized, bool online, bool icon, bool hovered, bool expected) =>
+        Assert.Equal(expected, WingmanInfo.Shows(display, maximized, online, icon, hovered));
 
     [Fact]
     public void TheDirectWaypointAction_IsNotMapOnly()
@@ -550,4 +561,48 @@ public class WingmanInfoTests
         Assert.True(Binding.Direct("NOPingsWaypoint").WorksIn(InputContext.Cockpit));
         Assert.True(Binding.Direct("NOPingsWaypoint").WorksIn(InputContext.Map));
     }
+}
+
+public class Phase6Tests
+{
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    public void AnOldConfig_IsResetToTeamOffOnce(int marker, bool reset) => Assert.Equal(reset, TeamDefault.NeedsReset(marker));
+
+    [Fact]
+    public void TheTabs_TakeTheLowestFreeButton()
+    {
+        Assert.Equal(new[] { 5, 4, 3 }, PanelButtons.Order);
+        Assert.Equal(5, PanelButtons.FirstFree(PanelButtons.Order, i => true));
+        Assert.Equal(4, PanelButtons.FirstFree(PanelButtons.Order, i => i != 5));
+        Assert.Equal(-1, PanelButtons.FirstFree(PanelButtons.Order, i => false));
+    }
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    public void TheWingmanColour_LeavesSelectedIconsAlone(bool wingman, bool selected, bool expected) =>
+        Assert.Equal(expected, WingmanColour.Applies(wingman, selected));
+
+    [Fact]
+    public void TheWingmanColour_IsCyanUnlessConfigured()
+    {
+        Assert.Equal(((byte)0, (byte)255, (byte)255), WingmanColour.Parse(WingmanColour.Default));
+        Assert.Equal(((byte)0x12, (byte)0x34, (byte)0xAB), WingmanColour.Parse(" #1234ab "));
+        Assert.Equal(((byte)0, (byte)255, (byte)255), WingmanColour.Parse("cyan"));
+        Assert.Equal(((byte)0, (byte)255, (byte)255), WingmanColour.Parse(null));
+    }
+
+    [Theory]
+    [InlineData(true, "?", true)]
+    [InlineData(true, "? | 12km", true)]
+    [InlineData(true, "C4 | 12km", false)]
+    [InlineData(false, "?", false)]
+    [InlineData(true, "", false)]
+    [InlineData(true, null, false)]
+    public void UnknownHostileRows_AreTinted(bool hostile, string text, bool expected) => Assert.Equal(expected, TargetRows.Tinted(hostile, text));
 }

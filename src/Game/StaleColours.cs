@@ -17,6 +17,8 @@ namespace NOPings.Game
     // - The game sets an icon's colour only on events, so the postfix on UpdateIcon (every map frame) repaints an icon at
     //   once when its observed state flips, and every 0.5 s while it fades, until it is fully yellow.
     // - Selected icons keep the game's selected colour. Switch: Display.StaleContacts ("Fade unseen enemies").
+    // - Only units that can move fade (0.3.5, Gerry: "vehicle depots can't move"): not buildings, scenery, observers or
+    //   ground vehicles whose prefab says mobile = false (emplacements the game never drives); Core.StaleFade.Moves.
     internal static class StaleColours
     {
         private const float RepaintEvery = 0.5f;
@@ -24,6 +26,7 @@ namespace NOPings.Game
         private static readonly AccessTools.FieldRef<UnitMapIcon, TrackingInfo> trackingInfo = AccessTools.FieldRefAccess<UnitMapIcon, TrackingInfo>("trackingInfo");
         private static readonly AccessTools.FieldRef<MapIcon, bool> isSelected = AccessTools.FieldRefAccess<MapIcon, bool>("isSelected");
         private static readonly Func<MapIcon, FactionHQ> getHQ = AccessTools.MethodDelegate<Func<MapIcon, FactionHQ>>(AccessTools.Method(typeof(MapIcon), "GetHQ"));
+        private static readonly AccessTools.FieldRef<GroundVehicle, bool> vehicleMobile = AccessTools.FieldRefAccess<GroundVehicle, bool>("mobile");
 
         private sealed class Seen
         {
@@ -49,8 +52,27 @@ namespace NOPings.Game
             FactionHQ hq = getHQ(icon);
             if (hq == null) return -1;
             bool enemy = DynamicMap.GetFactionMode(hq, true) == FactionMode.Enemy;
-            if (!Core.StaleFade.Applies(true, enemy, isSelected(icon), tracked: true, observed: false)) return -1;
+            if (!Core.StaleFade.Applies(true, enemy, isSelected(icon), tracked: true, observed: false, moves: Moves(icon.unit))) return -1;
             return Core.StaleFade.Progress(Time.timeSinceLevelLoad - info.lastSpottedTime, Plugin.StaleFadeSeconds.Value);
+        }
+
+        /// <summary>Gerry (2026-12-20): a structure's known position never goes stale, so only units that can move fade.</summary>
+        private static bool Moves(Unit unit)
+        {
+            switch (unit)
+            {
+                case null: return false;
+                case Aircraft _: return Core.StaleFade.Moves(Core.UnitKind.Aircraft);
+                case GroundVehicle v: return Core.StaleFade.Moves(Core.UnitKind.GroundVehicle, vehicleMobile(v));
+                case Ship _: return Core.StaleFade.Moves(Core.UnitKind.Ship);
+                case Missile _: return Core.StaleFade.Moves(Core.UnitKind.Missile);
+                case PilotDismounted _: return Core.StaleFade.Moves(Core.UnitKind.Pilot);
+                case Container _: return Core.StaleFade.Moves(Core.UnitKind.Container);
+                case Building _: return Core.StaleFade.Moves(Core.UnitKind.Building);
+                case Scenery _: return Core.StaleFade.Moves(Core.UnitKind.Scenery);
+                case Observer _: return Core.StaleFade.Moves(Core.UnitKind.Observer);
+                default: return Core.StaleFade.Moves(Core.UnitKind.Other);
+            }
         }
 
         [HarmonyPatch(typeof(UnitMapIcon), "GetColor")]

@@ -208,6 +208,31 @@ public class StaleFadeTests
     public void OnlyUnseenUnselectedEnemies_Fade(bool enabled, bool enemy, bool selected, bool tracked, bool observed, bool expected) =>
         Assert.Equal(expected, StaleFade.Applies(enabled, enemy, selected, tracked, observed));
 
+    [Theory]
+    [InlineData(UnitKind.Aircraft, true, true)]
+    [InlineData(UnitKind.GroundVehicle, true, true)]
+    [InlineData(UnitKind.GroundVehicle, false, false)]
+    [InlineData(UnitKind.Ship, true, true)]
+    [InlineData(UnitKind.Missile, true, true)]
+    [InlineData(UnitKind.Pilot, true, true)]
+    [InlineData(UnitKind.Container, true, true)]
+    [InlineData(UnitKind.Building, true, false)]
+    [InlineData(UnitKind.Scenery, true, false)]
+    [InlineData(UnitKind.Observer, true, false)]
+    [InlineData(UnitKind.Other, true, true)]
+    public void OnlyUnitsThatCanMove_Fade(UnitKind kind, bool vehicleMobile, bool expected)
+    {
+        Assert.Equal(expected, StaleFade.Moves(kind, vehicleMobile));
+        Assert.Equal(expected, StaleFade.Applies(true, true, false, true, false, StaleFade.Moves(kind, vehicleMobile)));
+    }
+
+    [Fact]
+    public void TheMobileFlag_CountsForGroundVehiclesOnly()
+    {
+        Assert.True(StaleFade.Moves(UnitKind.Aircraft, vehicleMobile: false));
+        Assert.False(StaleFade.Moves(UnitKind.Building, vehicleMobile: true));
+    }
+
     [Fact]
     public void TheFade_StartsWhenObservedEndsAndTakesTheDuration()
     {

@@ -36,7 +36,6 @@ namespace NOPings
         internal static ConfigEntry<string> WaypointBinding;
         internal static ConfigEntry<bool> DefaultClicksApplied;
         internal static ConfigEntry<bool> StaleContacts;
-        internal static ConfigEntry<float> StaleFadeSeconds;
         internal static ConfigEntry<bool> RouteLines;
         internal static ConfigEntry<bool> WingmanInfo;
         internal static ConfigEntry<string> FriendList;
@@ -132,10 +131,9 @@ namespace NOPings
             ShowAcceptedRequests = Config.Bind("Display", "AcceptedRequests", true, "Show accepted requests from the server (needs a server with NO-Pings).");
             ShowObjectives = Config.Bind("Display", "Objectives", true, "Show objectives from the server (needs a server with NO-Pings).");
             StaleContacts = Config.Bind("Display", "StaleContacts", true,
-                "Fade unseen enemies: an enemy contact on the map that is no longer observed (more than 4 s unseen) fades from red " +
-                "through orange to yellow, so the colour tells how long it has been unseen.");
-            StaleFadeSeconds = Config.Bind("Display", "StaleFadeSeconds", (float)Core.StaleFade.DefaultSeconds,
-                "Seconds from \"no longer observed\" until an unseen enemy is fully yellow.");
+                "Mark outdated enemies: an enemy contact on the map whose known position the game no longer calls accurate (not seen " +
+                "for 4 s and more than 20 m from where it was seen, the game's own test for outdated HUD targets) turns a light " +
+                "grey-red. Parked units seen once stay red; buildings and emplacements are never marked.");
 
             FriendList = Config.Bind("Wingmen", "List", "",
                 "Your wingmen, kept by the mod: Steam ID, sharing on (1) or off (0), colour (empty: from the Steam ID). Edit in the WP tab.");
@@ -186,7 +184,6 @@ namespace NOPings
             foreach (ConfigEntry<bool> d in new[] { ShowPlayerPings, ShowMissionTargets, ShowAcceptedRequests, ShowObjectives })
                 d.SettingChanged += apply;
             StaleContacts.SettingChanged += (_, __) => Game.StaleColours.RepaintAll();
-            StaleFadeSeconds.SettingChanged += (_, __) => Game.StaleColours.RepaintAll();
         }
 
         // Each patch class on its own, so one that no longer finds its target after a game update costs only itself.

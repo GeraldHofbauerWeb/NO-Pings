@@ -30,9 +30,8 @@ map and in the cockpit.
     colour and check box (who gets your waypoints, and your pings with Team off), remove, open requests with accept
     and decline.
 - **Measuring line:** click, draw, click; shows km and nm. Deferred, low priority (decision 26).
-- **Stale contacts** (0.3.4, the game's own outdated test since 0.4.4, decision 51): an enemy contact the game calls
-  outdated fades on the map from the hostile red through orange to yellow, over 1 min by default (red = current,
-  orange = recently outdated, yellow = long outdated).
+- **Outdated contacts** (decision 51): an enemy contact whose position the game no longer calls accurate turns a light
+  grey-red on the map at once, no fade; a parked unit seen once stays red.
 - **Bindings** (Gerry, 2026-12-19 and 2026-12-20), set in the game's own controls settings (Controls > Edit bindings >
   NO-Pings): a "Ping modifier" (default Left or Right Alt) held with the game's own actions, plus optional direct keys
   "Ping", "Unping last" and "Clear all pings" (unbound by default):
@@ -199,11 +198,13 @@ are not affected.
   HUD set to show one objective, the mod's current waypoints are shown as well. The arrival test copies the idea of
   `ReachWaypointsObjective.CheckComplete` (the aircraft within the waypoint's range, 50 m by default there, 3D, on the
   server) but runs on the client, horizontally, with 1.5 km by default.
-- **Stale contacts** (0.3.4, replacing the faction colours of 0.3.0): `TrackingInfo.Observed()` means seen within 4 s on
-  `Time.timeSinceLevelLoad`. When it turns false, the postfix on `UnitMapIcon.GetColor` blends the game's own hostile
-  colour (the theme's `MapIconHostile`) toward `#FFD23F` by the time since `lastSpottedTime`, in HSV, so the middle is
-  orange for any theme red. A postfix on `UpdateIcon` repaints an icon at once when that flips and every 0.5 s while it
-  fades, until it is fully yellow. "Fade unseen enemies" and the time (15 s to 5 min) are on the PNG settings page, below the footnote of the starred rows (0.3.11).
+- **Outdated contacts** (0.3.4 as a red-to-yellow fade; since 0.4.4 the game's own test and one colour, decision 51): a
+  contact is current while `FactionHQ.IsTargetPositionAccurate(unit, 20)` holds for the map's side, i.e. seen within
+  4 s (`TrackingInfo.Observed()`) or its last known position still within 20 m of the unit, the test behind the HUD's
+  outdated markers (`HUDUnitMarker.UpdateVisibility`) and the map tooltip's speed and heading. When it is not, the
+  postfix on `UnitMapIcon.GetColor` mixes the theme's `MapIconHostile` half and half with light grey (`#DF807A` for
+  `#FF4035`); a postfix on `UpdateIcon` repaints an icon once when that flips. "Mark outdated enemies" is on the PNG
+  settings page, below the footnote of the starred rows.
 - **Rewired:** two more actions (4101, 4102). Their mouse buttons are added at run time to the player's mouse map, as
   with the modifier's keys (`Controls.DefaultClicksApplied`, "Restore defaults" adds them again). Without them the
   config falls back to Mouse0 and Mouse1. Rewired allows the game's Fire on the same button; the mod's actions act
@@ -290,7 +291,7 @@ are not affected.
 | 28 | Route | One current waypoint per route, the only one on the HUD; the map shows all. Reached within 1.5 km horizontally, height ignored (assumption; "Reached within" on the WP tab), the next becomes current; done ones stay, grey in the list, dimmed on the map; deleting the current one or clicking another moves the current; for a wingman's route the own aircraft decides (Gerry, 2026-12-20) |
 | 29 | Units | All distances and heights in the player's unit setting with the game's own readings (`UnitConverter.DistanceReading`, `AltitudeReading`); one unit instead of "km / nm"; HUD label "WP1 - 2.1nm" (Gerry, 2026-12-20) |
 | 30 | Vanilla reuse | Map marker, route line and HUD markers are the game's own (copies and its objective markers), client-side only; the mission's objectives and the server are not touched (Gerry and Seb, 2026-12-20; see "Phases 2 and 3 as built") |
-| 31 | Stale contacts | An unobserved enemy fades from the game's hostile red through orange to a warm yellow `#FFD23F` (not the designation's `#FFEE2F`), from the moment it stops being observed, over 1 min by default (15 s to 5 min on the PNG settings page, "Fade unseen enemies", on by default); seen again, it is red at once; selected icons keep the game's colour; only units that can move fade (decision 38). Replaces the faction colours of 0.3.0, whose Primeva `#FFB800` read like the ping yellow; a player sees only red enemies and blue friends (Gerry, 2026-12-20, 0.3.4) |
+| 31 | Stale contacts (superseded by 51) | An unobserved enemy fades from the game's hostile red through orange to a warm yellow `#FFD23F` (not the designation's `#FFEE2F`), from the moment it stops being observed, over 1 min by default (15 s to 5 min on the PNG settings page, "Fade unseen enemies", on by default); seen again, it is red at once; selected icons keep the game's colour; only units that can move fade (decision 38). Replaces the faction colours of 0.3.0, whose Primeva `#FFB800` read like the ping yellow; a player sees only red enemies and blue friends (Gerry, 2026-12-20, 0.3.4) |
 | 32 | Follow waypoint | Modifier + Select on the own aircraft switches it on and off; it moves with the aircraft and goes to the selected wingmen; it is not part of the route and never completes (assumption) |
 | 33 | Requests | Only between teammates who run the mod; they expire after 2 minutes; notices in the game's own message line (`GameplayUI.GameMessage`) and on the WP tab (assumption for the timeout) |
 | 34 | Pings at the screen edge | The game's own off-screen target arrow (`CombatHUD.targetArrow`: sprite, size, pivot, text at its tail), placed by the game's `HUDFunctions.PinToScreenEdge`; the mod's colours stay; the mod's chevron only as a fallback (Gerry, 2026-12-20, 0.3.1) |
@@ -310,4 +311,4 @@ are not affected.
 | 48 | Relay and dedup | The server relays team pings of team-sharing players to the team's NO-Pings clients; one ping per (sender, id), removals remembered 60 s (0.4.0) |
 | 49 | Dedicated server | NO-Pings loads in any process; headless, only the server half runs (0.4.0) |
 | 50 | Seb's open points | No early tick for player pings, no "/ffe pinged", no pings in round logs or AARs until Seb decides (Gerry, 2026-12-20) |
-| 51 | Stale means outdated, as the game says | A contact fades only when the game itself calls it outdated: not observed and its last known position more than 20 m from the unit (`FactionHQ.IsTargetPositionAccurate(unit, 20)`, the test behind the HUD's outdated markers and the map tooltip's speed/heading). A parked unit seen once stays red. The fade counts from the moment it turned outdated (Gerry, 2026-12-20; 0.4.4) |
+| 51 | Outdated contacts, as the game says | A contact is marked only when the game itself calls its position inaccurate: not observed and its last known position more than 20 m from the unit (`FactionHQ.IsTargetPositionAccurate(unit, 20)`, the test behind the HUD's outdated markers and the map tooltip's speed/heading), never by time since it was spotted (Seb's bug 4). It then takes one light red between grey and red, no fade (Gerry: "ein Rot zwischen Grau und Rot, light, nicht faden"; Seb's bug 3: the yellow looked like a selected contact); the duration setting is gone (2026-12-20; 0.4.4) |

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NOPings.Core;
@@ -196,25 +197,6 @@ public class WaypointHeightTests
 public class StaleFadeTests
 {
     [Fact]
-    public void TheFade_StartsWhenTheContactTurnsOutdated()
-    {
-        // Seen turning outdated while the map watched: the fade starts now, at the game's red.
-        Assert.Equal(500, StaleFade.FadeStart(firstLook: false, now: 500, lastSpotted: 100));
-        // Already outdated when the icon was first checked: from the end of the last sighting.
-        Assert.Equal(104, StaleFade.FadeStart(firstLook: true, now: 500, lastSpotted: 100));
-    }
-
-    [Fact]
-    public void ProgressFrom_RunsOverTheDuration()
-    {
-        Assert.Equal(0, StaleFade.ProgressFrom(500, 500, 60));
-        Assert.Equal(0.5, StaleFade.ProgressFrom(500, 530, 60), 6);
-        Assert.Equal(1, StaleFade.ProgressFrom(500, 600, 60));
-        Assert.Equal(0, StaleFade.ProgressFrom(500, 490, 60));
-        Assert.Equal(1, StaleFade.ProgressFrom(500, 500, 0));
-    }
-
-    [Fact]
     public void TheOutdatedDistance_IsTheGames()
     {
         // HUDUnitMarker.UpdateVisibility and MapToolTip call IsTargetPositionAccurate(unit, 20) (0.35 IL).
@@ -260,67 +242,21 @@ public class StaleFadeTests
     }
 
     [Fact]
-    public void TheFade_StartsWhenObservedEndsAndTakesTheDuration()
+    public void AnOutdatedContact_IsALightRedBetweenGreyAndRed()
     {
-        Assert.Equal(0, StaleFade.Progress(2, 60));
-        Assert.Equal(0, StaleFade.Progress(StaleFade.ObservedWindow, 60));
-        Assert.Equal(0.5, StaleFade.Progress(34, 60), 6);
-        Assert.Equal(1, StaleFade.Progress(64, 60));
-        Assert.Equal(1, StaleFade.Progress(1000, 60));
-        Assert.Equal(1, StaleFade.Progress(5, 0));
+        // Gerry (2026-12-20): "ein Rot zwischen Grau und Rot, light, nicht faden"; the theme's #FF4035 becomes #DF807A.
+        var hostile = (1.0, 0x40 / 255.0, 0x35 / 255.0);
+        (double r, double g, double b) = StaleFade.Outdated(hostile);
+        Assert.Equal(0xDF, (int)Math.Round(r * 255));
+        Assert.Equal(0x80, (int)Math.Round(g * 255));
+        Assert.Equal(0x7A, (int)Math.Round(b * 255));
+        Assert.True(r > g && r > b, "still reads red");
+        Assert.True(g > hostile.Item2 && b > hostile.Item3, "lighter and greyer than the hostile red");
     }
 
     [Fact]
-    public void TheEnds_AreTheThemeRedAndTheLongLostYellow()
-    {
-        Assert.Equal(Hostile, StaleFade.Colour(Hostile, StaleFade.LongLost, 0));
-        Assert.Equal(StaleFade.LongLost, StaleFade.Colour(Hostile, StaleFade.LongLost, 1));
-    }
-
-    [Theory]
-    [InlineData(1.0, 0x40 / 255.0, 0x35 / 255.0)]
-    [InlineData(1.0, 0.0, 0.0)]
-    [InlineData(0.8, 0.1, 0.2)]
-    public void TheMiddle_IsARealOrange(double r, double g, double b)
-    {
-        (double h, double s, double v) = StaleFade.ToHsv(StaleFade.Colour((r, g, b), StaleFade.LongLost, 0.5));
-        Assert.InRange(h, 18, 36);
-        Assert.True(s > 0.6 && v > 0.8, "saturated and bright");
-    }
-
-    [Fact]
-    public void TheHueRises_FromRedToYellow()
-    {
-        double last = -1;
-        for (int i = 0; i <= 10; i++)
-        {
-            double h = StaleFade.ToHsv(StaleFade.Colour(Hostile, StaleFade.LongLost, i / 10.0)).h;
-            if (h > 300) h -= 360;
-            Assert.True(h > last, "hue goes up at step " + i);
-            last = h;
-        }
-    }
-
-    [Fact]
-    public void TheLongLostYellow_IsNotTheDesignationYellow()
-    {
-        double lost = StaleFade.ToHsv(StaleFade.LongLost).h, designation = StaleFade.ToHsv(Designation).h;
-        Assert.True(designation - lost > 6, "warmer than the target designation");
-    }
-
-    [Fact]
-    public void HsvRoundTrips()
-    {
-        var c = (0.2, 0.7, 0.4);
-        (double h, double s, double v) = StaleFade.ToHsv(c);
-        (double r, double g, double b) = StaleFade.FromHsv(h, s, v);
-        Assert.Equal(0.2, r, 6);
-        Assert.Equal(0.7, g, 6);
-        Assert.Equal(0.4, b, 6);
-    }
-
-    [Fact]
-    public void TheDurations_OfferTheDefault() => Assert.Contains(StaleFade.DefaultSeconds, Stepper.FadeDurations);
+    public void TheOutdatedColour_IsTheSameEveryTime() =>
+        Assert.Equal(StaleFade.Outdated((1, 0.25, 0.2)), StaleFade.Outdated((1, 0.25, 0.2)));
 }
 
 public class WaypointBookTests

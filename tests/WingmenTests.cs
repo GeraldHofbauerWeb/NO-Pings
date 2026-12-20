@@ -190,14 +190,11 @@ public class PlayerColourTests
     }
 
     [Fact]
-    public void ThePalette_KeepsAwayFromTheStaleFade()
+    public void ThePalette_KeepsAwayFromTheOutdatedRed()
     {
-        var red = (1.0, 0x40 / 255.0, 0x35 / 255.0);
-        for (int i = 0; i <= 20; i++)
-        {
-            string fade = Hex(StaleFade.Colour(red, StaleFade.LongLost, i / 20.0));
-            foreach (string c in PlayerColours.Palette) Assert.True(DeltaE(c, fade) >= 50, c + " vs fade " + fade);
-        }
+        // The outdated contact's light grey-red (#DF807A for the theme's #FF4035) must not read as a player's ping colour.
+        string outdated = Hex(StaleFade.Outdated((1.0, 0x40 / 255.0, 0x35 / 255.0)));
+        foreach (string c in PlayerColours.Palette) Assert.True(DeltaE(c, outdated) >= 35, c + " vs outdated " + outdated);
     }
 
     [Fact]

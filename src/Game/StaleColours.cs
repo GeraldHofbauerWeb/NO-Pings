@@ -6,28 +6,23 @@ using UnityEngine;
 
 namespace NOPings.Game
 {
-    // Stale contacts fade (0.3.4, Gerry 2026-12-20, replacing the faction colours of 0.3.0, which read like the ping
-    // yellow): an enemy map icon whose contact is no longer observed fades from the game's hostile red through orange to
-    // a warm yellow (#FFD23F) over Display.StaleFadeSeconds (1 min by default), so red = seen, orange = recently lost,
-    // yellow = long lost.
-    // - UnitMapIcon.GetColor (0.35 IL) returns the theme's MapIconHostile for an unselected enemy; the postfix blends that
-    //   very colour toward the yellow (Core.StaleFade, HSV), so the start is whatever red the theme has.
-    // - "Current" is the game's own test (0.4.4, Gerry: "the Boltstrike is not stale, use the game's info"): the viewer's
-    //   FactionHQ.IsTargetPositionAccurate(unit, 20 m), true while TrackingInfo.Observed() (seen within 4 s) or while the
-    //   last known position is still within 20 m of the unit. HUDUnitMarker.UpdateVisibility marks a HUD target outdated
-    //   and MapToolTip drops speed and heading on exactly that test (0.35 IL), so a parked SAM that was seen once stays red
-    //   like everywhere else in the game, and only a contact that moved away from where it was seen fades.
-    // - The fade counts from the moment the contact turned outdated (Core.StaleFade.FadeStart); an icon that is already
-    //   outdated the first time the mod checks it counts from the end of its last sighting.
-    // - The game sets an icon's colour only on events, so the postfix on UpdateIcon (every map frame) repaints an icon at
-    //   once when its observed state flips, and every 0.5 s while it fades, until it is fully yellow.
-    // - Selected icons keep the game's selected colour. Switch: Display.StaleContacts ("Fade unseen enemies").
-    // - Only units that can move fade (0.3.5, Gerry: "vehicle depots can't move"): not buildings, scenery, observers or
-    //   ground vehicles whose prefab says mobile = false (emplacements the game never drives); Core.StaleFade.Moves.
+    // Outdated enemy contacts (0.3.4 as a red-to-yellow fade; 0.4.4 as one colour, Gerry and Seb 2026-12-20):
+    // - "Current" is the game's own test: the viewer's FactionHQ.IsTargetPositionAccurate(unit, 20 m), true while
+    //   TrackingInfo.Observed() (seen within 4 s) or while the last known position is still within 20 m of the unit.
+    //   HUDUnitMarker.UpdateVisibility marks a HUD target outdated and MapToolTip drops speed and heading on exactly that
+    //   test (0.35 IL). A parked SAM seen once stays red like everywhere else in the game (Seb's bug 4: "only display
+    //   targets as faded without accurate position data, do not base it on time since spot").
+    // - An outdated contact takes one colour at once, no fade: a light red between grey and red (Core.StaleFade.Outdated,
+    //   half the theme's hostile red, half light grey). Seb's bug 3: the old yellow looked like the game's selected
+    //   contact. UnitMapIcon.GetColor (0.35 IL) returns the theme's MapIconHostile for an unselected enemy; the postfix
+    //   mixes that very colour, so it follows the theme.
+    // - The game sets an icon's colour only on events, so the postfix on UpdateIcon (every map frame) repaints an icon
+    //   once when it turns outdated or current again.
+    // - Selected icons keep the game's selected colour. Switch: Display.StaleContacts ("Mark outdated enemies").
+    // - Only units that can move are marked (0.3.5, Gerry: "vehicle depots can't move"): not buildings, scenery, observers
+    //   or ground vehicles whose prefab says mobile = false (emplacements the game never drives); Core.StaleFade.Moves.
     internal static class StaleColours
     {
-        private const float RepaintEvery = 0.5f;
-
         private static readonly AccessTools.FieldRef<UnitMapIcon, TrackingInfo> trackingInfo = AccessTools.FieldRefAccess<UnitMapIcon, TrackingInfo>("trackingInfo");
         private static readonly AccessTools.FieldRef<MapIcon, bool> isSelected = AccessTools.FieldRefAccess<MapIcon, bool>("isSelected");
         private static readonly Func<MapIcon, FactionHQ> getHQ = AccessTools.MethodDelegate<Func<MapIcon, FactionHQ>>(AccessTools.Method(typeof(MapIcon), "GetHQ"));
@@ -36,16 +31,11 @@ namespace NOPings.Game
         private sealed class Seen
         {
             public bool Current = true;
-            public bool Checked;
-            /// <summary>Game time (timeSinceLevelLoad) the fade counts from, or NaN while current or never checked.</summary>
-            public double FadeStart = double.NaN;
-            public float NextRepaint;
-            public bool Full;
             public int Generation;
         }
 
         private static readonly ConditionalWeakTable<UnitMapIcon, Seen> seen = new ConditionalWeakTable<UnitMapIcon, Seen>();
-        /// <summary>Changes with the switch or the duration, so every fade is worked out again.</summary>
+        /// <summary>Changes with the switch, so every icon takes its colour again.</summary>
         private static int generation;
         private static bool warned;
 
@@ -61,25 +51,19 @@ namespace NOPings.Game
             return viewer.IsTargetPositionAccurate(icon.unit, Core.StaleFade.OutdatedMetres);
         }
 
-        /// <summary>The fade progress (0..1) of an icon that fades, or -1.</summary>
-        private static double FadeOf(UnitMapIcon icon)
+        /// <summary>True when the icon shows an outdated enemy contact the mod marks.</summary>
+        private static bool Marked(UnitMapIcon icon)
         {
-            if (!Plugin.StaleContacts.Value) return -1;
+            if (!Plugin.StaleContacts.Value) return false;
             TrackingInfo info = trackingInfo(icon);
-            if (info == null) return -1;
-            if (IsCurrent(icon, info)) return -1;
+            if (info == null || IsCurrent(icon, info)) return false;
             FactionHQ hq = getHQ(icon);
-            if (hq == null) return -1;
+            if (hq == null) return false;
             bool enemy = DynamicMap.GetFactionMode(hq, true) == FactionMode.Enemy;
-            if (!Core.StaleFade.Applies(true, enemy, isSelected(icon), tracked: true, observed: false, moves: Moves(icon.unit))) return -1;
-            double now = Time.timeSinceLevelLoad;
-            double start = seen.TryGetValue(icon, out Seen s) && !double.IsNaN(s.FadeStart)
-                ? s.FadeStart
-                : Core.StaleFade.FadeStart(firstLook: true, now, info.lastSpottedTime);
-            return Core.StaleFade.ProgressFrom(start, now, Plugin.StaleFadeSeconds.Value);
+            return Core.StaleFade.Applies(true, enemy, isSelected(icon), tracked: true, observed: false, moves: Moves(icon.unit));
         }
 
-        /// <summary>Gerry (2026-12-20): a structure's known position never goes stale, so only units that can move fade.</summary>
+        /// <summary>Gerry (2026-12-20): a structure's known position never goes stale, so only units that can move are marked.</summary>
         private static bool Moves(Unit unit)
         {
             switch (unit)
@@ -105,9 +89,8 @@ namespace NOPings.Game
             {
                 try
                 {
-                    double t = FadeOf(__instance);
-                    if (t < 0) return;
-                    (double r, double g, double b) = Core.StaleFade.Colour((__result.r, __result.g, __result.b), Core.StaleFade.LongLost, t);
+                    if (!Marked(__instance)) return;
+                    (double r, double g, double b) = Core.StaleFade.Outdated((__result.r, __result.g, __result.b));
                     __result = new Color((float)r, (float)g, (float)b, __result.a);
                 }
                 catch (Exception e)
@@ -128,30 +111,11 @@ namespace NOPings.Game
                     if (info == null || __instance.unit == null) return;
                     bool current = IsCurrent(__instance, info);
                     Seen s = seen.GetOrCreateValue(__instance);
-                    float now = Time.unscaledTime;
-                    if (s.Generation != generation)
-                    {
-                        s.Generation = generation;
-                        s.Full = false;
-                    }
-                    bool firstLook = !s.Checked;
-                    s.Checked = true;
-                    if (s.Current != current)
-                    {
-                        // Current again: back to the game's red at once; outdated: the fade starts.
-                        s.Current = current;
-                        s.FadeStart = current ? double.NaN : Core.StaleFade.FadeStart(firstLook, Time.timeSinceLevelLoad, info.lastSpottedTime);
-                        s.Full = false;
-                        s.NextRepaint = now + RepaintEvery;
-                        __instance.UpdateColor();
-                        return;
-                    }
-                    if (current || s.Full || !Plugin.StaleContacts.Value || now < s.NextRepaint) return;
-                    s.NextRepaint = now + RepaintEvery;
-                    double t = FadeOf(__instance);
-                    if (t < 0) return;
+                    if (s.Generation == generation && s.Current == current) return;
+                    // Turned outdated or current again (or the switch changed): the game's colour, mixed or not, once.
+                    s.Generation = generation;
+                    s.Current = current;
                     __instance.UpdateColor();
-                    if (t >= 1) s.Full = true;
                 }
                 catch (Exception e)
                 {
@@ -164,10 +128,10 @@ namespace NOPings.Game
         {
             if (warned) return;
             warned = true;
-            Plugin.Log.LogWarning("Stale contacts: fade failed, colours left as the game has them: " + e.Message);
+            Plugin.Log.LogWarning("Outdated contacts: colouring failed, colours left as the game has them: " + e.Message);
         }
 
-        /// <summary>The switch or the duration changed: every unit icon takes its colour again.</summary>
+        /// <summary>The switch changed: every unit icon takes its colour again.</summary>
         internal static void RepaintAll()
         {
             generation++;

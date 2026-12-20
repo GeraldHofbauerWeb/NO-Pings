@@ -184,9 +184,16 @@ namespace NOPings.Core
     {
         /// <summary>TrackingInfo.Observed(): seen within the last 4 s.</summary>
         public const double ObservedWindow = 4;
-        public const double DefaultSeconds = 60;
-        /// <summary>The long-lost yellow, #FFD23F: warmer than the target designation's #FFEE2F.</summary>
-        public static readonly (double r, double g, double b) LongLost = (1.0, 0xD2 / 255.0, 0x3F / 255.0);
+
+        /// <summary>
+        /// The game's own "outdated" distance in metres: a contact that is not observed counts as current while its last
+        /// known position is within this of the unit (FactionHQ.IsTargetPositionAccurate(unit, 20) in
+        /// HUDUnitMarker.UpdateVisibility, which marks HUD targets outdated, and in MapToolTip's speed/heading lines; 0.35 IL).
+        /// </summary>
+        public const float OutdatedMetres = 20f;
+
+        /// <summary>The light grey the hostile red is mixed with, and how much of it.</summary>
+        public const double LightGrey = 0.75, OutdatedMix = 0.5;
 
         /// <summary>
         /// True when the game would paint the icon hostile (enemy, not selected), it is not seen any more, and the unit can
@@ -217,84 +224,14 @@ namespace NOPings.Core
         }
 
         /// <summary>
-        /// The game's own "outdated" distance in metres: a contact that is not observed counts as current while its last
-        /// known position is within this of the unit (FactionHQ.IsTargetPositionAccurate(unit, 20) in
-        /// HUDUnitMarker.UpdateVisibility, which marks HUD targets outdated, and in MapToolTip's speed/heading lines; 0.35 IL).
+        /// The colour of an outdated enemy contact (Gerry, 2026-12-20, Seb's bug 3: the yellow fade looked like the game's
+        /// selected contact): one light red between grey and red, no fade. Half the theme's hostile red, half light grey;
+        /// for the usual #FF4035 that is #DF807A.
         /// </summary>
-        public const float OutdatedMetres = 20f;
+        public static (double r, double g, double b) Outdated((double r, double g, double b) hostile) =>
+            (Mix(hostile.r), Mix(hostile.g), Mix(hostile.b));
 
-        /// <summary>
-        /// When the fade starts (game time): the moment the contact turned outdated while the mod watched its icon, or,
-        /// when it was already outdated the first time the mod saw the icon, the end of its last sighting.
-        /// </summary>
-        public static double FadeStart(bool firstLook, double now, double lastSpotted) =>
-            firstLook ? lastSpotted + ObservedWindow : now;
-
-        /// <summary>0 at <paramref name="start"/>, 1 after <paramref name="duration"/> seconds.</summary>
-        public static double ProgressFrom(double start, double now, double duration)
-        {
-            if (double.IsNaN(start) || double.IsNaN(now)) return 0;
-            double elapsed = now - start;
-            if (duration <= 0) return elapsed >= 0 ? 1 : 0;
-            return Math.Max(0, Math.Min(1, elapsed / duration));
-        }
-
-        /// <summary>0 when it has just stopped being observed, 1 after <paramref name="duration"/> more seconds.</summary>
-        public static double Progress(double sinceSpotted, double duration)
-        {
-            if (double.IsNaN(sinceSpotted)) return 0;
-            if (duration <= 0) return sinceSpotted >= ObservedWindow ? 1 : 0;
-            return Math.Max(0, Math.Min(1, (sinceSpotted - ObservedWindow) / duration));
-        }
-
-        /// <summary>
-        /// The colour at <paramref name="progress"/> between <paramref name="from"/> (the theme's hostile red) and
-        /// <paramref name="to"/>, interpolated in HSV along the shorter way round the hue circle, so the middle is a real
-        /// orange for any red the theme picks (a plain RGB blend only does that while red stays at full).
-        /// </summary>
-        public static (double r, double g, double b) Colour((double r, double g, double b) from, (double r, double g, double b) to, double progress)
-        {
-            double t = Math.Max(0, Math.Min(1, progress));
-            if (t <= 0) return from;
-            if (t >= 1) return to;
-            (double h1, double s1, double v1) = ToHsv(from);
-            (double h2, double s2, double v2) = ToHsv(to);
-            double dh = h2 - h1;
-            if (dh > 180) dh -= 360;
-            if (dh < -180) dh += 360;
-            double h = h1 + dh * t;
-            if (h < 0) h += 360;
-            if (h >= 360) h -= 360;
-            return FromHsv(h, s1 + (s2 - s1) * t, v1 + (v2 - v1) * t);
-        }
-
-        /// <summary>Hue in degrees, saturation and value 0..1.</summary>
-        public static (double h, double s, double v) ToHsv((double r, double g, double b) c)
-        {
-            double max = Math.Max(c.r, Math.Max(c.g, c.b)), min = Math.Min(c.r, Math.Min(c.g, c.b)), d = max - min;
-            double h = 0;
-            if (d > 1e-9)
-            {
-                if (max == c.r) h = 60 * (((c.g - c.b) / d) % 6);
-                else if (max == c.g) h = 60 * ((c.b - c.r) / d + 2);
-                else h = 60 * ((c.r - c.g) / d + 4);
-            }
-            if (h < 0) h += 360;
-            return (h, max <= 0 ? 0 : d / max, max);
-        }
-
-        public static (double r, double g, double b) FromHsv(double h, double s, double v)
-        {
-            double c = v * s, x = c * (1 - Math.Abs((h / 60) % 2 - 1)), m = v - c;
-            double r, g, b;
-            if (h < 60) (r, g, b) = (c, x, 0);
-            else if (h < 120) (r, g, b) = (x, c, 0);
-            else if (h < 180) (r, g, b) = (0, c, x);
-            else if (h < 240) (r, g, b) = (0, x, c);
-            else if (h < 300) (r, g, b) = (x, 0, c);
-            else (r, g, b) = (c, 0, x);
-            return (r + m, g + m, b + m);
-        }
+        private static double Mix(double c) => c * (1 - OutdatedMix) + LightGrey * OutdatedMix;
     }
 
     /// <summary>The names of the mod's click actions in the game's controls settings, which act on the map only.</summary>

@@ -1,0 +1,1039 @@
+using System;
+using System.Collections.Generic;
+using BepInEx.Configuration;
+using HarmonyLib;
+using NuclearOption.UIStyleSystem;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace NOPings.Game
+{
+    // Phase 7 (Seb, 2026-12-20): the PNG and WP panels built from the game's own pieces, found at run time by type and
+    // field (0.35 IL), never by child names:
+    // - the title: the topmost plain text of the screen the tab copies ("TARGET SELECTION", "HUD OPTIONS");
+    // - outlined buttons: the TGT tab's LASER button (TargetListSelector.toggleLaser: image = the outline, label), else
+    //   a HUD mode button (HUDOptions.listModes), else the two buttonPrefabs. Green (ColorTheme.AllClear) when on, grey
+    //   (#808080, HUDOptions_ToggleButton.colorIsOff) when off, as HUDOptions_ToggleButton.SetColor paints them;
+    // - the red buttons: the TGT tab's CLEAR TARGETS button (clearButtonImage/Label), ColorTheme.Alert when there is
+    //   something to clear, Color.gray when not (TargetListSelector.AddItem/RemoveItem);
+    // - lists: the box around TargetListSelector.container (its ScrollRect, outline and scrollbar);
+    // - rows: TargetListSelector.unitPrefab (TargetListSelector_UnitItem: unitIcon, unitName, unitDist). Its selection
+    //   box is the Selectable whose stored listener calls TargetListSelector_UnitItem.ToggleSelect (the method has no
+    //   caller in code; it deselects the row's unit, so every TGT row's box is checked).
+    // A copy loses every game script except the theme appliers (TextStyleApplier, ImageStyleApplier, ButtonStyleApplier),
+    // so it follows theme changes, and every stored listener (they point at the game's originals). Whatever is not found
+    // or fails to copy keeps the TabUi look; each element logs once which way it went.
+    internal static class GameLook
+    {
+        private static readonly AccessTools.FieldRef<TargetListSelector, GameObject> tgtUnitPrefab =
+            Ref<TargetListSelector, GameObject>("unitPrefab");
+        private static readonly AccessTools.FieldRef<TargetListSelector, GameObject> tgtButtonPrefab =
+            Ref<TargetListSelector, GameObject>("buttonPrefab");
+        private static readonly AccessTools.FieldRef<TargetListSelector, Transform> tgtContainer =
+            Ref<TargetListSelector, Transform>("container");
+        private static readonly AccessTools.FieldRef<TargetListSelector, Image> tgtClearImage =
+            Ref<TargetListSelector, Image>("clearButtonImage");
+        private static readonly AccessTools.FieldRef<TargetListSelector, TextMeshProUGUI> tgtClearLabel =
+            Ref<TargetListSelector, TextMeshProUGUI>("clearButtonLabel");
+        private static readonly AccessTools.FieldRef<HUDOptions_ToggleButton, Image> hudImage =
+            Ref<HUDOptions_ToggleButton, Image>("image");
+        private static readonly AccessTools.FieldRef<HUDOptions_ToggleButton, TextMeshProUGUI> hudLabel =
+            Ref<HUDOptions_ToggleButton, TextMeshProUGUI>("label");
+        private static readonly AccessTools.FieldRef<TargetListSelector_UnitItem, Image> itemIcon =
+            Ref<TargetListSelector_UnitItem, Image>("unitIcon");
+        private static readonly AccessTools.FieldRef<TargetListSelector_UnitItem, TextMeshProUGUI> itemName =
+            Ref<TargetListSelector_UnitItem, TextMeshProUGUI>("unitName");
+        private static readonly AccessTools.FieldRef<TargetListSelector_UnitItem, TextMeshProUGUI> itemDist =
+            Ref<TargetListSelector_UnitItem, TextMeshProUGUI>("unitDist");
+        private static readonly AccessTools.FieldRef<TargetListSelector_UnitItem, Image> itemMissilesIcon =
+            Ref<TargetListSelector_UnitItem, Image>("missilesIcon");
+        private static readonly AccessTools.FieldRef<TargetListSelector_UnitItem, TextMeshProUGUI> itemMissiles =
+            Ref<TargetListSelector_UnitItem, TextMeshProUGUI>("missilesIndicator");
+        private static readonly AccessTools.FieldRef<TargetListSelector_UnitItem, TextMeshProUGUI> itemLaser =
+            Ref<TargetListSelector_UnitItem, TextMeshProUGUI>("laserIndicator");
+
+        private static readonly HashSet<string> logged = new HashSet<string>();
+
+        /// <summary>A field of the game; null (logged) when a game update renamed it, so that piece falls back instead of the tabs.</summary>
+        private static AccessTools.FieldRef<T, F> Ref<T, F>(string name) where F : class
+        {
+            try { return AccessTools.FieldRefAccess<T, F>(name); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Panels: " + typeof(T).Name + "." + name + " not found (" + e.Message + ").");
+                return null;
+            }
+        }
+
+        private static F Read<T, F>(AccessTools.FieldRef<T, F> field, T o) where F : class where T : class => field != null && o != null ? field(o) : null;
+
+        /// <summary>A template search that cannot take the panel down with it.</summary>
+        private static T Safe<T>(Func<T> find, string element) where T : class
+        {
+            try { return find(); }
+            catch (Exception e)
+            {
+                Logged(element, "looking for the game's piece failed (" + e.Message + ")");
+                return null;
+            }
+        }
+
+        // ---- colours: the theme's, read when painted, so a theme change takes effect at the next refresh ----
+
+        /// <summary>On and the title's green: ColorTheme.AllClear (HUDOptions_ToggleButton.colorIsOn in the default context).</summary>
+        internal static Color On => Theme(t => t.AllClear, TabUi.OnColor);
+        internal static Color Off => TabUi.OffColor;
+        /// <summary>The CLEAR TARGETS red (TargetListSelector.clearColor = ColorTheme.Alert).</summary>
+        internal static Color Alert => Theme(t => t.Alert, new Color(1f, 0.25f, 0.21f));
+        /// <summary>The RESET FILTER yellow (TargetListSelector.resetColor = ColorTheme.Warning): the armed "clear all".</summary>
+        internal static Color Warning => Theme(t => t.Warning, new Color(1f, 0.85f, 0.2f));
+        /// <summary>The clear button without anything to clear (TargetListSelector: Color.gray).</summary>
+        internal static Color Idle => Color.gray;
+        /// <summary>A selected friendly icon on the map: the current waypoint's icon.</summary>
+        internal static Color Selected => Theme(t => t.MapIconFriendlySelected, new Color(1f, 1f, 0.4f));
+
+        private static Color Theme(Func<ColorTheme, Color> pick, Color fallback)
+        {
+            try
+            {
+                ThemeGroup group = ThemeManager.Active;
+                ColorTheme theme = group != null ? group.ColorTheme : null;
+                return theme != null ? pick(theme) : fallback;
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
+        /// <summary>
+        /// Calls <paramref name="changed"/> on a theme change, for as long as <paramref name="owner"/> lives (SafeEvent drops
+        /// destroyed owners). The tabs only set a flag there and repaint on their next tick: the theme appliers of the
+        /// copies may come later in the same event and would paint over a repaint done right away.
+        /// </summary>
+        internal static void WatchTheme(Object owner, Action changed)
+        {
+            try { ThemeManager.ThemeGroupChanged.AddListener(owner, changed); }
+            catch (Exception e) { Plugin.Log.LogWarning("Panels: no theme-change hook (" + e.Message + "); colours follow at the next refresh."); }
+        }
+
+        internal static void Logged(string element, string way)
+        {
+            if (logged.Add(element)) Plugin.Log.LogInfo("Panels: " + element + ": " + way + ".");
+        }
+
+        // ---- the game's screens ----
+
+        internal static TargetListSelector Tgt()
+        {
+            foreach (TargetListSelector s in Resources.FindObjectsOfTypeAll<TargetListSelector>())
+                if (s != null && s.gameObject.scene.IsValid()) return s;
+            return null;
+        }
+
+        internal static HUDOptions Hud()
+        {
+            foreach (HUDOptions h in Resources.FindObjectsOfTypeAll<HUDOptions>())
+                if (h != null && h.gameObject.scene.IsValid()) return h;
+            return null;
+        }
+
+        internal static MapOptions Map()
+        {
+            foreach (MapOptions m in Resources.FindObjectsOfTypeAll<MapOptions>())
+                if (m != null && m.gameObject.scene.IsValid()) return m;
+            return null;
+        }
+
+        // ---- copying ----
+
+        /// <summary>
+        /// A copy of <paramref name="template"/> under <paramref name="parent"/>: made under an inactive holder, so none of its
+        /// scripts wakes up; the game's scripts removed except the theme appliers; every stored listener emptied.
+        /// </summary>
+        internal static GameObject Clone(GameObject template, Transform parent, string name)
+        {
+            var holder = new GameObject("NO-Pings copy holder");
+            holder.SetActive(false);
+            try
+            {
+                GameObject copy = Object.Instantiate(template, holder.transform, false);
+                copy.name = name;
+                Strip(copy);
+                copy.transform.SetParent(parent, false);
+                if (!copy.activeSelf) copy.SetActive(true);
+                return copy;
+            }
+            finally
+            {
+                Object.Destroy(holder);
+            }
+        }
+
+        private static void Strip(GameObject copy)
+        {
+            System.Reflection.Assembly game = typeof(MFDScreen).Assembly;
+            foreach (MonoBehaviour mb in copy.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (mb == null || mb.GetType().Assembly != game || mb is StyleApplierBase) continue;
+                try { Object.DestroyImmediate(mb); }
+                catch (Exception e) { Plugin.Log.LogWarning("Panels: could not remove " + mb.GetType().Name + " from a copy: " + e.Message); }
+            }
+            foreach (Button b in copy.GetComponentsInChildren<Button>(true)) b.onClick = new Button.ButtonClickedEvent();
+            foreach (Toggle t in copy.GetComponentsInChildren<Toggle>(true)) t.onValueChanged = new Toggle.ToggleEvent();
+            foreach (Scrollbar s in copy.GetComponentsInChildren<Scrollbar>(true)) s.onValueChanged = new Scrollbar.ScrollEvent();
+            foreach (Slider s in copy.GetComponentsInChildren<Slider>(true)) s.onValueChanged = new Slider.SliderEvent();
+            foreach (ScrollRect r in copy.GetComponentsInChildren<ScrollRect>(true)) r.onValueChanged = new ScrollRect.ScrollRectEvent();
+            foreach (EventTrigger e in copy.GetComponentsInChildren<EventTrigger>(true)) e.triggers.Clear();
+        }
+
+        /// <summary>The sibling indices from <paramref name="root"/> down to <paramref name="t"/>; null if it is not below it.</summary>
+        private static List<int> PathOf(Transform root, Transform t)
+        {
+            var path = new List<int>();
+            for (Transform p = t; p != root; p = p.parent)
+            {
+                if (p == null) return null;
+                path.Insert(0, p.GetSiblingIndex());
+            }
+            return path;
+        }
+
+        /// <summary>The copy's counterpart of <paramref name="part"/> (a component of the template).</summary>
+        private static T Same<T>(GameObject template, Component part, GameObject copy) where T : Component
+        {
+            if (part == null) return null;
+            List<int> path = PathOf(template.transform, part.transform);
+            if (path == null) return null;
+            Transform t = copy.transform;
+            foreach (int i in path)
+            {
+                if (i >= t.childCount) return null;
+                t = t.GetChild(i);
+            }
+            return t.GetComponent<T>();
+        }
+
+        private static LayoutElement Size(GameObject go, float height, float flexibleWidth)
+        {
+            LayoutElement le = go.GetComponent<LayoutElement>() ?? go.AddComponent<LayoutElement>();
+            le.ignoreLayout = false;
+            le.minHeight = le.preferredHeight = height;
+            le.flexibleHeight = 0;
+            le.minWidth = le.preferredWidth = 0;
+            le.flexibleWidth = flexibleWidth;
+            foreach (ContentSizeFitter f in go.GetComponents<ContentSizeFitter>()) Object.DestroyImmediate(f);
+            return le;
+        }
+
+        private static void StretchLike(RectTransform rt, RectTransform root, float inset)
+        {
+            if (rt == null || rt == root) return;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = new Vector2(inset, 0);
+            rt.offsetMax = new Vector2(-inset, 0);
+        }
+
+        /// <summary>
+        /// A click goes to the nearest IPointerClickHandler above what the pointer hit; a Selectable left inside a copy
+        /// (its listener emptied) would take it, so it gets the same action.
+        /// </summary>
+        private static void RouteClicks(GameObject copy, Action onClick)
+        {
+            foreach (Selectable s in copy.GetComponentsInChildren<Selectable>(true))
+                if (s.gameObject != copy && s.GetComponent<TabUi.ClickRow>() == null) s.gameObject.AddComponent<TabUi.ClickRow>().OnClick = onClick;
+        }
+
+        /// <summary>A click target for <paramref name="go"/>: its own graphic, or a clear image.</summary>
+        private static void Clickable(GameObject go, Action onClick)
+        {
+            Graphic g = go.GetComponent<Graphic>();
+            if (g == null)
+            {
+                Image hit = go.AddComponent<Image>();
+                hit.color = new Color(0, 0, 0, 0);
+                g = hit;
+            }
+            g.raycastTarget = true;
+            go.AddComponent<TabUi.ClickRow>().OnClick = onClick;
+        }
+
+        // ---- titles ----
+
+        /// <summary>The screen's title in the game's style: a copy of <paramref name="source"/>'s, centred, new text.</summary>
+        internal static TMP_Text Title(Transform parent, MFDScreen source, string text)
+        {
+            try
+            {
+                TMP_Text template = source != null ? FindTitle(source) : null;
+                if (template != null)
+                {
+                    GameObject copy = Clone(template.gameObject, parent, "Title");
+                    TMP_Text title = copy.GetComponent<TMP_Text>();
+                    title.text = text;
+                    title.alignment = TextAlignmentOptions.Center;
+                    title.raycastTarget = false;
+                    float height = template.rectTransform.rect.height;
+                    Size(copy, Mathf.Clamp(height, 20, 44), 1);
+                    Logged("title", "a copy of \"" + template.text.Trim() + "\" (" + source.name + ", " + template.fontSize.ToString("0") + " pt)");
+                    return title;
+                }
+                Logged("title", "the screen has no plain title, the mod's own");
+            }
+            catch (Exception e)
+            {
+                Logged("title", "copying the game's failed (" + e.Message + "), the mod's own");
+            }
+            TextMeshProUGUI own = TabUi.Label(parent, text, 22, 30);
+            own.alignment = TextAlignmentOptions.Center;
+            own.color = On;
+            return own;
+        }
+
+        /// <summary>The topmost text of the screen that belongs to no button, no list and not the tab button.</summary>
+        private static TMP_Text FindTitle(MFDScreen screen)
+        {
+            Transform root = screen.displayPanel != null ? screen.displayPanel.transform : screen.transform;
+            TMP_Text best = null;
+            float bestTop = float.MinValue;
+            var corners = new Vector3[4];
+            foreach (TMP_Text t in root.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (t == null || !t.enabled || string.IsNullOrWhiteSpace(t.text) || t == screen.label || !ShownUnder(t.transform, root)) continue;
+                if (t.GetComponentInParent<Selectable>(true) != null || t.GetComponentInParent<ScrollRect>(true) != null) continue;
+                if (UnderClickHandler(t.transform, root)) continue;
+                t.rectTransform.GetWorldCorners(corners);
+                float top = root.InverseTransformPoint(corners[1]).y;
+                if (top > bestTop + 0.5f)
+                {
+                    best = t;
+                    bestTop = top;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Whether <paramref name="t"/> and its parents up to <paramref name="root"/> are switched on (the screen itself may be closed).</summary>
+        private static bool ShownUnder(Transform t, Transform root)
+        {
+            for (Transform p = t; p != null && p != root; p = p.parent)
+                if (!p.gameObject.activeSelf) return false;
+            return true;
+        }
+
+        private static bool UnderClickHandler(Transform t, Transform root)
+        {
+            for (Transform p = t; p != null; p = p.parent)
+            {
+                foreach (MonoBehaviour mb in p.GetComponents<MonoBehaviour>())
+                    if (mb is IPointerClickHandler) return true;
+                if (p == root) break;
+            }
+            return false;
+        }
+
+        // ---- outlined buttons ----
+
+        /// <summary>A button of the panels: the game's outlined one, or the mod's bar button.</summary>
+        internal sealed class LookButton
+        {
+            internal GameObject Go;
+            internal Image Outline;
+            internal TMP_Text Label;
+            internal bool Game;
+
+            internal string Text
+            {
+                get => Label.text;
+                set { if (Label.text != value) Label.text = value; }
+            }
+
+            /// <summary>On green or off grey (the game's on/off button).</summary>
+            internal void Set(bool on)
+            {
+                if (Game) Paint(on ? GameLook.On : GameLook.Off);
+                else TabUi.Highlight((Outline, (TextMeshProUGUI)Label), on);
+            }
+
+            /// <summary>Outline and text in <paramref name="c"/>, as the game paints its buttons.</summary>
+            internal void Paint(Color c)
+            {
+                if (Game)
+                {
+                    if (Outline != null) Outline.color = c;
+                    Label.color = c;
+                    return;
+                }
+                if (Outline != null) Outline.color = TabUi.BarColor;
+                Label.color = c;
+                Label.fontStyle = FontStyles.Normal;
+            }
+        }
+
+        private sealed class ButtonTemplate
+        {
+            internal GameObject Root;
+            internal Image Outline;
+            internal TMP_Text Label;
+            internal string From;
+        }
+
+        private static ButtonTemplate buttonTemplate;
+        private static ButtonTemplate clearTemplate;
+        private static bool clearSearched;
+
+        private static ButtonTemplate FindButtonTemplate()
+        {
+            if (buttonTemplate != null && buttonTemplate.Root != null && buttonTemplate.Outline != null && buttonTemplate.Label != null) return buttonTemplate;
+            buttonTemplate = null;
+            TargetListSelector tgt = Tgt();
+            HUDOptions hud = Hud();
+            var candidates = new List<(GameObject root, Image image, TMP_Text label, string from)>();
+            if (tgt != null && tgt.toggleLaser != null)
+                candidates.Add((tgt.toggleLaser.gameObject, tgt.toggleLaser.image, tgt.toggleLaser.label, "the TGT tab's LASER button"));
+            if (tgt != null && tgt.toggleFollowHUD != null)
+                candidates.Add((tgt.toggleFollowHUD.gameObject, tgt.toggleFollowHUD.image, tgt.toggleFollowHUD.label, "the TGT tab's follow-HUD button"));
+            if (hud != null && hud.listModes != null)
+                foreach (HUDOptions_ToggleButton m in hud.listModes)
+                    if (m != null) candidates.Add((m.gameObject, Read(hudImage, m), Read(hudLabel, m), "a HUD tab mode button"));
+            HUDOptions_ToggleButton hudPrefab = hud != null && hud.buttonPrefab != null ? hud.buttonPrefab.GetComponent<HUDOptions_ToggleButton>() : null;
+            if (hudPrefab != null) candidates.Add((hud.buttonPrefab, Read(hudImage, hudPrefab), Read(hudLabel, hudPrefab), "HUDOptions.buttonPrefab"));
+            GameObject tgtPrefab = tgt != null ? Read(tgtButtonPrefab, tgt) : null;
+            TargetListSelector_ToggleButton tgtButton = tgtPrefab != null ? tgtPrefab.GetComponent<TargetListSelector_ToggleButton>() : null;
+            if (tgtButton != null) candidates.Add((tgtPrefab, tgtButton.image, tgtButton.label, "TargetListSelector.buttonPrefab"));
+            foreach ((GameObject root, Image image, TMP_Text label, string from) in candidates)
+            {
+                if (root == null || image == null || label == null) continue;
+                if (PathOf(root.transform, image.transform) == null || PathOf(root.transform, label.transform) == null) continue;
+                buttonTemplate = new ButtonTemplate { Root = root, Outline = image, Label = label, From = from };
+                break;
+            }
+            return buttonTemplate;
+        }
+
+        /// <summary>The TGT tab's CLEAR TARGETS button: the smallest object holding its image and label.</summary>
+        private static ButtonTemplate FindClearTemplate()
+        {
+            if (clearTemplate != null && clearTemplate.Root != null) return clearTemplate;
+            if (clearSearched && clearTemplate == null) return null;
+            clearSearched = true;
+            clearTemplate = null;
+            TargetListSelector tgt = Tgt();
+            if (tgt == null) return null;
+            Image image = Read(tgtClearImage, tgt);
+            TMP_Text label = Read(tgtClearLabel, tgt);
+            if (image == null || label == null) return null;
+            Transform root = image.transform;
+            while (root != null && PathOf(root, label.transform) == null) root = root.parent;
+            if (root == null || root == tgt.transform || (tgt.screen != null && root == tgt.screen.transform)) return null;
+            // It must be the button alone: no list, at most two texts.
+            Transform list = Read(tgtContainer, tgt);
+            if (list != null && list.IsChildOf(root)) return null;
+            if (root.GetComponentsInChildren<TMP_Text>(true).Length > 2 || root.GetComponentInChildren<ScrollRect>(true) != null) return null;
+            clearTemplate = new ButtonTemplate { Root = root.gameObject, Outline = image, Label = label, From = "the TGT tab's CLEAR TARGETS button" };
+            return clearTemplate;
+        }
+
+        internal static Sprite OutlineSprite()
+        {
+            ButtonTemplate t = Safe(FindButtonTemplate, "outlined buttons");
+            return t != null && t.Outline.sprite != null && t.Outline.sprite.border != Vector4.zero ? t.Outline.sprite : null;
+        }
+
+        /// <summary>An outlined button in a horizontal row (equal widths), the game's or the mod's bar button.</summary>
+        internal static LookButton Button(Transform parent, string text, float height, Action onClick) =>
+            FromTemplate(parent, text, height, onClick, Safe(FindButtonTemplate, "outlined buttons"), "outlined buttons", false);
+
+        /// <summary>A button in the CLEAR TARGETS style; <see cref="LookButton.Paint"/> it <see cref="Alert"/> or <see cref="Idle"/>.</summary>
+        internal static LookButton ClearStyle(Transform parent, string text, float height, Action onClick)
+        {
+            ButtonTemplate t = Safe(FindClearTemplate, "clear buttons");
+            if (t != null) return FromTemplate(parent, text, height, onClick, t, "clear buttons", true);
+            Logged("clear buttons", "the TGT tab's clear button was not found, outlined buttons in red");
+            return Button(parent, text, height, onClick);
+        }
+
+        private static LookButton FromTemplate(Transform parent, string text, float height, Action onClick, ButtonTemplate t, string element, bool keepWrap)
+        {
+            if (t != null)
+            {
+                try
+                {
+                    GameObject copy = Clone(t.Root, parent, "Button " + text);
+                    Image outline = Same<Image>(t.Root, t.Outline, copy);
+                    TMP_Text label = Same<TMP_Text>(t.Root, t.Label, copy);
+                    if (outline == null || label == null) throw new InvalidOperationException("the copy lacks its outline or label");
+                    var rt = (RectTransform)copy.transform;
+                    // Outline over the whole button, text across it: the copy gets the row's size, not the template's.
+                    StretchLike(outline.rectTransform, rt, 0);
+                    StretchLike(label.rectTransform, rt, 2);
+                    Size(copy, height, 1);
+                    label.text = text;
+                    label.alignment = TextAlignmentOptions.Center;
+                    label.enableAutoSizing = true;
+                    label.fontSizeMax = Math.Max(10, t.Label.fontSize);
+                    label.fontSizeMin = 7;
+                    if (!keepWrap) label.textWrappingMode = TextWrappingModes.NoWrap;
+                    label.raycastTarget = false;
+                    outline.raycastTarget = true;
+                    outline.enabled = true;
+                    label.enabled = true;
+                    copy.AddComponent<TabUi.ClickRow>().OnClick = onClick;
+                    RouteClicks(copy, onClick);
+                    var b = new LookButton { Go = copy, Outline = outline, Label = label, Game = true };
+                    b.Set(false);
+                    Logged(element, "copies of " + t.From);
+                    return b;
+                }
+                catch (Exception e)
+                {
+                    Logged(element, "copying " + t.From + " failed (" + e.Message + "), the mod's bar buttons");
+                }
+            }
+            else Logged(element, "no game button found, the mod's bar buttons");
+            (Image bg, TextMeshProUGUI label) own = TabUi.BarButton(parent, text, height, 13, onClick);
+            var fallback = new LookButton { Go = own.bg.gameObject, Outline = own.bg, Label = own.label, Game = false };
+            fallback.Set(false);
+            return fallback;
+        }
+
+        // ---- rows of buttons ----
+
+        /// <summary>A horizontal row of a fixed height; children share the width by their flexible widths.</summary>
+        internal static GameObject HRow(Transform parent, string name, float height, float spacing = 4)
+        {
+            var row = new GameObject(name, typeof(RectTransform));
+            row.transform.SetParent(parent, false);
+            var h = row.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = spacing;
+            h.childAlignment = TextAnchor.MiddleLeft;
+            h.childControlWidth = h.childControlHeight = true;
+            h.childForceExpandWidth = false;
+            h.childForceExpandHeight = true;
+            LayoutElement le = row.AddComponent<LayoutElement>();
+            le.minHeight = le.preferredHeight = height;
+            le.flexibleHeight = 0;
+            return row;
+        }
+
+        /// <summary>Empty room in a row: <paramref name="flexibleWidth"/> shares of its width.</summary>
+        internal static void Filler(Transform row, float flexibleWidth)
+        {
+            var go = new GameObject("Filler", typeof(RectTransform));
+            go.transform.SetParent(row, false);
+            LayoutElement le = go.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = 0;
+            le.flexibleWidth = flexibleWidth;
+        }
+
+        /// <summary>The label on the left of a MAP OPTIONS row: the buttons' font, upper case, in the theme's green.</summary>
+        private static TMP_Text RowLabel(Transform row, string text, List<Action> refreshers)
+        {
+            TextMeshProUGUI label = Ui.Text(row, "Label", 13, TextAlignmentOptions.MidlineLeft, outline: false);
+            ButtonTemplate t = Safe(FindButtonTemplate, "outlined buttons");
+            if (t != null && t.Label.font != null)
+            {
+                label.font = t.Label.font;
+                if (t.Label.fontSharedMaterial != null) label.fontSharedMaterial = t.Label.fontSharedMaterial;
+            }
+            label.text = text.ToUpperInvariant();
+            label.enableAutoSizing = true;
+            label.fontSizeMax = 13;
+            label.fontSizeMin = 8;
+            LayoutElement le = label.gameObject.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = 0;
+            le.flexibleWidth = 3;
+            refreshers.Add(() => label.color = On);
+            return label;
+        }
+
+        private static Transform ButtonHolder(Transform row, float flexibleWidth)
+        {
+            GameObject holder = HRow(row, "Buttons", 0);
+            LayoutElement le = holder.GetComponent<LayoutElement>();
+            le.minHeight = le.preferredHeight = -1;
+            le.minWidth = le.preferredWidth = 0;
+            le.flexibleWidth = flexibleWidth;
+            holder.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
+            return holder.transform;
+        }
+
+        /// <summary>
+        /// A MAP OPTIONS row of on/off buttons (label left, buttons right; each green when on, grey when off), one per config
+        /// switch. <paramref name="caption"/> null: the buttons take the whole width.
+        /// </summary>
+        internal static void Switches(Transform parent, string caption, (string text, ConfigEntry<bool> entry)[] items, List<Action> refreshers,
+            Action changed, float height = 26)
+        {
+            GameObject row = HRow(parent, "Switches " + (caption ?? items[0].text), height);
+            if (caption != null) RowLabel(row.transform, caption, refreshers);
+            Transform holder = ButtonHolder(row.transform, caption != null ? 7 : 10);
+            foreach ((string text, ConfigEntry<bool> entry) in items)
+            {
+                ConfigEntry<bool> e = entry;
+                LookButton b = Button(holder, text, height, () =>
+                {
+                    e.Value = !e.Value;
+                    changed?.Invoke();
+                });
+                refreshers.Add(() => b.Set(e.Value));
+            }
+        }
+
+        /// <summary>A segmented row: one of <paramref name="count"/> values, the chosen one green (MAP OPTIONS' ICONS row).</summary>
+        internal static List<LookButton> Choice(Transform parent, string caption, int count, Func<int, string> labelOf, Func<int> chosen,
+            Action<int> choose, List<Action> refreshers, Action changed, float height = 26)
+        {
+            GameObject row = HRow(parent, "Choice " + (caption ?? labelOf(0)), height);
+            if (caption != null) RowLabel(row.transform, caption, refreshers);
+            Transform holder = ButtonHolder(row.transform, caption != null ? 7 : 10);
+            var buttons = new List<LookButton>();
+            for (int i = 0; i < count; i++)
+            {
+                int index = i;
+                buttons.Add(Button(holder, labelOf(i), height, () =>
+                {
+                    if (chosen() == index) return;
+                    choose(index);
+                    changed?.Invoke();
+                }));
+            }
+            refreshers.Add(() =>
+            {
+                int c = chosen();
+                for (int i = 0; i < buttons.Count; i++)
+                {
+                    buttons[i].Text = labelOf(i);
+                    buttons[i].Set(i == c);
+                }
+            });
+            return buttons;
+        }
+
+        /// <summary>A column in an outline like the MAP OPTIONS groups (the buttons' outline sprite, dimmed); without one, a plain column.</summary>
+        internal static GameObject Group(Transform parent, string name, List<Action> refreshers)
+        {
+            GameObject col = TabUi.Column(parent, name, 4);
+            Sprite outline = OutlineSprite();
+            if (outline == null)
+            {
+                Logged("groups", "no outline sprite, plain columns");
+                return col;
+            }
+            col.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(6, 6, 6, 6);
+            Image img = col.AddComponent<Image>();
+            img.sprite = outline;
+            img.type = Image.Type.Sliced;
+            img.raycastTarget = false;
+            refreshers.Add(() =>
+            {
+                Color c = On;
+                img.color = new Color(c.r, c.g, c.b, 0.55f);
+            });
+            Logged("groups", "outlined with the buttons' sprite " + outline.name);
+            return col;
+        }
+
+        // ---- lists ----
+
+        private sealed class ListTemplate
+        {
+            internal Transform Box;
+            internal ScrollRect Scroll;
+            internal RectTransform Content;
+            internal float Extra;
+            internal float Spacing;
+            internal float Top;
+        }
+
+        private static ListTemplate FindListTemplate()
+        {
+            TargetListSelector tgt = Tgt();
+            Transform content = tgt != null ? Read(tgtContainer, tgt) : null;
+            ScrollRect scroll = content != null ? content.GetComponentInParent<ScrollRect>(true) : null;
+            if (scroll == null || scroll.content != content) return null;
+            Transform box = scroll.transform;
+            for (int up = 0; up < 3; up++)
+            {
+                Transform p = box.parent;
+                if (p == null || p == tgt.transform || p.GetComponent<MFDScreen>() != null) break;
+                if (tgt.screen != null && (p == tgt.screen.transform || (tgt.screen.displayPanel != null && p == tgt.screen.displayPanel.transform))) break;
+                if (!OnlyDecor(p, box)) break;
+                box = p;
+            }
+            var boxRect = (RectTransform)box;
+            RectTransform view = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+            var layout = content.GetComponent<VerticalLayoutGroup>();
+            return new ListTemplate
+            {
+                Box = box,
+                Scroll = scroll,
+                Content = (RectTransform)content,
+                Extra = Mathf.Clamp(boxRect.rect.height - view.rect.height, 0, 40) + (layout != null ? layout.padding.top + layout.padding.bottom : 0),
+                Spacing = layout != null ? layout.spacing : 0,
+                Top = layout != null ? layout.padding.top : 0,
+            };
+        }
+
+        /// <summary>Whether the other children of <paramref name="p"/> are decoration only (no text, button, list or layout).</summary>
+        private static bool OnlyDecor(Transform p, Transform keep)
+        {
+            if (p.GetComponent<LayoutGroup>() != null) return false;
+            for (int i = 0; i < p.childCount; i++)
+            {
+                Transform c = p.GetChild(i);
+                if (c == keep) continue;
+                if (c.GetComponentInChildren<TMP_Text>(true) != null || c.GetComponentInChildren<Text>(true) != null ||
+                    c.GetComponentInChildren<Selectable>(true) != null || c.GetComponentInChildren<ScrollRect>(true) != null ||
+                    c.GetComponentInChildren<LayoutGroup>(true) != null) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// A scrolling list like the TGT tab's (a copy of its box: outline, ScrollRect, scrollbar), rows go into
+        /// <see cref="TabUi.ScrollList.Content"/>; else the mod's own (0.4.4/0.5.1) with the game's scrollbar.
+        /// </summary>
+        internal static TabUi.ScrollList List(Transform parent, string name, int visibleRows, float rowHeight, float fallbackSpacing)
+        {
+            try
+            {
+                ListTemplate t = FindListTemplate();
+                if (t != null)
+                {
+                    GameObject copy = Clone(t.Box.gameObject, parent, name);
+                    ScrollRect scroll = Same<ScrollRect>(t.Box.gameObject, t.Scroll, copy);
+                    RectTransform content = Same<RectTransform>(t.Box.gameObject, t.Content, copy);
+                    if (scroll == null || content == null || scroll.content != content) throw new InvalidOperationException("the copy's ScrollRect lost its content");
+                    // The TGT tab's rows of the moment came along.
+                    for (int i = content.childCount - 1; i >= 0; i--) Object.DestroyImmediate(content.GetChild(i).gameObject);
+                    content.anchorMin = new Vector2(0, 1);
+                    content.anchorMax = new Vector2(1, 1);
+                    content.pivot = new Vector2(0.5f, 1);
+                    content.anchoredPosition = Vector2.zero;
+                    var layout = content.GetComponent<VerticalLayoutGroup>();
+                    if (layout == null)
+                    {
+                        if (content.GetComponent<LayoutGroup>() != null) throw new InvalidOperationException("the TGT list is not a vertical layout");
+                        layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+                        layout.spacing = fallbackSpacing;
+                    }
+                    layout.childAlignment = TextAnchor.UpperLeft;
+                    layout.childControlWidth = layout.childControlHeight = true;
+                    layout.childForceExpandWidth = true;
+                    layout.childForceExpandHeight = false;
+                    ContentSizeFitter fit = content.GetComponent<ContentSizeFitter>() ?? content.gameObject.AddComponent<ContentSizeFitter>();
+                    fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                    fit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                    scroll.horizontal = false;
+                    scroll.vertical = true;
+                    scroll.movementType = ScrollRect.MovementType.Clamped;
+                    scroll.inertia = false;
+                    scroll.scrollSensitivity = rowHeight + layout.spacing;
+                    if (scroll.verticalScrollbar != null)
+                    {
+                        // Re-hooked to this list (the copy's stored listener was emptied with the others).
+                        Scrollbar bar = scroll.verticalScrollbar;
+                        scroll.verticalScrollbar = null;
+                        scroll.verticalScrollbar = bar;
+                    }
+                    var rt = (RectTransform)copy.transform;
+                    rt.anchorMin = new Vector2(0, 1);
+                    rt.anchorMax = new Vector2(1, 1);
+                    rt.pivot = new Vector2(0.5f, 1);
+                    LayoutElement le = Size(copy, 0, 1);
+                    Logged("lists", "copies of the TGT list box " + t.Box.name + " (outline and scrollbar), spacing " + layout.spacing.ToString("0") +
+                                    ", frame " + t.Extra.ToString("0") + " px");
+                    return new TabUi.ScrollList
+                    {
+                        Go = copy, Content = content, Scroll = scroll, Layout = le, VisibleRows = visibleRows, RowHeight = rowHeight,
+                        Spacing = layout.spacing, Extra = t.Extra, Top = t.Top,
+                    };
+                }
+                Logged("lists", "the TGT list was not found, the mod's own scrolling lists");
+            }
+            catch (Exception e)
+            {
+                Logged("lists", "copying the TGT list failed (" + e.Message + "), the mod's own scrolling lists");
+            }
+            return TabUi.ScrollingList(parent, name, visibleRows, rowHeight, fallbackSpacing);
+        }
+
+        // ---- rows ----
+
+        /// <summary>A row of the panels' lists: a copy of the TGT tab's row, or the mod's bar row.</summary>
+        internal sealed class LookRow
+        {
+            internal GameObject Go;
+            internal Image Icon, Box, Check;
+            internal TMP_Text Name, Right;
+            internal bool Game;
+            private Image highlight;
+            private float reserved;
+            private float height;
+
+            internal static LookRow Make(GameObject go, Image icon, Image box, Image check, TMP_Text name, TMP_Text right, bool game, float height)
+            {
+                var r = new LookRow { Go = go, Icon = icon, Box = box, Check = check, Name = name, Right = right, Game = game, height = height };
+                // The current row's tint, behind everything (the TGT list has no highlight of its own).
+                var tint = new GameObject("Highlight", typeof(RectTransform));
+                tint.transform.SetParent(go.transform, false);
+                tint.transform.SetAsFirstSibling();
+                tint.AddComponent<LayoutElement>().ignoreLayout = true;
+                TabUi.Stretch((RectTransform)tint.transform, 0, 0);
+                r.highlight = tint.AddComponent<Image>();
+                r.highlight.raycastTarget = false;
+                r.highlight.enabled = false;
+                return r;
+            }
+
+            /// <summary>The selection box: checked (shown, gets my waypoints) or not. A row without a box ignores it.</summary>
+            internal void SetBox(bool on)
+            {
+                if (Box == null) return;
+                if (Check != null)
+                {
+                    if (Check.enabled != on) Check.enabled = on;
+                    Box.color = on ? GameLook.On : GameLook.Off;
+                }
+                else if (Game) Box.color = on ? GameLook.On : new Color(GameLook.Off.r, GameLook.Off.g, GameLook.Off.b, 0.5f);
+                else
+                {
+                    Box.sprite = on ? Ui.BoxChecked : Ui.Box;
+                    Box.color = on ? GameLook.On : GameLook.Off;
+                }
+            }
+
+            internal void ShowBox(bool show)
+            {
+                if (Box == null) return;
+                bool holdsOthers = Box.gameObject == Go || Name.transform.IsChildOf(Box.transform) || Icon.transform.IsChildOf(Box.transform) ||
+                                   Right.transform.IsChildOf(Box.transform);
+                if (!holdsOthers)
+                {
+                    if (Box.gameObject.activeSelf != show) Box.gameObject.SetActive(show);
+                    return;
+                }
+                Box.enabled = show;
+                if (Check != null) Check.enabled = show;
+            }
+
+            /// <summary>The current waypoint: a faint green tint, the name bold.</summary>
+            internal void SetCurrent(bool current)
+            {
+                if (highlight.enabled != current) highlight.enabled = current;
+                if (current)
+                {
+                    Color c = GameLook.On;
+                    highlight.color = new Color(c.r, c.g, c.b, 0.18f);
+                }
+                Name.fontStyle = current ? FontStyles.Bold : FontStyles.Normal;
+            }
+
+            /// <summary>A small button at the row's right end (delete, remove, ask); the right-hand text makes room for it.</summary>
+            internal LookButton AddButton(string text, float width, Action onClick)
+            {
+                LookButton b = Button(Go.transform, text, Math.Max(14, height - 6), onClick);
+                LayoutElement le = b.Go.GetComponent<LayoutElement>();
+                if (le != null) le.ignoreLayout = true;
+                var rt = (RectTransform)b.Go.transform;
+                rt.anchorMin = rt.anchorMax = new Vector2(1, 0.5f);
+                rt.pivot = new Vector2(1, 0.5f);
+                rt.sizeDelta = new Vector2(width, Math.Max(14, height - 6));
+                rt.anchoredPosition = new Vector2(-3, 0);
+                if (width + 6 > reserved)
+                {
+                    float more = width + 6 - reserved;
+                    reserved = width + 6;
+                    MakeRoom(Right, more);
+                }
+                return b;
+            }
+
+            private static void MakeRoom(TMP_Text text, float px)
+            {
+                if (text == null) return;
+                LayoutGroup group = text.transform.parent != null ? text.transform.parent.GetComponent<LayoutGroup>() : null;
+                if (group != null)
+                {
+                    group.padding.right += Mathf.RoundToInt(px);
+                    return;
+                }
+                RectTransform rt = text.rectTransform;
+                rt.offsetMax = new Vector2(rt.offsetMax.x - px, rt.offsetMax.y);
+            }
+        }
+
+        private sealed class RowTemplate
+        {
+            internal GameObject Root;
+            internal Image Icon, Box, Check, MissilesIcon;
+            internal TMP_Text Name, Dist, Missiles, Laser;
+            internal Selectable Select;
+            internal float Height;
+        }
+
+        private static RowTemplate rowTemplate;
+        private static string rowWay;
+
+        private static RowTemplate FindRowTemplate()
+        {
+            if (rowTemplate != null && rowTemplate.Root != null) return rowTemplate;
+            rowTemplate = null;
+            TargetListSelector tgt = Tgt();
+            GameObject prefab = tgt != null ? Read(tgtUnitPrefab, tgt) : null;
+            TargetListSelector_UnitItem item = prefab != null ? prefab.GetComponent<TargetListSelector_UnitItem>() : null;
+            if (item == null)
+            {
+                rowWay = "TargetListSelector.unitPrefab not found";
+                return null;
+            }
+            var t = new RowTemplate
+            {
+                Root = prefab, Icon = Read(itemIcon, item), Name = Read(itemName, item), Dist = Read(itemDist, item), MissilesIcon = Read(itemMissilesIcon, item),
+                Missiles = Read(itemMissiles, item), Laser = Read(itemLaser, item),
+            };
+            if (t.Icon == null || t.Name == null || t.Dist == null)
+            {
+                rowWay = "the TGT row lacks its icon, name or distance";
+                return null;
+            }
+            var rt = (RectTransform)prefab.transform;
+            LayoutElement le = prefab.GetComponent<LayoutElement>();
+            float h = le != null && le.preferredHeight > 1 ? le.preferredHeight : rt.rect.height > 1 ? rt.rect.height : Math.Abs(rt.sizeDelta.y);
+            t.Height = h >= 14 && h <= 60 ? h : 26;
+            // The selection box: the Selectable whose stored listener calls ToggleSelect.
+            Selectable select = null;
+            foreach (Selectable s in prefab.GetComponentsInChildren<Selectable>(true))
+            {
+                UnityEngine.Events.UnityEventBase ev = s is Button b ? b.onClick : s is Toggle tg ? tg.onValueChanged : (UnityEngine.Events.UnityEventBase)null;
+                if (ev == null) continue;
+                for (int i = 0; i < ev.GetPersistentEventCount(); i++)
+                    if (ev.GetPersistentMethodName(i) == nameof(TargetListSelector_UnitItem.ToggleSelect)) select = s;
+                if (select != null) break;
+            }
+            t.Select = select;
+            if (select is Toggle toggle)
+            {
+                t.Box = toggle.targetGraphic as Image;
+                t.Check = toggle.graphic as Image;
+                rowWay = "box = the ToggleSelect Toggle " + toggle.name + ", check = its graphic " + (t.Check != null ? t.Check.name : "(none)");
+            }
+            else if (select != null && select.gameObject != prefab)
+            {
+                t.Box = select.targetGraphic as Image ?? select.GetComponent<Image>();
+                foreach (Image img in select.GetComponentsInChildren<Image>(true))
+                    if (img != t.Box && img != t.Icon && img != t.MissilesIcon)
+                    {
+                        t.Check = img;
+                        break;
+                    }
+                rowWay = "box = the ToggleSelect Button " + select.name + (t.Box != null && t.Box.sprite != null ? " (" + t.Box.sprite.name + ")" : "") +
+                         ", check = " + (t.Check != null ? t.Check.name + (t.Check.sprite != null ? " (" + t.Check.sprite.name + ")" : "") : "none, the box's colour shows it");
+            }
+            else rowWay = select != null ? "ToggleSelect sits on the whole row, no box of its own" : "no Selectable calls ToggleSelect";
+            rowTemplate = t;
+            return t;
+        }
+
+        /// <summary>The rows' height: the TGT row's, else <paramref name="fallback"/>.</summary>
+        internal static float RowHeight(float fallback)
+        {
+            try
+            {
+                RowTemplate t = FindRowTemplate();
+                return t != null ? t.Height : fallback;
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
+        /// <summary>
+        /// A list row. <paramref name="withBox"/>: the row needs the selection box (waypoints, wingmen); when the TGT row's box
+        /// cannot be told, such a row keeps the mod's look whole rather than mixing the two.
+        /// </summary>
+        internal static LookRow Row(Transform parent, string name, bool withBox, Action onClick, float fallbackHeight)
+        {
+            RowTemplate t = null;
+            try { t = FindRowTemplate(); }
+            catch (Exception e) { rowWay = "reading the TGT row failed (" + e.Message + ")"; }
+            if (t != null && (!withBox || t.Box != null))
+            {
+                try
+                {
+                    GameObject copy = Clone(t.Root, parent, name);
+                    Image icon = Same<Image>(t.Root, t.Icon, copy);
+                    TMP_Text text = Same<TMP_Text>(t.Root, t.Name, copy);
+                    TMP_Text right = Same<TMP_Text>(t.Root, t.Dist, copy);
+                    if (icon == null || text == null || right == null) throw new InvalidOperationException("the copy lacks its icon or texts");
+                    Image box = t.Box != null ? Same<Image>(t.Root, t.Box, copy) : null;
+                    Image check = t.Check != null ? Same<Image>(t.Root, t.Check, copy) : null;
+                    // A Toggle would fade its checkmark on every click by itself; the refresh alone shows the state.
+                    if (t.Select is Toggle && Same<Toggle>(t.Root, t.Select, copy) is Toggle copied) copied.graphic = null;
+                    Image missilesIcon = Same<Image>(t.Root, t.MissilesIcon, copy);
+                    if (missilesIcon != null) missilesIcon.enabled = false;
+                    TMP_Text missiles = Same<TMP_Text>(t.Root, t.Missiles, copy);
+                    if (missiles != null) missiles.text = "";
+                    TMP_Text laser = Same<TMP_Text>(t.Root, t.Laser, copy);
+                    if (laser != null) laser.text = "";
+                    Size(copy, t.Height, 1);
+                    Clickable(copy, onClick);
+                    RouteClicks(copy, onClick);
+                    text.text = "";
+                    right.text = "";
+                    icon.sprite = null;
+                    LookRow r = LookRow.Make(copy, icon, box, check, text, right, true, t.Height);
+                    if (box != null && !withBox) r.ShowBox(false);
+                    Logged("rows", "copies of the TGT row (" + t.Height.ToString("0") + " px; " + rowWay + ")");
+                    return r;
+                }
+                catch (Exception e)
+                {
+                    Logged("rows", "copying the TGT row failed (" + e.Message + "), the mod's bar rows");
+                }
+            }
+            else Logged(withBox ? "rows with a box" : "rows", (t == null ? rowWay : "the TGT row's box was not found (" + rowWay + ")") + ", the mod's bar rows");
+            return OwnRow(parent, name, withBox, onClick, t != null ? t.Height : fallbackHeight);
+        }
+
+        private static LookRow OwnRow(Transform parent, string name, bool withBox, Action onClick, float height)
+        {
+            GameObject go = TabUi.Bar(parent, name, height);
+            go.AddComponent<TabUi.ClickRow>().OnClick = onClick;
+            Image box = null;
+            float left = 6;
+            if (withBox)
+            {
+                box = Ui.Image(go.transform, "Box", Ui.BoxChecked, Vector2.zero);
+                box.preserveAspect = true;
+                TabUi.Place(box.rectTransform, 0, 0, 4, 24);
+                left = 28;
+            }
+            Image icon = Ui.Image(go.transform, "Icon", Ui.Ring, Vector2.zero);
+            icon.preserveAspect = true;
+            TabUi.Place(icon.rectTransform, 0, 0, left, left + 18);
+            TextMeshProUGUI text = Ui.Text(go.transform, "Name", 14, TextAlignmentOptions.MidlineLeft, outline: false);
+            text.overflowMode = TextOverflowModes.Ellipsis;
+            TabUi.Place(text.rectTransform, 0, 0.5f, left + 24, 0);
+            TextMeshProUGUI right = Ui.Text(go.transform, "Right", 14, TextAlignmentOptions.MidlineRight, outline: false);
+            TabUi.Place(right.rectTransform, 0.5f, 1, 0, -6);
+            return LookRow.Make(go, icon, box, null, text, right, false, height);
+        }
+
+        /// <summary>Makes <paramref name="image"/> (a row's box or icon) take its own clicks before the row.</summary>
+        internal static void ClickOn(Image image, Action onClick)
+        {
+            if (image == null) return;
+            image.raycastTarget = true;
+            TabUi.ClickRow click = image.GetComponent<TabUi.ClickRow>() ?? image.gameObject.AddComponent<TabUi.ClickRow>();
+            click.OnClick = onClick;
+        }
+    }
+}

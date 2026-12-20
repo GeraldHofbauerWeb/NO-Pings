@@ -1,12 +1,12 @@
 ---
 kind: class
 title: Plugin
-summary: "BepInEx entry point: config (bindings, lifetimes, display, debug), Harmony patches one class at a time, and the frame loop on its own GameObject."
+summary: "BepInEx entry point: config (bindings, the one ping lifetime, display, debug, the 0.6.0 migration), Harmony patches one class at a time, and the frame loop on its own GameObject."
 anchors:
   - path: src/Plugin.cs
     symbol: Plugin
-    lines: [16, 238]
-    hash: sha256:474e871dc16e0629
+    lines: [16, 268]
+    hash: sha256:71a83ec420744532
     quote: "public class Plugin : BaseUnityPlugin"
   - path: src/Game/Drivers.cs
     symbol: EarlyDriver
@@ -14,7 +14,7 @@ anchors:
     hash: sha256:ef2d849b5556bbbb
     quote: "internal sealed class EarlyDriver : MonoBehaviour"
 tags: [entry]
-updated: 2026-12-20T22:02:50Z
+updated: 2026-12-20T23:07:09Z
 author: claude
 ---
 
@@ -51,3 +51,6 @@ Running input early lets a binding own a press before the game's scripts read th
 **0.4.0:** no `BepInProcess` filter (the Linux dedicated server is another process); `Headless` (batch mode): no patches, no client parts, only the server half.
 
 **0.5.0:** `Wingmen.ShareWithTeam` defaults to off, `Wingmen.TeamDefault` resets older files once; `Wingmen.NamesOnHud`, `Display.WingmanColour`; `Map.WingmanInfo` is gone.
+
+## 0.6.0
+`Pings.Lifetime` (one for both kinds) replaces `GroundLifetime`/`TargetLifetime`; `MigrateChoices` runs ConfigVersion 5 once (the old entries are read, migrated and removed from the file) and snaps lifetime, pings per player and arrival radius into their sets at every start. `Debug.PanelDump` (on) arms the panel dump.

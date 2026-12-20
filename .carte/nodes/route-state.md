@@ -5,36 +5,36 @@ summary: "Unity-free route logic: one current waypoint per owner, done and hidde
 anchors:
   - path: src/Core/Routes.cs
     symbol: RouteState
-    lines: [15, 119]
-    hash: sha256:a90005d5f786546c
+    lines: [15, 120]
+    hash: sha256:c36544fa646b7c3b
     quote: public sealed class RouteState
   - path: src/Core/Routes.cs
     symbol: WaypointHeights
-    lines: [126, 160]
+    lines: [127, 161]
     hash: sha256:5dafccf2fae9db16
     quote: public static class WaypointHeights
   - path: src/Core/Routes.cs
     symbol: StaleFade
-    lines: [183, 235]
+    lines: [184, 236]
     hash: sha256:72ef19c3a738e662
     quote: public static class StaleFade
   - path: src/Core/Routes.cs
     symbol: ClickActions
-    lines: [238, 251]
+    lines: [239, 252]
     hash: sha256:8175a3d1a85f908e
     quote: public static class ClickActions
   - path: src/Core/Routes.cs
     symbol: WingmanColour
-    lines: [307, 316]
+    lines: [308, 317]
     hash: sha256:443c32768d7ace57
     quote: public static class WingmanColour
   - path: src/Core/Routes.cs
     symbol: TargetRows
-    lines: [346, 351]
+    lines: [347, 352]
     hash: sha256:e4e3c48640a7991d
     quote: public static class TargetRows
 tags: [core]
-updated: 2026-12-20T22:02:49Z
+updated: 2026-12-20T23:07:09Z
 author: claude
 ---
 
@@ -47,3 +47,6 @@ author: claude
 Gerry (2026-12-20): only the current waypoint on the HUD, flying near it completes it (1.5 km horizontal, assumption), done ones stay; the receiver's own aircraft drives completion of a shared route. The vanilla `ReachWaypointsObjective.CheckComplete` does the same in 3D within the waypoint's range (50 m default) on the server.
 
 **0.5.0 (phase 6):** `TooltipMode`, `WingmanDisplay` and `WingmanInfo.DisplayFor`/`Shows` (the game's tooltip mode decides), `WingmanColour` (`#00FFFF`, not on selected icons, parse with fallback), `TeamDefault` (reset marker 2), `PanelButtons.Order` `{5, 4, 3}`, `TargetRows` (a hostile row showing "?").
+
+## 0.6.0
+`DefaultArrivalRadius` is `PanelChoices.DefaultArrivalRadius`, 2 nm (3704 m); 1.5 km before.

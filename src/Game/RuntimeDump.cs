@@ -6,6 +6,8 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using BepInEx;
+using HarmonyLib;
+using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,14 +21,34 @@ namespace NOPings.Game
     // - the faction colours and the theme's map icon colours (the hostile red the stale-contact fade starts from);
     // - Rewired's mouse bindings (which mouse buttons the game leaves free for the ping key).
     // Each part catches its own errors, so one broken part does not cost the others.
+    // Phase 7: once per game start, two seconds after the side panels with the mod's tabs are first built (PanelDump, on
+    // by default), BepInEx/NO-Pings-panels.txt: the game's TGT, MAP and HUD screens, the TGT row and button prefabs and the
+    // PNG and WP panels, every object with its rectangle, layout settings, sprites, fonts, colours, theme appliers (and
+    // their style labels), stored listeners and the game scripts' references. The child names and sizes the IL cannot
+    // tell come from there.
     internal static class RuntimeDump
     {
         private static bool done;
+        private static bool panelsPending, panelsDone;
         private const int MaxDepth = 7;
         private const int MaxChildren = 40;
+        private const int PanelDepth = 16;
+        private const int PanelChildren = 30;
+
+        /// <summary>The mod's tabs were just installed: the panel dump follows on the next driver tick.</summary>
+        internal static void PanelsBuilt()
+        {
+            if (!panelsDone && (SettingsTab.Screen != null || WaypointTab.Screen != null)) panelsPending = true;
+        }
 
         internal static void Tick(MonoBehaviour host)
         {
+            if (panelsPending && !panelsDone && Plugin.PanelDump.Value)
+            {
+                panelsPending = false;
+                panelsDone = true;
+                host.StartCoroutine(RunPanels());
+            }
             if (done || !Plugin.RuntimeDump.Value || !DynamicMap.mapMaximized) return;
             done = true;
             host.StartCoroutine(Run());
@@ -47,6 +69,178 @@ namespace NOPings.Game
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "NO-Pings-map.png"));
             Plugin.Log.LogInfo("Runtime dump written to BepInEx/NO-Pings-dump.txt and NO-Pings-map.png.");
         }
+
+        private static IEnumerator RunPanels()
+        {
+            // Layout passes, the copies' Start (theme appliers) and a first refresh happen in between.
+            yield return new WaitForSecondsRealtime(2f);
+            var sb = new StringBuilder();
+            sb.Append("NO-Pings panel dump ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))
+              .Append(", screen ").Append(Screen.width).Append('x').Append(Screen.height).Append(", NO-Pings ").Append(MyPluginInfo.PLUGIN_VERSION).Append("\n\n");
+            Part(sb, "Theme", ThemeColours);
+            TargetListSelector tgt = GameLook.Tgt();
+            HUDOptions hud = GameLook.Hud();
+            MapOptions map = GameLook.Map();
+            Part(sb, "TGT screen (TargetListSelector.screen)", b => ScreenTree(b, tgt != null ? tgt.screen : null, tgt != null ? tgt.transform : null));
+            Part(sb, "TGT row prefab (TargetListSelector.unitPrefab)", b => Prefab(b, tgt != null ? Traverse.Create(tgt).Field<GameObject>("unitPrefab").Value : null));
+            Part(sb, "TGT button prefab (TargetListSelector.buttonPrefab)", b => Prefab(b, tgt != null ? Traverse.Create(tgt).Field<GameObject>("buttonPrefab").Value : null));
+            Part(sb, "MAP screen (MapOptions.screen)", b => ScreenTree(b, map != null ? map.screen : null, map != null ? map.transform : null));
+            Part(sb, "HUD screen (HUDOptions.screen)", b => ScreenTree(b, hud != null ? hud.screen : null, hud != null ? hud.transform : null));
+            Part(sb, "HUD button prefab (HUDOptions.buttonPrefab)", b => Prefab(b, hud != null ? hud.buttonPrefab : null));
+            Part(sb, "PNG panel (NO-Pings)", b => ScreenTree(b, SettingsTab.Screen, null));
+            Part(sb, "WP panel (NO-Pings)", b => ScreenTree(b, WaypointTab.Screen, null));
+            string path = Path.Combine(Paths.BepInExRootPath, "NO-Pings-panels.txt");
+            File.WriteAllText(path, sb.ToString());
+            Plugin.Log.LogInfo("Panel dump written to BepInEx/NO-Pings-panels.txt (the game's TGT, MAP and HUD screens, the TGT prefabs, the PNG and WP panels).");
+        }
+
+        private static void ThemeColours(StringBuilder sb)
+        {
+            ThemeGroup group = ThemeManager.Active;
+            if (group == null) { sb.Append("no active theme\n"); return; }
+            sb.Append("theme group ").Append(group.name).Append('\n');
+            ColorTheme c = group.ColorTheme;
+            if (c == null) return;
+            foreach (PropertyInfo p in c.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.PropertyType == typeof(Color)))
+                sb.Append("  ").Append(p.Name).Append(' ').Append(Hex((Color)p.GetValue(c))).Append('\n');
+        }
+
+        private static void ScreenTree(StringBuilder sb, MFDScreen screen, Transform script)
+        {
+            if (screen == null) { sb.Append("not found\n"); return; }
+            sb.Append(PathOf(screen.transform)).Append(" shortName=").Append(screen.shortName).Append(" active=").Append(screen.isActive)
+              .Append(" displayPanel=").Append(screen.displayPanel != null ? screen.displayPanel.name : "-").Append('\n');
+            if (script != null && !script.IsChildOf(screen.transform)) sb.Append("script object ").Append(PathOf(script)).Append(" (outside the screen)\n");
+            PanelTree(sb, screen.transform, 0);
+        }
+
+        private static void Prefab(StringBuilder sb, GameObject prefab)
+        {
+            if (prefab == null) { sb.Append("not found\n"); return; }
+            PanelTree(sb, prefab.transform, 0);
+        }
+
+        private static void PanelTree(StringBuilder sb, Transform t, int depth)
+        {
+            string pad = new string(' ', depth * 2);
+            sb.Append(pad).Append(t.name);
+            if (!t.gameObject.activeSelf) sb.Append(" (inactive)");
+            if (t is RectTransform rt)
+                sb.Append(Inv(" anchors({0:0.##},{1:0.##})-({2:0.##},{3:0.##}) pivot({4:0.##},{5:0.##}) rect {6:0.#}x{7:0.#} pos({8:0.#},{9:0.#}) sizeDelta({10:0.#},{11:0.#})",
+                    rt.anchorMin.x, rt.anchorMin.y, rt.anchorMax.x, rt.anchorMax.y, rt.pivot.x, rt.pivot.y, rt.rect.width, rt.rect.height,
+                    rt.anchoredPosition.x, rt.anchoredPosition.y, rt.sizeDelta.x, rt.sizeDelta.y));
+            if (t.localScale != Vector3.one) sb.Append(Inv(" scale({0:0.###},{1:0.###})", t.localScale.x, t.localScale.y));
+            sb.Append('\n');
+            foreach (Component c in t.GetComponents<Component>())
+            {
+                if (c == null || c is Transform) continue;
+                sb.Append(pad).Append("  - ").Append(Describe(c)).Append('\n');
+            }
+            if (depth >= PanelDepth) { if (t.childCount > 0) sb.Append(pad).Append("  (").Append(t.childCount).Append(" children below max depth)\n"); return; }
+            for (int i = 0; i < t.childCount && i < PanelChildren; i++) PanelTree(sb, t.GetChild(i), depth + 1);
+            if (t.childCount > PanelChildren) sb.Append(pad).Append("  (").Append(t.childCount - PanelChildren).Append(" more)\n");
+        }
+
+        private static string Describe(Component c)
+        {
+            switch (c)
+            {
+                case Image img:
+                    return Inv("Image sprite={0} type={1} colour={2} raycast={3} border=({4:0},{5:0},{6:0},{7:0}) ppuMultiplier={8:0.##} enabled={9}",
+                        img.sprite != null ? img.sprite.name : "-", img.type, Hex(img.color), img.raycastTarget,
+                        img.sprite != null ? img.sprite.border.x : 0, img.sprite != null ? img.sprite.border.y : 0,
+                        img.sprite != null ? img.sprite.border.z : 0, img.sprite != null ? img.sprite.border.w : 0, img.pixelsPerUnitMultiplier, img.enabled);
+                case RawImage raw:
+                    return "RawImage texture=" + (raw.texture != null ? raw.texture.name : "-") + " colour=" + Hex(raw.color);
+                case TMP_Text tmp:
+                    return Inv("TMP \"{0}\" font={1} material={2} size={3:0.#} auto={4} ({5:0.#}-{6:0.#}) colour={7} align={8} style={9} wrap={10} raycast={11}",
+                        Short(tmp.text), tmp.font != null ? tmp.font.name : "-", tmp.fontSharedMaterial != null ? tmp.fontSharedMaterial.name : "-",
+                        tmp.fontSize, tmp.enableAutoSizing, tmp.fontSizeMin, tmp.fontSizeMax, Hex(tmp.color), tmp.alignment, tmp.fontStyle,
+                        tmp.textWrappingMode, tmp.raycastTarget);
+                case Text text:
+                    return Inv("Text \"{0}\" font={1} size={2} colour={3}", Short(text.text), text.font != null ? text.font.name : "-", text.fontSize, Hex(text.color));
+                case HorizontalOrVerticalLayoutGroup g:
+                    return Inv("{0} spacing={1:0.#} padding(l{2} r{3} t{4} b{5}) align={6} control(w{7} h{8}) expand(w{9} h{10})", g.GetType().Name, g.spacing,
+                        g.padding.left, g.padding.right, g.padding.top, g.padding.bottom, g.childAlignment, g.childControlWidth, g.childControlHeight,
+                        g.childForceExpandWidth, g.childForceExpandHeight);
+                case GridLayoutGroup grid:
+                    return Inv("GridLayoutGroup cell({0:0.#}x{1:0.#}) spacing({2:0.#},{3:0.#}) constraint={4} {5}", grid.cellSize.x, grid.cellSize.y,
+                        grid.spacing.x, grid.spacing.y, grid.constraint, grid.constraintCount);
+                case LayoutElement le:
+                    return Inv("LayoutElement min({0:0.#},{1:0.#}) preferred({2:0.#},{3:0.#}) flexible({4:0.#},{5:0.#}) ignore={6}", le.minWidth, le.minHeight,
+                        le.preferredWidth, le.preferredHeight, le.flexibleWidth, le.flexibleHeight, le.ignoreLayout);
+                case ContentSizeFitter f:
+                    return "ContentSizeFitter h=" + f.horizontalFit + " v=" + f.verticalFit;
+                case ScrollRect s:
+                    return Inv("ScrollRect h={0} v={1} movement={2} inertia={3} sensitivity={4:0.#} vbar={5} visibility={6} spacing={7:0.#} content={8} viewport={9}",
+                        s.horizontal, s.vertical, s.movementType, s.inertia, s.scrollSensitivity, s.verticalScrollbar != null ? s.verticalScrollbar.name : "-",
+                        s.verticalScrollbarVisibility, s.verticalScrollbarSpacing, s.content != null ? s.content.name : "-", s.viewport != null ? s.viewport.name : "-");
+                case Scrollbar bar:
+                    return Inv("Scrollbar direction={0} size={1:0.##} value={2:0.##} handle={3}{4}", bar.direction, bar.size, bar.value,
+                        bar.handleRect != null ? bar.handleRect.name : "-", Listeners(bar.onValueChanged));
+                case Toggle tg:
+                    return "Toggle isOn=" + tg.isOn + " graphic=" + (tg.graphic != null ? tg.graphic.name : "-") + SelectableInfo(tg) + Listeners(tg.onValueChanged);
+                case Button b:
+                    return "Button" + SelectableInfo(b) + Listeners(b.onClick);
+                case Selectable sel:
+                    return sel.GetType().Name + SelectableInfo(sel);
+                case Shadow sh:
+                    return Inv("{0} colour={1} distance({2:0.#},{3:0.#})", sh.GetType().Name, Hex(sh.effectColor), sh.effectDistance.x, sh.effectDistance.y);
+                case CanvasGroup cg:
+                    return Inv("CanvasGroup alpha={0:0.##} interactable={1} blocksRaycasts={2}", cg.alpha, cg.interactable, cg.blocksRaycasts);
+                case Canvas canvas:
+                    return "Canvas renderMode=" + canvas.renderMode + " sorting=" + canvas.sortingOrder + " override=" + canvas.overrideSorting;
+                case StyleApplierBase applier:
+                    StyleLabel label = Traverse.Create(applier).Field<StyleLabel>("styleLabel").Value;
+                    return applier.GetType().Name + " context=" + applier.Context + " style=" + (label != null ? label.name + " \"" + label.displayLabel + "\"" : "-");
+                case MonoBehaviour mb when mb.GetType().Assembly == typeof(MFDScreen).Assembly:
+                    return mb.GetType().Name + References(mb);
+                default:
+                    return c.GetType().Name;
+            }
+        }
+
+        private static string SelectableInfo(Selectable s) =>
+            Inv(" interactable={0} transition={1} target={2} normal={3} highlighted={4} pressed={5} disabled={6}", s.interactable, s.transition,
+                s.targetGraphic != null ? s.targetGraphic.name : "-", Hex(s.colors.normalColor), Hex(s.colors.highlightedColor), Hex(s.colors.pressedColor),
+                Hex(s.colors.disabledColor));
+
+        private static string Listeners(UnityEngine.Events.UnityEventBase e)
+        {
+            if (e == null || e.GetPersistentEventCount() == 0) return "";
+            var sb = new StringBuilder(" listeners:");
+            for (int i = 0; i < e.GetPersistentEventCount(); i++)
+            {
+                UnityEngine.Object target = e.GetPersistentTarget(i);
+                sb.Append(' ').Append(target != null ? target.GetType().Name + "(" + target.name + ")" : "null").Append('.').Append(e.GetPersistentMethodName(i));
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>A game script's serialized references and simple values (which child is its icon, label, button...).</summary>
+        private static string References(MonoBehaviour mb)
+        {
+            var sb = new StringBuilder();
+            for (Type type = mb.GetType(); type != null && type != typeof(MonoBehaviour); type = type.BaseType)
+            {
+                foreach (FieldInfo f in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    if (f.IsNotSerialized && !f.IsPublic) continue;
+                    object v;
+                    try { v = f.GetValue(mb); }
+                    catch { continue; }
+                    if (v is UnityEngine.Object o) sb.Append(' ').Append(f.Name).Append('=').Append(o != null ? o.name : "null");
+                    else if (v is Color col) sb.Append(' ').Append(f.Name).Append('=').Append(Hex(col));
+                    else if (v is bool || v is float || v is int || v is string || (v != null && v.GetType().IsEnum))
+                        sb.Append(' ').Append(f.Name).Append('=').Append(Convert.ToString(v, CultureInfo.InvariantCulture));
+                    else if (v is IList list && list.Count > 0 && list[0] is UnityEngine.Object)
+                        sb.Append(' ').Append(f.Name).Append("=[").Append(list.Count).Append(']');
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static string Inv(string format, params object[] args) => string.Format(CultureInfo.InvariantCulture, format, args);
 
         private static void Part(StringBuilder sb, string title, Action<StringBuilder> body)
         {

@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/PingService.cs
     symbol: PingService
     lines: [11, 213]
-    hash: sha256:e4f7c3ecf83fa3a6
+    hash: sha256:e9fb3bfe5fc4d4a5
     quote: internal static class PingService
 tags: [client]
-updated: 2026-12-20T03:39:40Z
+updated: 2026-12-20T23:07:18Z
 author: claude
 ---
 
@@ -27,3 +27,6 @@ author: claude
 **0.3.0:** `Receivers(category)` by [ShareRules](../nodes/wingman-store.md): pings to the team while "Team" is on, else to the selected wingmen; waypoints only to the selected wingmen. Waypoints are accepted only from wingmen; `X` clears a sender's waypoints; Clear clears pings only. A resend after a hello carries what that teammate may get.
 
 **0.4.0:** own pings, removals and clears also go to a linked server (`ServerClient.Copy`); Steam removals and clears feed the tombstones; server pings live in the book under `PingRules.ServerSender`.
+
+## 0.6.0
+`ApplyConfig` gives the book one lifetime for both kinds (`Pings.Lifetime`, decision 60).

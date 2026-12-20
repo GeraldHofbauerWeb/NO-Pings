@@ -10,16 +10,18 @@ using Ping = NOPings.Core.Ping;
 
 namespace NOPings.Game
 {
-    // The "WP" tab on the map's right side panel, the 4th button directly under MIS (plan decision 19), built like the
-    // target tab next to it (a copy of MFD_SelectOptions' frame, see MfdTabs; lists with a check box per row).
+    // The "WP" tab on the map's right side panel (the lowest free button, phase 6), built like the target tab next to it
+    // (a copy of MFD_SelectOptions' frame, see MfdTabs). Phase 7 (Seb, 2026-12-20): the game's own pieces (GameLook):
+    // the TGT title, outlined buttons, MAP OPTIONS rows, the TGT list and rows with their selection box, and the CLEAR
+    // TARGETS button for clear and DELETE.
     // Two pages:
     //  - Route: the height for new waypoints (GRD | 10k ... 50k ft, or 3k ... 15k m under metric units; 30k ft
-    //    default), the waypoints ("[x] WP1  30k ft  12.4km  [delete]": the check box shows or hides it on map and HUD,
-    //    a click on the row makes it current and centres the map on it, delete on own rows; the current one
-    //    highlighted, done ones grey), the clear button, the arrival radius and the route-line switch.
-    //  - Wingmen: "Team" (pings to the whole team, or only to the selected wingmen), the wingmen on the server with
-    //    their colour (click: next colour) and check box (whether waypoints and pings go to him, like the target tab's
-    //    selection), remove, and open requests with accept and decline.
+    //    default), the waypoints ("[x] <icon> WP1   30k ft | 12.4km": the box shows or hides it on map and HUD, a
+    //    click on the row makes it current and centres the map on it; the current one highlighted, done ones grey),
+    //    the clear button and DELETE (the current waypoint, own ones only), the arrival radius and the route lines.
+    //  - Wingmen: "Team" (pings to the whole team, or only to the selected wingmen), names on the HUD, the wingmen on
+    //    the server with their colour (click the swatch: next colour) and box (whether waypoints and pings go to him,
+    //    like the target tab's selection), remove, ask, and open requests with accept and decline.
     internal static class WaypointTab
     {
         private const string ShortName = "WP";
@@ -35,26 +37,26 @@ namespace NOPings.Game
         private static bool failed;
         private static float nextCheck, nextRefresh;
         private static bool wasActive;
+        private static bool themeChanged;
         private static bool showingRoute = true;
         private static readonly List<Action> refreshers = new List<Action>();
         private static GameObject routePage, wingmenPage;
-        private static (Image bg, TextMeshProUGUI text) routeTab, wingmenTab;
-        private static readonly List<(Image bg, TextMeshProUGUI text)> heightButtons = new List<(Image, TextMeshProUGUI)>();
-        private static TextMeshProUGUI heightCaption, routeEmpty, wingmenEmpty, wingmenMore, requestsCaption;
+        private static GameLook.LookButton routeTab, wingmenTab, clearButton, deleteButton;
+        private static TextMeshProUGUI routeEmpty, wingmenEmpty, wingmenMore, requestsCaption;
         private static TabUi.ScrollList routeList, wingmenList;
+        private static float rowHeight;
         /// <summary>The current waypoint the route list last scrolled into view.</summary>
         private static (ulong sender, uint id) revealed;
+        /// <summary>The current waypoint if it is the player's own: what DELETE removes.</summary>
+        private static Ping currentOwn;
         private static readonly List<WaypointRowUi> waypointRows = new List<WaypointRowUi>();
         private static readonly List<WingmanRowUi> wingmanRows = new List<WingmanRowUi>();
         private static readonly List<RequestRowUi> requestRows = new List<RequestRowUi>();
         private static readonly ClearButton clear = new ClearButton();
-        private static (Image bg, TextMeshProUGUI text) clearButton;
 
         private sealed class WaypointRowUi
         {
-            public GameObject Go;
-            public Image Bg, Box, Remove;
-            public TextMeshProUGUI Name, Height, Range;
+            public GameLook.LookRow Ui;
             public Ping Waypoint;
         }
 
@@ -68,10 +70,8 @@ namespace NOPings.Game
 
         private sealed class WingmanRowUi
         {
-            public GameObject Go;
-            public Image Box, Swatch, Remove;
-            public TextMeshProUGUI Name;
-            public GameObject Ask;
+            public GameLook.LookRow Ui;
+            public GameLook.LookButton Remove, Ask;
             public ulong Id;
             public PlayerRowKind Kind;
         }
@@ -80,9 +80,12 @@ namespace NOPings.Game
         {
             public GameObject Go;
             public TextMeshProUGUI Text;
-            public GameObject Accept, Decline;
+            public GameLook.LookButton Accept, Decline;
             public ulong Id;
         }
+
+        /// <summary>The WP screen, for the panel dump; null until installed.</summary>
+        internal static MFDScreen Screen => screen;
 
         internal static void TryInstall(VirtualMFD mfd)
         {
@@ -94,6 +97,7 @@ namespace NOPings.Game
                 else
                 {
                     installedOn = mfd;
+                    GameLook.WatchTheme(screen.gameObject, () => themeChanged = true);
                     Refresh();
                 }
             }
@@ -107,6 +111,13 @@ namespace NOPings.Game
         internal static void Tick()
         {
             bool active = screen != null && screen.isActive;
+            if (themeChanged && screen != null)
+            {
+                // A theme change: the copies' appliers have painted in the game's colours; put the states back.
+                themeChanged = false;
+                TabUi.HarvestColors();
+                nextRefresh = 0;
+            }
             if (active && !wasActive) nextRefresh = 0;
             wasActive = active;
             if (active && Time.unscaledTime >= nextRefresh)
@@ -119,7 +130,11 @@ namespace NOPings.Game
             if (screen == null && !failed && DynamicMap.mapMaximized)
             {
                 VirtualMFD mfd = Object.FindObjectOfType<VirtualMFD>();
-                if (mfd != null) TryInstall(mfd);
+                if (mfd != null)
+                {
+                    TryInstall(mfd);
+                    RuntimeDump.PanelsBuilt();
+                }
             }
         }
 
@@ -134,10 +149,10 @@ namespace NOPings.Game
         {
             if (routePage == null) return;
             foreach (Action a in refreshers) a();
-            TabUi.Highlight(routeTab, showingRoute);
-            TabUi.Highlight(wingmenTab, !showingRoute);
+            routeTab.Set(showingRoute);
+            wingmenTab.Set(!showingRoute);
             int incoming = Wingmen.Book.IncomingRequests.Count();
-            wingmenTab.text.text = incoming > 0 ? "WINGMEN (" + incoming + ")" : "WINGMEN";
+            wingmenTab.Text = incoming > 0 ? "WINGMEN (" + incoming + ")" : "WINGMEN";
             if (showingRoute) RefreshRoute();
             else RefreshWingmen();
         }
@@ -150,54 +165,54 @@ namespace NOPings.Game
             Changed();
         }
 
-        private static void Build(Transform content)
+        private static void Build(Transform content, MFDScreen source)
         {
             refreshers.Clear();
-            heightButtons.Clear();
             waypointRows.Clear();
             wingmanRows.Clear();
             requestRows.Clear();
             GameObject root = TabUi.Root(content, "NO-Pings waypoint screen");
-            TabUi.Label(root.transform, "WAYPOINTS", 20, 26);
-            GameObject bar = TabUi.ButtonBar(root.transform, "Pages", 30);
-            routeTab = TabUi.BarButton(bar.transform, "ROUTE", 30, 15, () => ShowPage(route: true));
-            wingmenTab = TabUi.BarButton(bar.transform, "WINGMEN", 30, 15, () => ShowPage(route: false));
+            GameLook.Title(root.transform, source, "WAYPOINTS");
+            GameObject bar = GameLook.HRow(root.transform, "Pages", 28);
+            routeTab = GameLook.Button(bar.transform, "ROUTE", 28, () => ShowPage(route: true));
+            wingmenTab = GameLook.Button(bar.transform, "WINGMEN", 28, () => ShowPage(route: false));
+            rowHeight = GameLook.RowHeight(26);
 
             // Route page
             routePage = TabUi.Column(root.transform, "Route page", 4);
-            heightCaption = TabUi.Label(routePage.transform, "", 14, 18);
-            heightCaption.color = TabUi.OffColor;
-            GameObject heights = TabUi.ButtonBar(routePage.transform, "Heights", 28);
-            for (int i = 0; i < WaypointHeights.Count; i++)
-            {
-                int index = i;
-                heightButtons.Add(TabUi.BarButton(heights.transform, WaypointHeights.Labels[i], 28, 14, () =>
-                {
-                    Plugin.WaypointHeight.Value = index;
-                    Changed();
-                }));
-            }
-            routeList = TabUi.ScrollingList(routePage.transform, "Waypoint list", VisibleWaypointRows, 26, 4);
+            GameObject heights = GameLook.Group(routePage.transform, "Height group", refreshers);
+            // The height group, segmented like the MAP tab's ICONS row (Seb, 2026-12-20).
+            GameLook.Choice(heights.transform, "Height", WaypointHeights.Count, i => WaypointHeights.Label(i, TabUi.Imperial).ToUpperInvariant(),
+                () => WaypointHeights.Clamp(Plugin.WaypointHeight.Value), i => Plugin.WaypointHeight.Value = i, refreshers, Changed);
+            TextMeshProUGUI heightNote = TabUi.Label(heights.transform, "", 12, 16);
+            heightNote.color = TabUi.OffColor;
+            refreshers.Add(() => heightNote.text = "Of new waypoints, in " + (TabUi.Imperial ? "ft" : "m") + " (GRD = on the ground).");
+            routeList = GameLook.List(routePage.transform, "Waypoint list", VisibleWaypointRows, rowHeight, 4);
             revealed = default;
             routeEmpty = TabUi.Label(routePage.transform, "No waypoints. Hold the Ping modifier and right-click the map.", 14, 34);
             routeEmpty.color = TabUi.OffColor;
-            GameObject clearBar = TabUi.ButtonBar(routePage.transform, "Clear", 28);
-            clearButton = TabUi.BarButton(clearBar.transform, "Clear waypoints", 28, 14, ClearClicked);
-            TabUi.Stepper(routePage.transform, "Reached within", Stepper.ArrivalRadii, () => Plugin.ArrivalRadius.Value,
-                v => Plugin.ArrivalRadius.Value = (float)v, v => TabUi.DistanceText(v), refreshers, Changed);
+            // Seb (2026-12-20): no delete per row; DELETE removes the current waypoint, next to the clear button.
+            GameObject clearRow = GameLook.HRow(routePage.transform, "Clear", 34);
+            clearButton = GameLook.ClearStyle(clearRow.transform, "CLEAR WAYPOINTS", 34, ClearClicked);
+            deleteButton = GameLook.ClearStyle(clearRow.transform, "DELETE", 34, DeleteClicked);
+            GameObject routeGroup = GameLook.Group(routePage.transform, "Route group", refreshers);
+            GameLook.Choice(routeGroup.transform, "Reached within", PanelChoices.ArrivalRadii.Length, i => PanelChoices.ArrivalRadiusLabel(i, TabUi.Imperial),
+                () => PanelChoices.NearestIndex(PanelChoices.ArrivalRadii, Plugin.ArrivalRadius.Value),
+                i => Plugin.ArrivalRadius.Value = (float)PanelChoices.ArrivalRadii[i], refreshers, Changed);
             // Seb (2026-12-20): the lines between waypoints can be switched off; the markers stay.
-            TabUi.Toggle(routePage.transform, "Route lines", Plugin.RouteLines, refreshers, Changed);
-            TabUi.Label(routePage.transform, "Ping modifier + right click on the map: a waypoint. On your aircraft: follow me.", 12, 18).color =
-                TabUi.OffColor;
+            GameLook.Switches(routeGroup.transform, "Map", new[] { ("ROUTE LINES", Plugin.RouteLines) }, refreshers, Changed);
+            TabUi.Label(routePage.transform, "Ping modifier + right click on the map: a waypoint. On your aircraft: follow me. Box: shown " +
+                                             "on map and HUD. Click a row: current, map centred.", 12, 32).color = TabUi.OffColor;
 
             // Wingmen page
             wingmenPage = TabUi.Column(root.transform, "Wingmen page", 4);
-            TabUi.Toggle(wingmenPage.transform, "Pings to the whole team", Plugin.ShareWithTeam, refreshers, Changed);
+            GameObject team = GameLook.Group(wingmenPage.transform, "Wingmen group", refreshers);
+            GameLook.Switches(team.transform, "Pings to", new[] { ("WHOLE TEAM", Plugin.ShareWithTeam) }, refreshers, Changed);
             // Phase 6 (Seb): the wingmen's names next to their aircraft on the HUD, all the time.
-            TabUi.Toggle(wingmenPage.transform, "Wingman names on the HUD", Plugin.WingmanNames, refreshers, Changed);
-            TabUi.Label(wingmenPage.transform, "Colour swatch: click for the next colour. Box: the wingman gets your waypoints (and your " +
-                                               "pings with Team off).", 13, 32).color = TabUi.OffColor;
-            wingmenList = TabUi.ScrollingList(wingmenPage.transform, "Wingman list", VisibleWingmanRows, 26, 4);
+            GameLook.Switches(team.transform, "On the HUD", new[] { ("WINGMAN NAMES", Plugin.WingmanNames) }, refreshers, Changed);
+            TabUi.Label(wingmenPage.transform, "Swatch: click for the next colour. Box: the wingman gets your waypoints (and your " +
+                                               "pings with WHOLE TEAM off).", 12, 30).color = TabUi.OffColor;
+            wingmenList = GameLook.List(wingmenPage.transform, "Wingman list", VisibleWingmanRows, rowHeight, 4);
             wingmenEmpty = TabUi.Label(wingmenPage.transform, "No other player with NO-Pings on your side.", 14, 20);
             wingmenEmpty.color = TabUi.OffColor;
             wingmenMore = TabUi.Label(wingmenPage.transform, "", 13, 18);
@@ -214,43 +229,29 @@ namespace NOPings.Game
 
         private static WaypointRowUi WaypointRowFor(Transform parent, int index)
         {
-            GameObject go = TabUi.Bar(parent, "Waypoint row " + index, 26);
-            var r = new WaypointRowUi { Go = go, Bg = go.GetComponent<Image>() };
-            go.AddComponent<TabUi.ClickRow>().OnClick = () =>
+            var r = new WaypointRowUi();
+            r.Ui = GameLook.Row(parent, "Waypoint row " + index, withBox: true, () =>
             {
                 if (r.Waypoint == null) return;
                 if (r.Waypoint.Kind == PingKind.Waypoint) Waypoints.Route.MakeCurrent(r.Waypoint);
                 SettingsTab.CentreMapOn(r.Waypoint);
                 Changed();
-            };
-            r.Box = TabUi.IconButton(go.transform, "Box", Ui.BoxChecked, 0, () =>
+            }, rowHeight);
+            r.Ui.Name.overflowMode = TextOverflowModes.Ellipsis;
+            // The selection box: shown on map and HUD (Seb, 2026-12-20: the TGT row's box and checkmark).
+            GameLook.ClickOn(r.Ui.Box, () =>
             {
                 if (r.Waypoint == null) return;
                 Waypoints.Route.SetVisible(r.Waypoint, Waypoints.Route.IsHidden(r.Waypoint));
                 Changed();
             });
-            TabUi.Place(r.Box.rectTransform, 0, 0, 4, 24);
-            r.Name = Ui.Text(go.transform, "Name", 14, TextAlignmentOptions.MidlineLeft, outline: false);
-            r.Name.overflowMode = TextOverflowModes.Ellipsis;
-            TabUi.Place(r.Name.rectTransform, 0, 0.45f, 28, 0);
-            r.Height = Ui.Text(go.transform, "Height", 14, TextAlignmentOptions.MidlineRight, outline: false);
-            TabUi.Place(r.Height.rectTransform, 0.45f, 0.66f, 0, 0);
-            r.Range = Ui.Text(go.transform, "Range", 14, TextAlignmentOptions.MidlineRight, outline: false);
-            TabUi.Place(r.Range.rectTransform, 0.66f, 1, 0, -28);
-            r.Remove = TabUi.IconButton(go.transform, "Delete", Ui.Cross, 0, () =>
-            {
-                if (r.Waypoint != null && Waypoints.Delete(r.Waypoint)) Sounds.Play(PingSound.UnpingLast);
-                Changed();
-            });
-            TabUi.Place(r.Remove.rectTransform, 1, 1, -24, -4);
-            go.SetActive(false);
+            r.Ui.Go.SetActive(false);
             return r;
         }
 
         private static WingmanRowUi WingmanRowFor(Transform parent, int index)
         {
-            GameObject go = TabUi.Bar(parent, "Wingman row " + index, 26);
-            var r = new WingmanRowUi { Go = go };
+            var r = new WingmanRowUi();
             Action toggle = () =>
             {
                 if (r.Id == 0 || r.Kind != PlayerRowKind.Wingman) return;
@@ -258,20 +259,17 @@ namespace NOPings.Game
                 if (e != null) Wingmen.SetSelected(r.Id, !e.Selected);
                 Changed();
             };
-            go.AddComponent<TabUi.ClickRow>().OnClick = toggle;
-            r.Box = TabUi.IconButton(go.transform, "Box", Ui.BoxChecked, 0, toggle);
-            TabUi.Place(r.Box.rectTransform, 0, 0, 4, 24);
-            r.Swatch = TabUi.IconButton(go.transform, "Colour", Ui.Swatch, 0, () =>
+            r.Ui = GameLook.Row(parent, "Wingman row " + index, withBox: true, toggle, rowHeight);
+            r.Ui.Name.overflowMode = TextOverflowModes.Ellipsis;
+            GameLook.ClickOn(r.Ui.Box, toggle);
+            // The colour swatch is the row's icon; a click on it picks the next colour.
+            GameLook.ClickOn(r.Ui.Icon, () =>
             {
                 if (r.Id == 0) return;
                 Wingmen.NextColour(r.Id);
                 Changed();
             });
-            TabUi.Place(r.Swatch.rectTransform, 0, 0, 28, 48);
-            r.Name = Ui.Text(go.transform, "Name", 14, TextAlignmentOptions.MidlineLeft, outline: false);
-            r.Name.overflowMode = TextOverflowModes.Ellipsis;
-            TabUi.Place(r.Name.rectTransform, 0, 1, 54, -30);
-            Image remove = TabUi.IconButton(go.transform, "Remove", Ui.Cross, 0, () =>
+            r.Remove = r.Ui.AddButton("REMOVE", 56, () =>
             {
                 if (r.Id == 0 || r.Kind != PlayerRowKind.Wingman) return;
                 string name = GameContext.NameOf(r.Id);
@@ -279,47 +277,36 @@ namespace NOPings.Game
                 Wingmen.Message(name + " is no longer your wingman.");
                 Changed();
             });
-            TabUi.Place(remove.rectTransform, 1, 1, -24, -4);
-            r.Remove = remove;
             // A teammate with the mod who is not a wingman yet: ask him from here, as Mod+Select on him does.
-            GameObject askBar = TabUi.ButtonBar(go.transform, "Ask", 20);
-            Destroy<LayoutElement>(askBar);
-            TabUi.Place((RectTransform)askBar.transform, 1, 1, -54, -4);
-            (Image bg, TextMeshProUGUI text) ask = TabUi.BarButton(askBar.transform, "ASK", 20, 12, () =>
+            r.Ask = r.Ui.AddButton("ASK", 56, () =>
             {
                 if (r.Id != 0 && r.Kind == PlayerRowKind.Teammate) Wingmen.Ask(r.Id);
                 Changed();
             });
-            TabUi.Highlight(ask, false);
-            r.Ask = askBar;
-            go.SetActive(false);
+            r.Ui.Go.SetActive(false);
             return r;
         }
 
         private static RequestRowUi RequestRowFor(Transform parent, int index)
         {
-            GameObject go = TabUi.Bar(parent, "Request row " + index, 26);
+            GameObject go = GameLook.HRow(parent, "Request row " + index, 26);
             var r = new RequestRowUi { Go = go };
             r.Text = Ui.Text(go.transform, "Text", 14, TextAlignmentOptions.MidlineLeft, outline: false);
             r.Text.overflowMode = TextOverflowModes.Ellipsis;
-            TabUi.Place(r.Text.rectTransform, 0, 0.56f, 8, 0);
-            GameObject buttons = TabUi.ButtonBar(go.transform, "Answer", 22);
-            Destroy<LayoutElement>(buttons);
-            TabUi.Place((RectTransform)buttons.transform, 0.56f, 1, 2, -2);
-            (Image bg, TextMeshProUGUI text) accept = TabUi.BarButton(buttons.transform, "ACCEPT", 20, 12, () =>
+            LayoutElement le = r.Text.gameObject.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = 0;
+            le.flexibleWidth = 3;
+            // Outlined buttons (Seb, 2026-12-20): accept green, decline red.
+            r.Accept = GameLook.Button(go.transform, "ACCEPT", 24, () =>
             {
                 if (r.Id != 0) Wingmen.Accept(r.Id);
                 Changed();
             });
-            (Image bg, TextMeshProUGUI text) decline = TabUi.BarButton(buttons.transform, "DECLINE", 20, 12, () =>
+            r.Decline = GameLook.Button(go.transform, "DECLINE", 24, () =>
             {
                 if (r.Id != 0) Wingmen.Decline(r.Id);
                 Changed();
             });
-            TabUi.Highlight(accept, true);
-            TabUi.Highlight(decline, false);
-            r.Accept = accept.bg.gameObject;
-            r.Decline = decline.bg.gameObject;
             go.SetActive(false);
             return r;
         }
@@ -343,49 +330,39 @@ namespace NOPings.Game
             Changed();
         }
 
+        /// <summary>Seb (2026-12-20): DELETE removes the current waypoint, if it is the player's own.</summary>
+        private static void DeleteClicked()
+        {
+            if (currentOwn != null && Waypoints.Delete(currentOwn)) Sounds.Play(PingSound.UnpingLast);
+            Changed();
+        }
+
         private static void RefreshClear()
         {
             (int done, int total) = Waypoints.OwnCounts();
             float now = Time.unscaledTime;
             ClearButtonMode mode = clear.Mode(done, total, now);
-            clearButton.text.text = clear.Label(done, total, now);
-            TabUi.Highlight(clearButton, mode == ClearButtonMode.ConfirmAll);
-            if (mode == ClearButtonMode.Disabled)
-            {
-                clearButton.bg.color = new Color(0, 0, 0, 0.25f);
-                clearButton.text.color = new Color(TabUi.OffColor.r, TabUi.OffColor.g, TabUi.OffColor.b, 0.6f);
-            }
-            else if (mode != ClearButtonMode.ConfirmAll) clearButton.text.color = Color.white;
-        }
-
-        private static void Destroy<T>(GameObject go) where T : Component
-        {
-            T c = go.GetComponent<T>();
-            if (c != null) Object.DestroyImmediate(c);
+            clearButton.Text = clear.Label(done, total, now).ToUpperInvariant();
+            // The game's clear button: red with something to clear, grey without; the armed "clear all" in the warning yellow.
+            clearButton.Paint(mode == ClearButtonMode.Disabled ? GameLook.Idle : mode == ClearButtonMode.ConfirmAll ? GameLook.Warning : GameLook.Alert);
+            deleteButton.Paint(currentOwn != null ? GameLook.Alert : GameLook.Idle);
         }
 
         private static void RefreshRoute()
         {
             bool imperial = TabUi.Imperial;
-            heightCaption.text = "Height of new waypoints (" + (imperial ? "ft" : "m") + ", GRD = ground)";
-            int chosen = WaypointHeights.Clamp(Plugin.WaypointHeight.Value);
-            for (int i = 0; i < heightButtons.Count; i++)
-            {
-                heightButtons[i].text.text = WaypointHeights.Label(i, imperial);
-                TabUi.Highlight(heightButtons[i], i == chosen);
-            }
-
             bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
             List<WaypointRow> rows = WaypointList.Rows(Waypoints.Listed(), Waypoints.Route, PingService.Self, GameContext.NameOf,
                 haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, TabUi.DistanceText,
                 a => WaypointHeights.ShortLabel(a, imperial) ?? TabUi.AltitudeText(a ?? 0),
                 p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); });
             while (waypointRows.Count < rows.Count) waypointRows.Add(WaypointRowFor(routeList.Content, waypointRows.Count));
+            Sprite waypointIcon = WaypointMap.WaypointSprite != null ? WaypointMap.WaypointSprite : Ui.Diamond;
             for (int i = 0; i < waypointRows.Count; i++)
             {
                 WaypointRowUi r = waypointRows[i];
                 bool used = i < rows.Count;
-                if (r.Go.activeSelf != used) r.Go.SetActive(used);
+                if (r.Ui.Go.activeSelf != used) r.Ui.Go.SetActive(used);
                 if (!used)
                 {
                     r.Waypoint = null;
@@ -395,28 +372,29 @@ namespace NOPings.Game
                 r.Waypoint = row.Waypoint;
                 Color owner = Wingmen.ColourOf(row.Waypoint.Sender);
                 Color text = row.Done || row.Hidden ? TabUi.OffColor : owner;
-                r.Name.text = row.Title;
-                r.Name.color = text;
-                r.Name.fontStyle = row.Current ? FontStyles.Bold : FontStyles.Normal;
-                r.Height.text = row.Height;
-                r.Height.color = text;
-                r.Range.text = row.Done ? "done" : row.Range;
-                r.Range.color = text;
-                r.Box.sprite = row.Hidden ? Ui.Box : Ui.BoxChecked;
-                r.Box.color = row.Hidden ? TabUi.OffColor : TabUi.OnColor;
-                r.Bg.color = row.Current ? new Color(TabUi.OnColor.r, TabUi.OnColor.g, TabUi.OnColor.b, 0.22f) : TabUi.BarColor;
-                if (r.Remove.gameObject.activeSelf != row.Own) r.Remove.gameObject.SetActive(row.Own);
+                r.Ui.Icon.sprite = row.Waypoint.Kind == PingKind.Follow ? Ui.Ring : waypointIcon;
+                r.Ui.Icon.preserveAspect = true;
+                // The current one: its icon in the game's colour for a selected friendly icon, the row tinted.
+                r.Ui.Icon.color = row.Current ? GameLook.Selected : text;
+                r.Ui.Name.text = row.Title;
+                r.Ui.Name.color = text;
+                r.Ui.Right.text = row.Height + " | " + (row.Done ? "done" : row.Range);
+                r.Ui.Right.color = text;
+                r.Ui.SetBox(!row.Hidden);
+                r.Ui.SetCurrent(row.Current);
             }
+            WaypointRow current = rows.Find(w => w.Current);
+            currentOwn = current != null && current.Own ? current.Waypoint : null;
             routeEmpty.gameObject.SetActive(rows.Count == 0);
             RefreshClear();
             routeList.Fit(rows.Count);
             // A new current waypoint (reached, clicked, placed) scrolls into view; otherwise the list stays where it was.
-            int current = rows.FindIndex(w => w.Current);
-            var key = current >= 0 ? (rows[current].Waypoint.Sender, rows[current].Waypoint.Id) : default;
+            int currentIndex = rows.FindIndex(w => w.Current);
+            var key = currentIndex >= 0 ? (rows[currentIndex].Waypoint.Sender, rows[currentIndex].Waypoint.Id) : default;
             if (key != revealed)
             {
                 revealed = key;
-                if (current >= 0) routeList.Reveal(current);
+                if (currentIndex >= 0) routeList.Reveal(currentIndex);
             }
         }
 
@@ -433,7 +411,7 @@ namespace NOPings.Game
             {
                 WingmanRowUi r = wingmanRows[i];
                 bool used = i < players.Count;
-                if (r.Go.activeSelf != used) r.Go.SetActive(used);
+                if (r.Ui.Go.activeSelf != used) r.Ui.Go.SetActive(used);
                 if (!used)
                 {
                     r.Id = 0;
@@ -444,14 +422,18 @@ namespace NOPings.Game
                 r.Kind = kind;
                 FriendEntry e = kind == PlayerRowKind.Wingman ? Wingmen.Book.Get(id) : null;
                 bool selected = e != null && e.Selected;
-                r.Name.text = kind == PlayerRowKind.You ? "You" : GameContext.NameOf(id) + (kind == PlayerRowKind.Teammate ? "  (not a wingman)" : "");
-                r.Name.color = kind == PlayerRowKind.Wingman && !selected || kind == PlayerRowKind.Teammate ? TabUi.OffColor : Color.white;
-                r.Box.enabled = kind == PlayerRowKind.Wingman;
-                r.Box.sprite = selected ? Ui.BoxChecked : Ui.Box;
-                r.Box.color = selected ? TabUi.OnColor : TabUi.OffColor;
-                r.Swatch.color = Wingmen.ColourOf(id);
-                if (r.Remove.gameObject.activeSelf != (kind == PlayerRowKind.Wingman)) r.Remove.gameObject.SetActive(kind == PlayerRowKind.Wingman);
-                if (r.Ask.activeSelf != (kind == PlayerRowKind.Teammate)) r.Ask.SetActive(kind == PlayerRowKind.Teammate);
+                r.Ui.Name.text = kind == PlayerRowKind.You ? "You" : GameContext.NameOf(id) + (kind == PlayerRowKind.Teammate ? "  (not a wingman)" : "");
+                r.Ui.Name.color = kind == PlayerRowKind.Wingman && !selected || kind == PlayerRowKind.Teammate ? TabUi.OffColor : Color.white;
+                r.Ui.Right.text = "";
+                r.Ui.ShowBox(kind == PlayerRowKind.Wingman);
+                r.Ui.SetBox(selected);
+                r.Ui.Icon.sprite = Ui.Swatch;
+                r.Ui.Icon.preserveAspect = true;
+                r.Ui.Icon.color = Wingmen.ColourOf(id);
+                if (r.Remove.Go.activeSelf != (kind == PlayerRowKind.Wingman)) r.Remove.Go.SetActive(kind == PlayerRowKind.Wingman);
+                if (r.Ask.Go.activeSelf != (kind == PlayerRowKind.Teammate)) r.Ask.Go.SetActive(kind == PlayerRowKind.Teammate);
+                r.Remove.Paint(GameLook.Alert);
+                r.Ask.Set(true);
             }
             int offline = Wingmen.Book.Friends.Count() - online.Count;
             wingmenEmpty.gameObject.SetActive(players.Count <= 1);
@@ -476,8 +458,10 @@ namespace NOPings.Game
                 r.Id = id;
                 r.Text.text = incoming ? GameContext.NameOf(id) + " asks" : "Waiting for " + GameContext.NameOf(id);
                 r.Text.color = incoming ? Color.white : TabUi.OffColor;
-                if (r.Accept.activeSelf != incoming) r.Accept.SetActive(incoming);
-                if (r.Decline.activeSelf != incoming) r.Decline.SetActive(incoming);
+                if (r.Accept.Go.activeSelf != incoming) r.Accept.Go.SetActive(incoming);
+                if (r.Decline.Go.activeSelf != incoming) r.Decline.Go.SetActive(incoming);
+                r.Accept.Paint(GameLook.On);
+                r.Decline.Paint(GameLook.Alert);
             }
         }
     }

@@ -22,8 +22,8 @@ namespace NOPings
         internal static ConfigEntry<string> PingBinding;
         internal static ConfigEntry<string> UnpingLastBinding;
         internal static ConfigEntry<string> ClearAllBinding;
-        internal static ConfigEntry<float> GroundLifetime;
-        internal static ConfigEntry<float> TargetLifetime;
+        /// <summary>One lifetime for ground pings and target designations (phase 7, Seb 2026-12-20).</summary>
+        internal static ConfigEntry<float> Lifetime;
         internal static ConfigEntry<int> MaxPerPlayer;
         internal static ConfigEntry<bool> ShowPlayerPings;
         internal static ConfigEntry<bool> ShowMissionTargets;
@@ -54,6 +54,30 @@ namespace NOPings
         private const string DefaultClearAll = "Mod+Cancel:hold";
         internal static ConfigEntry<bool> DebugOutput;
         internal static ConfigEntry<bool> RuntimeDump;
+        internal static ConfigEntry<bool> PanelDump;
+
+        /// <summary>
+        /// 0.6.0 (phase 7): the two lifetimes of 0.5.x become one, untouched old defaults get the new ones (30 s, 2 nm), and
+        /// at every start a value outside its set (the config file allows any) snaps to the nearest offered one.
+        /// </summary>
+        private void MigrateChoices()
+        {
+            if (ConfigVersion.Value < 5)
+            {
+                ConfigEntry<float> ground = Config.Bind("Pings", "GroundLifetime", (float)Core.PanelChoices.OldGroundLifetime, "Replaced by Lifetime.");
+                ConfigEntry<float> target = Config.Bind("Pings", "TargetLifetime", (float)Core.PanelChoices.OldTargetLifetime, "Replaced by Lifetime.");
+                Lifetime.Value = (float)Core.PanelChoices.MigrateLifetime(ground.Value, target.Value);
+                ArrivalRadius.Value = (float)Core.PanelChoices.MigrateArrivalRadius(ArrivalRadius.Value);
+                Config.Remove(ground.Definition);
+                Config.Remove(target.Definition);
+                ConfigVersion.Value = 5;
+                Log.LogInfo("Config 0.6.0: ping lifetime " + Lifetime.Value + " s (was ground " + ground.Value + " s, target " + target.Value +
+                            " s), arrival radius " + ArrivalRadius.Value + " m.");
+            }
+            Lifetime.Value = (float)Core.PanelChoices.Snap(Core.PanelChoices.Lifetimes, Lifetime.Value);
+            MaxPerPlayer.Value = Core.PanelChoices.MigratePingsPerPlayer(MaxPerPlayer.Value);
+            ArrivalRadius.Value = (float)Core.PanelChoices.Snap(Core.PanelChoices.ArrivalRadii, ArrivalRadius.Value);
+        }
 
         private void Awake()
         {
@@ -119,14 +143,13 @@ namespace NOPings
                 ConfigVersion.Value = 4;
             }
 
-            // Assumed defaults (2026-12-19), to be confirmed by Gerry and Seb.
-            GroundLifetime = Config.Bind("Pings", "GroundLifetime", (float)Core.PingLimits.DefaultGroundLifetime,
-                "Seconds a ground ping stays (5 to 3600). One lifetime for every ping you see, your own and other players' ones " +
-                "(Gerry, 2026-12-20); a change applies to the pings already there. The PNG tab's settings page offers 30 s to 10 min.");
-            TargetLifetime = Config.Bind("Pings", "TargetLifetime", (float)Core.PingLimits.DefaultTargetLifetime,
-                "Seconds a target designation stays unless removed or the target is destroyed (5 to 3600), for every ping you see.");
-            MaxPerPlayer = Config.Bind("Pings", "MaxPerPlayer", Core.PingLimits.DefaultMaxPerSender,
-                "Active pings per player (1 to 20); a new one removes that player's oldest.");
+            // Phase 7 (Seb, 2026-12-20): fixed value sets, chosen with segmented buttons on the PNG tab's settings page.
+            Lifetime = Config.Bind("Pings", "Lifetime", (float)Core.PanelChoices.DefaultLifetime,
+                "Seconds a ping stays: 15, 30, 60 or 300, for ground pings and target designations alike (a designation goes " +
+                "earlier when removed or the target is destroyed). One lifetime for every ping you see, your own and other " +
+                "players' ones (Gerry, 2026-12-20); a change applies to the pings already there. Other values snap to the nearest.");
+            MaxPerPlayer = Config.Bind("Pings", "MaxPerPlayer", Core.PanelChoices.DefaultPingsPerPlayer,
+                "Active pings per player: 1, 3, 5 or 10; a new one removes that player's oldest. Other values snap to the nearest.");
 
             ShowPlayerPings = Config.Bind("Display", "PlayerPings", true, "Show other players' pings (your own always show).");
             ShowMissionTargets = Config.Bind("Display", "MissionTargets", true, "Show mission targets from the server (needs a server with NO-Pings).");
@@ -163,7 +186,10 @@ namespace NOPings
                 "The height new waypoints get: 0 ground, 1-5 = 10k-50k ft (imperial) or 3k-15k m (metric). Set in the WP tab.");
             RouteLines = Config.Bind("Waypoints", "RouteLines", true, "Draws the lines between a route's waypoints on the map.");
             ArrivalRadius = Config.Bind("Waypoints", "ArrivalRadius", (float)Core.RouteState.DefaultArrivalRadius,
-                "Metres (horizontal, height ignored) within which the current waypoint counts as reached and the next becomes current.");
+                "Metres (horizontal, height ignored) within which the current waypoint counts as reached and the next becomes " +
+                "current: 926, 1852, 3704 or 5556 (0.5, 1, 2, 3 nm). Other values snap to the nearest.");
+
+            MigrateChoices();
 
             InGameControls = Config.Bind("Controls", "InGameControls", true,
                 "Adds the NO-Pings keys (Ping modifier, Ping, Unping last, Clear all pings) to the game's own controls settings. " +
@@ -180,6 +206,11 @@ namespace NOPings
             RuntimeDump = Config.Bind("Debug", "RuntimeDump", false,
                 "Once per game start, when the map is first maximized: writes the map's UI layout, its side panels, the faction " +
                 "colours and the mouse bindings to BepInEx/NO-Pings-dump.txt, plus a screenshot NO-Pings-map.png (phase 0).");
+            PanelDump = Config.Bind("Debug", "PanelDump", true,
+                "Once per game start, two seconds after the map's side panels with the PNG and WP tabs are first built: writes the " +
+                "game's TGT, MAP and HUD screens, the TGT row and button prefabs and the two NO-Pings panels (hierarchy, sizes, " +
+                "layout, sprites, fonts, colours, theme styles) to BepInEx/NO-Pings-panels.txt, for checking the panels' look " +
+                "(phase 7). On by default while the look is being tuned.");
 
             foreach (ConfigEntry<string> b in new[] { PingBinding, UnpingLastBinding, ClearAllBinding, WaypointBinding })
                 b.SettingChanged += (_, __) =>
@@ -192,8 +223,7 @@ namespace NOPings
                 Game.PingService.ApplyConfig();
                 Game.SettingsTab.Refresh();
             };
-            GroundLifetime.SettingChanged += apply;
-            TargetLifetime.SettingChanged += apply;
+            Lifetime.SettingChanged += apply;
             MaxPerPlayer.SettingChanged += apply;
             foreach (ConfigEntry<bool> d in new[] { ShowPlayerPings, ShowMissionTargets, ShowAcceptedRequests, ShowObjectives })
                 d.SettingChanged += apply;

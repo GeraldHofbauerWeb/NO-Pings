@@ -467,6 +467,54 @@ checkmark as the selection).
 4. **Ping list:** no selection box; shape, kind and sender, distance and time; a click centres the map, own pings keep
    their delete control.
 
+### Built (0.6.0, 2026-12-21, without a runtime dump first)
+
+Nobody could drive the game, so 0.6.0 finds the game's pieces at run time by type and field (0.35 IL), never by child
+name, and every element falls back to the TabUi look of 0.5.x when its piece is missing or fails to copy. The log says
+once per element which way it went (`Panels: <element>: ...`). `GameLook` holds the pieces:
+
+| Element | Game piece (first found wins) | Fallback |
+|---|---|---|
+| Title "NO-PINGS" / "WAYPOINTS" | the topmost text of the copied screen (HUD for PNG, TGT for WP) that sits under no Selectable, click handler or ScrollRect; centred, new text | the mod's label in the theme green |
+| Outlined buttons (page tabs, on/off switches, segmented rows, row buttons, accept/decline) | `TargetListSelector.toggleLaser` (the LASER button of the reference screenshot: `image` = the outline, `label`), then `toggleFollowHUD`, then `HUDOptions.listModes`, then `HUDOptions.buttonPrefab`, then `TargetListSelector.buttonPrefab` | the mod's bar buttons |
+| Red buttons (CLEAR MY PINGS, CLEAR WAYPOINTS, DELETE) | the TGT clear button: the smallest object holding `clearButtonImage` and `clearButtonLabel` | outlined buttons painted red |
+| Lists | the box around `TargetListSelector.container`: its ScrollRect, climbing past parents that only hold images (the outline), at most 3 levels; the copy's TGT rows removed, the scrollbar re-hooked | the mod's ScrollingList (0.4.4/0.5.1) with the copied scrollbar |
+| Rows | `TargetListSelector.unitPrefab` (`TargetListSelector_UnitItem`: `unitIcon`, `unitName`, `unitDist`; the missile and laser fields emptied) | the mod's bar rows; a row that needs the box (waypoints, wingmen) falls back whole when the box cannot be told |
+| Groups (MAP OPTIONS outline) | the buttons' outline sprite, sliced, in the theme green at 55 % | plain columns |
+
+The IL behind it:
+
+- **Colours:** on `ColorTheme.AllClear` (HUDOptions_ToggleButton sets `colorIsOn` from it in the default context), off
+  `colorIsOff` (#808080); the clear button `ColorTheme.Alert` with something to clear and `Color.gray` without
+  (TargetListSelector.AddItem/RemoveItem/Start); the reset button `ColorTheme.Warning`.
+- **The row's selection box:** `TargetListSelector_UnitItem.ToggleSelect()` has no caller in code; it is a stored
+  listener of a Selectable in the row prefab, and it only deselects the row's unit (CombatHUD.DeSelectUnit or
+  DynamicMap.DeselectIcon). Every TGT row is a selected target, so the box is always checked; the item script handles no
+  click itself. Which sprite the checkmark is cannot be read from the IL. 0.6.0 takes the Selectable whose stored
+  listener calls `ToggleSelect`: a Toggle gives the box (`targetGraphic`) and the check (`graphic`, detached in the copy
+  so the Toggle cannot fade it); a Button on a child gives the box (its `targetGraphic`) and the first other image below
+  it as the check; a Button on the row itself means no box of its own. Without a check image the box colour shows the
+  state (green or dim grey).
+- **The TGT list highlights no row.** The current waypoint gets a faint green tint, a bold name and its icon in
+  `MapIconFriendlySelected`, the map's colour for a selected friendly icon.
+- **Theme appliers** (`StyleApplier<T>.Start` subscribes `Apply` to `ThemeManager.ThemeGroupChanged`) re-colour their
+  graphic on every theme change. The copies keep them, the MfdTabs frame too now, so fonts and colours follow every
+  theme. The panels register their own listener (owned by the screen, so SafeEvent drops it with the screen) that only
+  sets a flag; the next tick puts the state colours back, after every applier.
+- **Copies** are made under an inactive holder; every game script except the appliers is removed, every stored
+  listener emptied (Button, Toggle, Scrollbar, Slider, ScrollRect, EventTrigger), and a Selectable left inside a copy
+  gets the copy's click (Unity sends the click to the nearest handler above the hit).
+- **Panel dump:** two seconds after the side panels with the mod's tabs are first built in a game start,
+  `BepInEx/NO-Pings-panels.txt` (`Debug.PanelDump`, on by default in 0.6.x): the theme's colours, the TGT, MAP and HUD
+  screens, the TGT row and button prefabs, the HUD button prefab and both NO-Pings panels, each object with anchors,
+  rect, layout settings, sprites (with borders), fonts and sizes, colours, appliers with their style labels, stored
+  listeners and the game scripts' references. The log line "Panel dump written to BepInEx/NO-Pings-panels.txt" says it
+  is there.
+- **Value sets** (`Core.PanelChoices`): one `Pings.Lifetime` for ground pings and target designations (15, 30, 60, 300 s;
+  30 s); `Pings.MaxPerPlayer` 1, 3, 5, 10 (5); `Waypoints.ArrivalRadius` 926, 1852, 3704, 5556 m (0.5 to 3 nm; 2 nm),
+  labelled in km with one decimal under metric units. ConfigVersion 5 migrates once (decisions 60 to 62); at every start
+  a value outside its set snaps to the nearest, on a tie to the smaller.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -481,8 +529,8 @@ checkmark as the selection).
    - PingApi, web map layer, rules text.
 5. Colours in the game's accessibility settings (plan above, Seb 2026-12-20): open decisions and Seb's defaults first.
 6. Wingmen first, tidier panels (Seb 2026-12-20): built 2026-12-20 as 0.5.0 (see above), in-game test open.
-7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-20): built from the game's TGT, MAP and HUD
-   pieces after a runtime dump; four open questions for Seb first.
+7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-20): built 2026-12-21 as 0.6.0 from the
+   game's TGT and HUD pieces found by type and field, with the panel dump for the in-game check (open).
 
 ## Decisions
 
@@ -497,7 +545,7 @@ checkmark as the selection).
 | 6b | Player pings to the commander: early tick, `/ffe pinged` | Seb 2026-12-20: neither. Player pings are for players talking to players only; the commander never sees them or is told about them, it only gives pings to players. (Reverses the 2026-12-19 wish that Claude sees player pings and the ping chat lines live in NO-Commander 0.20.0; to be removed there once Gerry confirms.) |
 | 7 | Pings in the round log and AARs | Seb 2026-12-20: no |
 | 8 | Bindings | `Alt+Select` = ping, `Alt+Cancel` = unping last, `Alt+Cancel:hold` = clear all; game action, key or mouse button, all customizable (Gerry); several per action since decision 14 |
-| 9 | Ping lifetimes and cap | Assumed defaults: ground 90 s, target 300 s, 5 per player; adjustable on the PNG tab's settings page (decision 16). Open, Gerry and Seb confirm the defaults |
+| 9 | Ping lifetimes and cap | Assumed defaults: ground 90 s, target 300 s, 5 per player; adjustable on the PNG tab's settings page (decision 16). Settled by Seb in phase 7: one lifetime of 30 s, 5 per player (decisions 60, 61) |
 | 10 | Own pings with player pings off | Assumed: own pings still show. Open, Gerry and Seb confirm |
 | 11 | Designated target destroyed | Assumed: the designation goes on every client. Open, Gerry and Seb confirm |
 | 12 | Relay-only for player pings | Open: Steam's default (direct only between Steam friends, as far as known); forcing relays needs a global Steam setting that also affects the game's server link |
@@ -516,7 +564,7 @@ checkmark as the selection).
 | 25 | Disconnect and rejoin | A wingman who leaves drops out of the list and comes back with his check box as it was (kept per Steam ID in `Wingmen.List`) (Gerry, 2026-12-20) |
 | 26 | Measuring line | Deferred, low priority (Gerry, 2026-12-20) |
 | 27 | Waypoint names | WP1, WP2 ... per owner in placement order; a new one gets the highest number plus one, so numbering starts again at WP1 once all are deleted (Gerry asked for simple; this is the choice) |
-| 28 | Route | One current waypoint per route, the only one on the HUD; the map shows all. Reached within 1.5 km horizontally, height ignored (assumption; "Reached within" on the WP tab), the next becomes current; done ones stay, grey in the list, dimmed on the map; deleting the current one or clicking another moves the current; for a wingman's route the own aircraft decides (Gerry, 2026-12-20) |
+| 28 | Route | One current waypoint per route, the only one on the HUD; the map shows all. Reached within 2 nm horizontally since 0.6.0 (1.5 km before; decision 62), height ignored ("Reached within" on the WP tab), the next becomes current; done ones stay, grey in the list, dimmed on the map; deleting the current one or clicking another moves the current; for a wingman's route the own aircraft decides (Gerry, 2026-12-20) |
 | 29 | Units | All distances and heights in the player's unit setting with the game's own readings (`UnitConverter.DistanceReading`, `AltitudeReading`); one unit instead of "km / nm"; HUD label "WP1 - 2.1nm" (Gerry, 2026-12-20) |
 | 30 | Vanilla reuse | Map marker, route line and HUD markers are the game's own (copies and its objective markers), client-side only; the mission's objectives and the server are not touched (Gerry and Seb, 2026-12-20; see "Phases 2 and 3 as built") |
 | 31 | Stale contacts (superseded by 51) | An unobserved enemy fades from the game's hostile red through orange to a warm yellow `#FFD23F` (not the designation's `#FFEE2F`), from the moment it stops being observed, over 1 min by default (15 s to 5 min on the PNG settings page, "Fade unseen enemies", on by default); seen again, it is red at once; selected icons keep the game's colour; only units that can move fade (decision 38). Replaces the faction colours of 0.3.0, whose Primeva `#FFB800` read like the ping yellow; a player sees only red enemies and blue friends (Gerry, 2026-12-20, 0.3.4) |
@@ -548,3 +596,12 @@ checkmark as the selection).
 | 57 | Wingman colour and palette cyan | Both stay: the wingman colour `#00FFFF` and player palette colour 2 `#40FFFF`, despite their closeness; no palette change (Gerry, 2026-12-20) |
 | 58 | Wingman names on the HUD | A switch on the WP tab's Wingmen page, off by default: names under the wingmen's aircraft in the cockpit view while in view (Seb, 2026-12-20, 0.5.0) |
 | 59 | "?" rows in the TGT tab | A hostile row showing "?" (the game's 100 m test) takes the outdated colour on name and text; the game's colours come back with a grid (Seb, 2026-12-20, 0.5.0) |
+| 60 | One ping lifetime | `Pings.Lifetime` (15, 30, 60, 300 s; 30 s) for ground pings and target designations; `GroundLifetime` and `TargetLifetime` go. Migration: both still at the old defaults (90/300 s) gives 30 s, else the value the player changed (the ground ping's first), snapped (Seb, 2026-12-20; 0.6.0) |
+| 61 | Pings per player | 1, 3, 5, 10, default 5; other values snap to the nearest at every start, on a tie to the smaller (Seb, 2026-12-20; 0.6.0) |
+| 62 | Arrival radius | 0.5, 1, 2, 3 nm (926, 1852, 3704, 5556 m), default 2 nm; labels in km with one decimal under metric units; the old default 1.5 km becomes 2 nm, other values snap (Seb, 2026-12-20; 0.6.0) |
+| 63 | Server lifetimes | The server's `PingLimits` defaults (90 s ground, 300 s target) stay: the server only estimates a player ping's remaining time for NO-Commander and does not know the client's setting. Open for Seb: move them to 30 s (0.6.0) |
+| 64 | Deleting waypoints | No delete per row; DELETE in the clear button's style removes the current waypoint, own ones only (grey otherwise). Clear: red, the armed "clear all" in the warning yellow (`ColorTheme.Warning`, the RESET FILTER colour), grey without own waypoints (Seb, 2026-12-20; 0.6.0) |
+| 65 | Current waypoint | The TGT list highlights no row; the current waypoint gets a faint green tint, a bold name and its icon in `MapIconFriendlySelected` (0.6.0) |
+| 66 | Button template | The TGT tab's LASER button rather than `HUDOptions.buttonPrefab`: `SetTextIcon` swaps that prefab's image for a unit icon, so the stored prefab may be an icon layout; the HUD buttons and both prefabs are fallbacks (0.6.0) |
+| 67 | Panel dump | `Debug.PanelDump` on by default while the look is tuned (once per game start, a text file); off before a public release (0.6.0) |
+| 68 | Theme appliers on copies | Kept, the MfdTabs frame's too, so the panels follow every theme; the state colours come back on the next tick after a theme change (0.6.0) |

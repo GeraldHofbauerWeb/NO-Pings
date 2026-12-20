@@ -28,7 +28,7 @@ namespace NOPings.Game
         /// none of them is free (logged). Throws when the panel's layout is not what the mod knows.
         /// </summary>
         internal static MFDScreen Install(VirtualMFD mfd, bool right, int[] freeButtons, string shortName, Func<List<MFDScreen>, MFDScreen> findSource,
-            Action<Transform> build, string what)
+            Action<Transform, MFDScreen> build, string what)
         {
             List<MFDScreen> screens = right ? rightScreens(mfd) : leftScreens(mfd);
             List<Button> buttons = right ? rightButtons(mfd) : leftButtons(mfd);
@@ -66,7 +66,7 @@ namespace NOPings.Game
             StripGameScripts(clone, tab, what);
             Transform content = tab.displayPanel != null && tab.displayPanel.transform.IsChildOf(clone.transform) ? tab.displayPanel.transform : clone.transform;
             ClearContent(content);
-            build(content);
+            build(content, source);
 
             tab.aircraftOnly = false;
             tab.label = FindOnButton(source.label, sourceButton, button, tab.label, clone.transform);
@@ -114,13 +114,16 @@ namespace NOPings.Game
             return null;
         }
 
-        /// <summary>Removes every game script from the copy except its MFDScreen; Unity's UI components stay.</summary>
+        /// <summary>
+        /// Removes every game script from the copy except its MFDScreen and the theme appliers (phase 7: the frame follows a
+        /// theme change like the game's screens); Unity's UI components stay.
+        /// </summary>
         private static void StripGameScripts(GameObject clone, MFDScreen keep, string what)
         {
             System.Reflection.Assembly game = typeof(MFDScreen).Assembly;
             foreach (MonoBehaviour mb in clone.GetComponentsInChildren<MonoBehaviour>(true))
             {
-                if (mb == null || mb == keep || mb.GetType().Assembly != game) continue;
+                if (mb == null || mb == keep || mb.GetType().Assembly != game || mb is NuclearOption.UIStyleSystem.StyleApplierBase) continue;
                 try { Object.DestroyImmediate(mb); }
                 catch (Exception e) { Plugin.Log.LogWarning(what + ": could not remove " + mb.GetType().Name + ": " + e.Message); }
             }

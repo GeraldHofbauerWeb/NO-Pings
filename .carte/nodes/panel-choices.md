@@ -1,0 +1,21 @@
+---
+kind: class
+title: PanelChoices
+summary: Phase 7 value sets of the segmented rows (lifetime, pings per player, arrival radius), snapping and the 0.6.0 config migration.
+anchors:
+  - path: src/Core/PanelChoices.cs
+    symbol: PanelChoices
+    lines: [13, 80]
+    hash: sha256:26502f6280f9be38
+    quote: public static class PanelChoices
+tags: [core, phase-7]
+updated: 2026-12-20T23:07:09Z
+author: claude
+---
+
+## What (Seb, 2026-12-20)
+- Lifetime 15, 30, 60, 300 s (30 s), one for ground pings and target designations; labels 15S 30S 1M 5M.
+- Pings per player 1, 3, 5, 10 (5).
+- Arrival radius 0.5, 1, 2, 3 nm = 926, 1852, 3704, 5556 m (2 nm); labels "0.5NM" or, metric, "0.9KM" (one decimal).
+- `NearestIndex`/`Snap`: nearest value, on a tie the smaller; NaN gives the first.
+- `MigrateLifetime(ground, target)`: both at the old defaults (90/300 s) gives 30 s, else the changed one (ground first), snapped. `MigrateArrivalRadius`: the old 1500 m gives 2 nm, others snap.

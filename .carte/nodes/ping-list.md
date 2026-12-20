@@ -1,20 +1,15 @@
 ---
 kind: class
-title: PingList and Stepper
-summary: "Pure rules of the PNG tab: the ping list rows (newest first, kind, sender, distance, time left) and the settings steppers."
+title: PingList
+summary: "Pure rules of the PNG tab's ping list: rows newest first, kind, sender, distance, time left."
 anchors:
   - path: src/Core/PingList.cs
     symbol: PingList
     lines: [24, 80]
     hash: sha256:9b27998229ff3116
     quote: public static class PingList
-  - path: src/Core/PingList.cs
-    symbol: Stepper
-    lines: [83, 126]
-    hash: sha256:8ae7df2faf1d378e
-    quote: public static class Stepper
 tags: [core]
-updated: 2026-12-20T22:03:12Z
+updated: 2026-12-20T23:07:18Z
 author: claude
 ---
 
@@ -29,3 +24,6 @@ author: claude
 **0.4.0:** server ping rows: kind label from the source (Mission target, Request, Objective), the label as sender, no time left when they have no TTL.
 
 **0.4.4:** the fade durations are gone with the fade (outdated contacts take one colour).
+
+## 0.6.0
+The arrow `Stepper` is gone with the arrows; the panels' value sets are [PanelChoices](../nodes/panel-choices.md).

@@ -26,7 +26,7 @@ namespace NOPings.Game
         internal static void ApplyConfig()
         {
             // One lifetime per kind for all pings, own ones included; a change applies to the pings already there.
-            foreach (Ping p in Book.ApplyLimits(new PingLimits(Plugin.GroundLifetime.Value, Plugin.TargetLifetime.Value, Plugin.MaxPerPlayer.Value)))
+            foreach (Ping p in Book.ApplyLimits(new PingLimits(Plugin.Lifetime.Value, Plugin.Lifetime.Value, Plugin.MaxPerPlayer.Value)))
                 Plugin.Debug("dropped by the lower cap: " + p);
             Display.PlayerPings = Plugin.ShowPlayerPings.Value;
             Display.MissionTargets = Plugin.ShowMissionTargets.Value;

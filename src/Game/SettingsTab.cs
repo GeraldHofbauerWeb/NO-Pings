@@ -13,8 +13,10 @@ namespace NOPings.Game
     // bottom-right and 4th right buttons stay free for the game; the WP pane takes the 4th right one (WaypointTab).
     // Two pages (Gerry, 2026-12-20): "Pings", shown whenever the screen opens, lists the active pings (kind, sender,
     // distance, time left; a click centres the map on it with DynamicMap.SetMapTarget, as the game's own objective and
-    // unit group lists do; own pings have a remove button); "Settings" holds what shows, the fade of unseen enemies and
-    // its time, the lifetimes, the pings per player and the sounds. The keys are in the game's controls settings (RewiredActions).
+    // unit group lists do; own pings have a delete button); "Settings" holds what shows, the fade of unseen enemies, the
+    // lifetime, the pings per player and the sounds. The keys are in the game's controls settings (RewiredActions).
+    // Phase 7 (Seb, 2026-12-20): built from the game's pieces (GameLook): the HUD screen's title, outlined buttons, MAP
+    // OPTIONS rows, the TGT list and rows (no selection box here), the CLEAR TARGETS button.
     internal static class SettingsTab
     {
         private const string ShortName = "PNG";
@@ -31,21 +33,24 @@ namespace NOPings.Game
         private static TextMeshProUGUI statusText, emptyText;
         private static TabUi.ScrollList pingList;
         private static GameObject pingsPage, settingsPage;
-        private static (Image bg, TextMeshProUGUI text) pingsTab, settingsTab;
+        private static GameLook.LookButton pingsTab, settingsTab, clearButton;
         private static bool showingPings = true;
         private static bool wasActive;
+        private static bool themeChanged;
         private static int listedRevision = -1;
         private static float nextListRefresh;
+        private static float rowHeight;
         private static readonly List<PingListRow> rows = new List<PingListRow>();
 
         private sealed class PingListRow
         {
-            public GameObject Go;
-            public Image Shape;
-            public TextMeshProUGUI Who, Distance, Left;
-            public GameObject Remove;
+            public GameLook.LookRow Ui;
+            public GameLook.LookButton Remove;
             public NOPings.Core.Ping Ping;
         }
+
+        /// <summary>The PNG screen, for the panel dump; null until installed.</summary>
+        internal static MFDScreen Screen => screen;
 
         [HarmonyPatch(typeof(VirtualMFD), "Start")]
         internal static class StartPatch
@@ -54,6 +59,7 @@ namespace NOPings.Game
             {
                 TryInstall(__instance);
                 WaypointTab.TryInstall(__instance);
+                RuntimeDump.PanelsBuilt();
             }
         }
 
@@ -61,6 +67,14 @@ namespace NOPings.Game
         internal static void Tick()
         {
             bool active = screen != null && screen.isActive;
+            if (themeChanged && screen != null)
+            {
+                // A theme change: the copies' appliers have painted in the game's colours; put the states back.
+                themeChanged = false;
+                TabUi.HarvestColors();
+                listedRevision = -1;
+                Refresh();
+            }
             if (active && !wasActive)
             {
                 // The Pings page whenever the screen opens.
@@ -79,7 +93,11 @@ namespace NOPings.Game
             if (screen == null && !failed && DynamicMap.mapMaximized)
             {
                 VirtualMFD mfd = Object.FindObjectOfType<VirtualMFD>();
-                if (mfd != null) TryInstall(mfd);
+                if (mfd != null)
+                {
+                    TryInstall(mfd);
+                    RuntimeDump.PanelsBuilt();
+                }
             }
             if (active) Refresh();
         }
@@ -87,13 +105,16 @@ namespace NOPings.Game
         internal static void Refresh()
         {
             foreach (Action a in refreshers) a();
+            if (pingsTab != null)
+            {
+                pingsTab.Set(showingPings);
+                settingsTab.Set(!showingPings);
+            }
             if (statusText != null)
             {
                 // Only pings: the waypoints have their own pane on the right (Gerry, 2026-12-20).
                 double now = PingService.Now;
-                int own = PingService.Self != 0
-                    ? PingService.Book.Of(PingService.Self).Count(p => p.Category == Core.PingCategory.Ping && !PingService.Book.IsExpired(p, now))
-                    : 0;
+                int own = OwnPings(now);
                 // Phase 6 (Seb): pings go to the wingmen unless "Pings to the whole team" is on; say where they go.
                 int wingmen = Wingmen.Online().Count(e => e.Selected);
                 string to = Plugin.ShareWithTeam.Value ? "Pings go to the whole team."
@@ -101,16 +122,21 @@ namespace NOPings.Game
                     : "Pings go to your wingmen; no wingman yet.";
                 statusText.text = "Your pings: " + own + "   Teammates with NO-Pings: " +
                                   (SteamTransport.Ready ? SteamTransport.ModdedCount.ToString() : "Steam off") + "\n" + to;
+                // The game's clear button: red while there is something to clear, grey without.
+                clearButton.Paint(own > 0 ? GameLook.Alert : GameLook.Idle);
             }
         }
+
+        private static int OwnPings(double now) =>
+            PingService.Self != 0
+                ? PingService.Book.Of(PingService.Self).Count(p => p.Category == Core.PingCategory.Ping && !PingService.Book.IsExpired(p, now))
+                : 0;
 
         private static void ShowPage(bool pings)
         {
             showingPings = pings;
             if (pingsPage != null) pingsPage.SetActive(pings);
             if (settingsPage != null) settingsPage.SetActive(!pings);
-            TabUi.Highlight(pingsTab, pings);
-            TabUi.Highlight(settingsTab, !pings);
             listedRevision = -1;
             Refresh();
         }
@@ -128,7 +154,7 @@ namespace NOPings.Game
             {
                 PingListRow r = rows[i];
                 bool used = i < list.Count;
-                if (r.Go.activeSelf != used) r.Go.SetActive(used);
+                if (r.Ui.Go.activeSelf != used) r.Ui.Go.SetActive(used);
                 if (!used)
                 {
                     r.Ping = null;
@@ -136,12 +162,17 @@ namespace NOPings.Game
                 }
                 NOPings.Core.PingRow row = list[i];
                 r.Ping = row.Ping;
-                r.Shape.sprite = Ui.ShapeFor(row.Ping.Kind);
-                r.Shape.color = Wingmen.ColourOf(row.Ping.Sender);
-                r.Who.text = row.KindLabel + "  " + row.Sender;
-                r.Distance.text = row.DistanceLabel;
-                r.Left.text = row.RemainingLabel;
-                if (r.Remove.activeSelf != row.Own) r.Remove.SetActive(row.Own);
+                Color colour = Wingmen.ColourOf(row.Ping.Sender);
+                r.Ui.Icon.sprite = Ui.ShapeFor(row.Ping.Kind);
+                r.Ui.Icon.preserveAspect = true;
+                r.Ui.Icon.color = colour;
+                // Seb (2026-12-20): shape, kind and sender, distance and time on the right, like a TGT row.
+                r.Ui.Name.text = row.KindLabel + " · " + row.Sender;
+                r.Ui.Name.color = colour;
+                r.Ui.Right.text = row.DistanceLabel + " | " + row.RemainingLabel;
+                r.Ui.Right.color = colour;
+                if (r.Remove.Go.activeSelf != row.Own) r.Remove.Go.SetActive(row.Own);
+                if (row.Own) r.Remove.Paint(GameLook.Alert);
             }
             emptyText.gameObject.SetActive(list.Count == 0);
             pingList.Fit(list.Count);
@@ -157,6 +188,7 @@ namespace NOPings.Game
                 else
                 {
                     installedOn = mfd;
+                    GameLook.WatchTheme(screen.gameObject, () => themeChanged = true);
                     Refresh();
                 }
             }
@@ -174,77 +206,74 @@ namespace NOPings.Game
             Refresh();
         }
 
-        private static void BuildContent(Transform content)
+        private static void BuildContent(Transform content, MFDScreen source)
         {
             refreshers.Clear();
             rows.Clear();
             GameObject root = TabUi.Root(content, "NO-Pings screen");
 
-            TabUi.Label(root.transform, "NO-PINGS", 22, 30);
-            GameObject bar = TabUi.ButtonBar(root.transform, "Tabs", 32);
-            pingsTab = TabUi.BarButton(bar.transform, "PINGS", 32, 15, () => ShowPage(pings: true));
-            settingsTab = TabUi.BarButton(bar.transform, "SETTINGS", 32, 15, () => ShowPage(pings: false));
+            GameLook.Title(root.transform, source, "NO-PINGS");
+            GameObject bar = GameLook.HRow(root.transform, "Pages", 28);
+            pingsTab = GameLook.Button(bar.transform, "PINGS", 28, () => ShowPage(pings: true));
+            settingsTab = GameLook.Button(bar.transform, "SETTINGS", 28, () => ShowPage(pings: false));
 
             // Pings page
             pingsPage = TabUi.Column(root.transform, "Pings page");
-            pingList = TabUi.ScrollingList(pingsPage.transform, "Ping list", VisibleRows, 28, 5);
+            rowHeight = GameLook.RowHeight(28);
+            pingList = GameLook.List(pingsPage.transform, "Ping list", VisibleRows, rowHeight, 5);
             emptyText = TabUi.Label(pingsPage.transform, "No active pings.", 15, 24);
             emptyText.color = TabUi.OffColor;
-            TabUi.Spacer(pingsPage.transform, 4);
-            TabUi.Row(pingsPage.transform, "Clear my pings", out _, () => { if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll); });
+            GameObject clearRow = GameLook.HRow(pingsPage.transform, "Clear", 34);
+            clearButton = GameLook.ClearStyle(clearRow.transform, "CLEAR MY PINGS", 34, () =>
+            {
+                if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
+                Refresh();
+            });
+            GameLook.Filler(clearRow.transform, 1);
             statusText = TabUi.Label(pingsPage.transform, "", 13, 34);
             statusText.color = TabUi.OffColor;
 
-            // Settings page
+            // Settings page: MAP OPTIONS rows in an outlined group (Seb, 2026-12-20).
             settingsPage = TabUi.Column(root.transform, "Settings page", 4);
-            TabUi.Label(settingsPage.transform, "Show", 15, 20).color = TabUi.OffColor;
-            TabUi.Toggle(settingsPage.transform, "Player pings", Plugin.ShowPlayerPings, refreshers, Changed);
-            TabUi.Toggle(settingsPage.transform, "Mission targets*", Plugin.ShowMissionTargets, refreshers, Changed);
-            TabUi.Toggle(settingsPage.transform, "Accepted requests*", Plugin.ShowAcceptedRequests, refreshers, Changed);
-            TabUi.Toggle(settingsPage.transform, "Objectives*", Plugin.ShowObjectives, refreshers, Changed);
-            TabUi.Label(settingsPage.transform, "* needs a server with NO-Pings (later)", 13, 18).color = TabUi.OffColor;
+            GameObject group = GameLook.Group(settingsPage.transform, "Settings group", refreshers);
+            GameLook.Switches(group.transform, "Show", new[] { ("PLAYER", Plugin.ShowPlayerPings), ("TARGETS*", Plugin.ShowMissionTargets) },
+                refreshers, Changed);
+            GameLook.Switches(group.transform, "", new[] { ("REQUESTS*", Plugin.ShowAcceptedRequests), ("OBJECTIVES*", Plugin.ShowObjectives) },
+                refreshers, Changed);
             // 0.3.11: the footnote belongs under the starred rows; the fade of unseen enemies follows it.
-            TabUi.Toggle(settingsPage.transform, "Mark outdated enemies", Plugin.StaleContacts, refreshers, Changed);
-            TabUi.Label(settingsPage.transform, "Lifetime (all pings, yours too)", 15, 20).color = TabUi.OffColor;
-            TabUi.Stepper(settingsPage.transform, "Ground ping", NOPings.Core.Stepper.Lifetimes, () => Plugin.GroundLifetime.Value,
-                v => Plugin.GroundLifetime.Value = (float)v, NOPings.Core.Stepper.Duration, refreshers, Changed);
-            TabUi.Stepper(settingsPage.transform, "Target designation", NOPings.Core.Stepper.Lifetimes, () => Plugin.TargetLifetime.Value,
-                v => Plugin.TargetLifetime.Value = (float)v, NOPings.Core.Stepper.Duration, refreshers, Changed);
-            TabUi.Stepper(settingsPage.transform, "Pings per player", NOPings.Core.Stepper.PingsPerPlayer, () => Plugin.MaxPerPlayer.Value,
-                v => Plugin.MaxPerPlayer.Value = (int)v, v => ((int)v).ToString(), refreshers, Changed);
-            TabUi.Toggle(settingsPage.transform, "Ping sounds", Plugin.PingSounds, refreshers, Changed);
+            TabUi.Label(group.transform, "* needs a server with NO-Pings (later)", 12, 16).color = TabUi.OffColor;
+            GameLook.Switches(group.transform, "Enemies", new[] { ("MARK OUTDATED", Plugin.StaleContacts) }, refreshers, Changed);
+            // One lifetime for ground pings and target designations (Seb, 2026-12-20).
+            GameLook.Choice(group.transform, "Lifetime", Core.PanelChoices.Lifetimes.Length, i => Core.PanelChoices.LifetimeLabels[i],
+                () => Core.PanelChoices.NearestIndex(Core.PanelChoices.Lifetimes, Plugin.Lifetime.Value),
+                i => Plugin.Lifetime.Value = (float)Core.PanelChoices.Lifetimes[i], refreshers, Changed);
+            GameLook.Choice(group.transform, "Per player", Core.PanelChoices.PingsPerPlayer.Length, i => Core.PanelChoices.PingsPerPlayerLabels[i],
+                () => Core.PanelChoices.NearestIndex(Core.PanelChoices.PingsPerPlayer, Plugin.MaxPerPlayer.Value),
+                i => Plugin.MaxPerPlayer.Value = (int)Core.PanelChoices.PingsPerPlayer[i], refreshers, Changed);
+            GameLook.Switches(group.transform, "Sound", new[] { ("PING SOUNDS", Plugin.PingSounds) }, refreshers, Changed);
+            TabUi.Label(settingsPage.transform, "Lifetime and pings per player apply to every ping you see, yours too.", 12, 18).color =
+                TabUi.OffColor;
             TabUi.Label(settingsPage.transform, "Keys: Controls > Edit bindings > NO-Pings. Hold the Ping modifier (Alt) with Select or a " +
                                                 "left click to ping, with Cancel to unping (hold: clear all), with a right click on the map for a waypoint.",
-                13, 50).color = TabUi.OffColor;
+                12, 48).color = TabUi.OffColor;
 
             showingPings = true;
             settingsPage.SetActive(false);
-            TabUi.Highlight(pingsTab, true);
-            TabUi.Highlight(settingsTab, false);
+            pingsTab.Set(true);
+            settingsTab.Set(false);
         }
 
         private static PingListRow PingRowUi(Transform parent, int index)
         {
-            GameObject go = TabUi.Bar(parent, "Ping row " + index, 28);
-            var r = new PingListRow { Go = go };
-            go.AddComponent<TabUi.ClickRow>().OnClick = () => CentreMapOn(r.Ping);
-            r.Shape = Ui.Image(go.transform, "Shape", Ui.Ring, new Vector2(16, 16));
-            r.Shape.preserveAspect = true;
-            TabUi.Place(r.Shape.rectTransform, 0, 0, 6, 22);
-            r.Who = Ui.Text(go.transform, "Who", 14, TextAlignmentOptions.MidlineLeft, outline: false);
-            TabUi.Place(r.Who.rectTransform, 0, 0.5f, 28, 0);
-            r.Who.overflowMode = TextOverflowModes.Ellipsis;
-            r.Distance = Ui.Text(go.transform, "Distance", 14, TextAlignmentOptions.MidlineRight, outline: false);
-            TabUi.Place(r.Distance.rectTransform, 0.5f, 0.78f, 0, 0);
-            r.Left = Ui.Text(go.transform, "Left", 14, TextAlignmentOptions.MidlineRight, outline: false);
-            TabUi.Place(r.Left.rectTransform, 0.78f, 1, 0, -30);
-            Image remove = TabUi.IconButton(go.transform, "Remove", Ui.Cross, 0, () =>
+            var r = new PingListRow();
+            // Seb (2026-12-20): no selection box in the ping list.
+            r.Ui = GameLook.Row(parent, "Ping row " + index, withBox: false, () => CentreMapOn(r.Ping), rowHeight);
+            r.Ui.Name.overflowMode = TextOverflowModes.Ellipsis;
+            r.Remove = r.Ui.AddButton("DEL", 36, () =>
             {
                 if (r.Ping != null && PingService.RemoveOwn(r.Ping.Id)) Sounds.Play(PingSound.UnpingLast);
             });
-            TabUi.Place(remove.rectTransform, 1, 1, -26, -4);
-            r.Remove = remove.gameObject;
-            go.SetActive(false);
+            r.Ui.Go.SetActive(false);
             return r;
         }
 

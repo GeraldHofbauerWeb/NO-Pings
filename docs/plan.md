@@ -515,6 +515,58 @@ The IL behind it:
   labelled in km with one decimal under metric units. ConfigVersion 5 migrates once (decisions 60 to 62); at every start
   a value outside its set snaps to the nearest, on a tie to the smaller.
 
+## Phase 8 (plan, Seb 2026-12-21): editing a waypoint
+
+Seb: selecting a waypoint in the list shows its height and arrival radius on the WP tab's buttons; pressing a button
+while it is selected changes that waypoint.
+
+### Today
+
+- **Height** is per waypoint already (`Ping.Altitude`, on the wire in the `W` line); the height row sets it for NEW
+  waypoints only.
+- **Arrival radius** is one value for all (`Plugin.ArrivalRadius`, the "Reached within" row), read in
+  `Waypoints` for the current waypoint's auto-complete.
+- **A row click** makes the waypoint current and centres the map. The book keys pings by (sender, id), so sending a
+  changed waypoint with the same id replaces it everywhere (`AddResult.Replaced`), on the wingmen's side and on the
+  server too.
+- **The wire decodes strictly:** a new field in the `W` line would make 0.4-0.6 clients drop the whole line.
+
+### Plan
+
+1. **Selection** (Core, tested): one selected waypoint or none, kept apart from "current". Clicking a row selects it;
+   clicking the selected row again clears the selection. Deleting or clearing the selected waypoint clears it, and so
+   does leaving the WP tab.
+2. **The buttons follow the selection:**
+   - no selection: the height and radius rows show and set the values for new waypoints, as today; the caption reads
+     "Height of new waypoints";
+   - a selection: both rows jump to the waypoint's own height and radius and the caption reads "WP3" (with the
+     owner's name for a wingman's);
+   - pressing a button changes that waypoint.
+3. **Height change:** a new `Ping` with the same id, number and position and the new height. It is re-sent over
+   Steam and the server path like a new waypoint, so wingmen and the HUD marker update, and the route lines too.
+4. **Radius per waypoint:** `RouteState` keeps a radius per waypoint (by sender and id), set to the config value at
+   placing; the config value becomes "radius for new waypoints". Auto-complete reads the current waypoint's own
+   radius.
+5. **Only own waypoints can be changed.** A wingman's selected waypoint shows its values with the buttons greyed
+   (read only).
+6. **Looks:**
+   - the selected row gets the game's selection look (outline or brighter row);
+   - the current one keeps its bold name and tinted icon;
+   - a waypoint can be both selected and current.
+7. **Tests:**
+   - Core: the selection rules, the per-waypoint radius in auto-complete, the replace-by-id for a changed height,
+     own-only editing;
+   - in the game: select, the buttons jump, change height and radius, a wingman sees the new height, deselect.
+
+### Open for Seb
+
+1. Does a row click still also make the waypoint current, or only select it (current then by double-click or a
+   SET CURRENT button)?
+2. Does DELETE delete the selected waypoint (falling back to the current one when nothing is selected)?
+3. Is the radius per waypoint shared with wingmen (a separate new line that older versions ignore), or only the
+   owner's?
+4. After placing a new waypoint: is it selected, or does the selection clear?
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -531,6 +583,8 @@ The IL behind it:
 6. Wingmen first, tidier panels (Seb 2026-12-20): built 2026-12-20 as 0.5.0 (see above), in-game test open.
 7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-20): built 2026-12-21 as 0.6.0 from the
    game's TGT and HUD pieces found by type and field, with the panel dump for the in-game check (open).
+8. Editing a waypoint (plan above, Seb 2026-12-21): select a row, the height and radius rows show and change it; four
+   open questions first.
 
 ## Decisions
 

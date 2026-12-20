@@ -568,6 +568,41 @@ while it is selected changes that waypoint.
    it; they keep using their own radius. The server path relays it like the waypoint and drops it with the waypoint.
 4. **After placing a new waypoint the selection clears**, so the buttons show the values for new waypoints again.
 
+## Phase 9 (plan, Seb 2026-12-21): retire "follow me"
+
+Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen goes.
+
+### Where it lives (0.6.1)
+
+- Input: `HoverPick` reports `HoverTarget.Self` for the own aircraft, `PingRules.KindFor` turns it into
+  `PingKind.Follow`, `PingInput` and `Waypoints` place or toggle the one follow waypoint ("Follow waypoint set for n
+  wingmen" / "removed").
+- Look and use: `WaypointList` ("Follow Seb" rows), `WaypointTab` (ring icon, the help line "On your aircraft: follow
+  me."), `WaypointHud` (a wingman's follow marker on the HUD), `PingPositions` (tracks the aircraft), `PingBook` (cap
+  of one), `Ping.Name`.
+- Wire: the `L` line (a waypoint with a unit, number 0, no height) in `PingWire`, sent to the selected wingmen and
+  copied to the server.
+- Server and API: `ServerModel` views and `PingApi.WaypointInfo.Follow` (NO-Commander no longer reads waypoints since
+  0.20.3).
+
+### Plan
+
+1. **Input:** the own aircraft is no ping target any more; a ping there behaves as on the ground below it (or does
+   nothing, see the open question). `HoverTarget.Self` stays in Core for that decision.
+2. **Remove** placing, toggling, the follow rows, the HUD marker, the tracking for `Follow`, the help line and the
+   messages; `PingKind.Follow` goes from the rules (kept only as long as the wire needs it, point 3).
+3. **Wire, mixed versions:** an `L` line from a 0.4-0.6 client still decodes (so the strict decoder logs no error) and
+   is then dropped: no row, no marker. The new version never sends `L`. On the first start, an own follow waypoint
+   left in the book is removed (and a removal sent).
+4. **Server:** the server half drops `L` copies too; `WaypointInfo.Follow` stays in PingApi v1, always false (no API
+   break).
+5. **Tests:** the rules (own aircraft no longer gives Follow), decoding an `L` line and dropping it, no follow row,
+   the server drops it; the old follow tests go.
+
+### Open for Seb
+
+1. A ping with the cursor on the own aircraft: a ground ping at that spot, or nothing?
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -586,6 +621,7 @@ while it is selected changes that waypoint.
    game's TGT and HUD pieces found by type and field, with the panel dump for the in-game check (open).
 8. Editing a waypoint (plan above, Seb 2026-12-21): select a row, the height and radius rows show and change it;
    SET CURRENT and DELETE act on the selection; the radius goes to wingmen in its own line. Answers in, ready to build.
+9. Retire "follow me" (plan above, Seb 2026-12-21): one open question.
 
 ## Decisions
 

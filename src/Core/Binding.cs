@@ -66,6 +66,14 @@ namespace NOPings.Core
 
         public int MouseButton => Kind == TriggerKind.Mouse ? int.Parse(Trigger.Substring(5)) : -1;
 
+        /// <summary>The same binding on a mouse button: the config fallback of a click action that is not in the game's
+        /// controls (Mod+NOPingsMapClick becomes Mod+Mouse0).</summary>
+        public Binding OnMouse(int button)
+        {
+            if (button < 0 || button > 6) throw new ArgumentOutOfRangeException(nameof(button));
+            return new Binding(Modifiers, TriggerKind.Mouse, "Mouse" + button, Hold);
+        }
+
         /// <summary>
         /// Parses "Alt+Select". <paramref name="isKeyName"/> tells keyboard keys apart from game actions (in the
         /// game: whether UnityEngine.KeyCode has that name). Returns null for an empty or malformed text.

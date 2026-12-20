@@ -25,7 +25,7 @@ namespace NOPings.Game
         private const int MaxMessagesPerFrame = 64;
 
         private static readonly PeerRoster roster = new PeerRoster();
-        private static readonly RateLimiter limiter = new RateLimiter(capacity: 20, perSecond: 5);
+        private static readonly RateLimiter limiter = new RateLimiter(capacity: 40, perSecond: 5);
         private static readonly IntPtr[] inbox = new IntPtr[16];
         private static readonly List<ulong> scratch = new List<ulong>();
         private static readonly List<ulong> left = new List<ulong>();
@@ -41,6 +41,11 @@ namespace NOPings.Game
 
         /// <summary>The teammates known to run NO-Pings, for the settings tab.</summary>
         internal static int ModdedCount => roster.Modded.Count;
+
+        /// <summary>The teammates known to run NO-Pings right now.</summary>
+        internal static List<ulong> ModdedPeers => roster.Modded;
+
+        internal static bool IsModded(ulong id) => roster.IsModded(id);
 
         internal static void Tick(double now)
         {
@@ -108,6 +113,20 @@ namespace NOPings.Game
         {
             if (!ready) return;
             foreach (ulong id in roster.Modded) Send(id, line);
+        }
+
+        /// <summary>Sends to one modded teammate (wingman messages, waypoints to one wingman).</summary>
+        internal static void SendTo(ulong id, string line)
+        {
+            if (!ready || !roster.IsModded(id)) return;
+            Send(id, line);
+        }
+
+        /// <summary>Sends to the given teammates, as far as they run the mod.</summary>
+        internal static void SendTo(IEnumerable<ulong> ids, string line)
+        {
+            if (!ready) return;
+            foreach (ulong id in ids) if (roster.IsModded(id)) Send(id, line);
         }
 
         /// <summary>Mission or side change: closes our channel with every peer and forgets them.</summary>
@@ -234,14 +253,15 @@ namespace NOPings.Game
                         if (!roster.IsTeammate(from)) RefreshRoster(now);
                         roster.OnHello(from);
                     }
-                    PingService.OnRemote(m);
+                    if (m.Type == WireType.FriendRequest || m.Type == WireType.FriendAnswer || m.Type == WireType.Unfriend) Wingmen.OnRemote(m);
+                    else PingService.OnRemote(m);
                     break;
             }
         }
 
         private static void SendOwnPings(ulong to)
         {
-            foreach (string line in PingService.OwnPingsForResend()) Send(to, line);
+            foreach (string line in PingService.OwnPingsFor(to)) Send(to, line);
         }
 
         private static void Send(ulong to, string line)

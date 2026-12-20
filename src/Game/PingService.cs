@@ -45,6 +45,8 @@ namespace NOPings.Game
                 missionKey = key;
                 Book.ClearAll();
                 PingPositions.Clear();
+                Waypoints.Clear();
+                WaypointHud.ClearLabels();
                 SteamTransport.Reset();
             }
             double now = Now;
@@ -55,23 +57,43 @@ namespace NOPings.Game
             }
         }
 
+        /// <summary>A fresh id for an own ping or waypoint.</summary>
+        internal static uint NextId()
+        {
+            uint id = nextId++;
+            if (nextId == 0) nextId = 1;
+            return id;
+        }
+
+        /// <summary>
+        /// Who gets an own entry (Core.ShareRules): pings the whole team while "Team" is on in the WP tab, else only the
+        /// selected wingmen; waypoints only ever the selected wingmen.
+        /// </summary>
+        internal static List<ulong> Receivers(PingCategory category) =>
+            ShareRules.Receivers(category, Plugin.ShareWithTeam.Value, SteamTransport.ModdedPeers, Wingmen.IsSelectedOnline);
+
         /// <summary>Places an own ping; true when it is in the book now.</summary>
         internal static bool PlaceOwn(PingKind kind, GlobalPosition at, uint unitId)
         {
             ulong self = Self;
             if (self == 0 || !PingRules.IsPing(kind)) return false;
-            var ping = new Ping(self, nextId++, kind, at.x, at.z, kind == PingKind.Target ? unitId : 0, Now);
-            if (nextId == 0) nextId = 1;
+            return AddOwn(new Ping(self, NextId(), kind, at.x, at.z, kind == PingKind.Target ? unitId : 0, Now));
+        }
+
+        /// <summary>Adds an own ping or waypoint and sends it to its receivers.</summary>
+        internal static bool AddOwn(Ping ping)
+        {
             AddResult result = Book.Add(ping, Now, out Ping dropped);
             Plugin.Debug("own " + ping + ": " + result + (dropped != null ? ", dropped " + dropped : ""));
             if (result != AddResult.Added && result != AddResult.Replaced) return false;
-            SteamTransport.Broadcast(PingWire.Encode(ping, Now));
+            List<ulong> to = Receivers(ping.Category);
+            SteamTransport.SendTo(to, PingWire.Encode(ping, Now));
             // Teammates apply their own cap, which may be larger: tell them which one went.
-            if (dropped != null) SteamTransport.Broadcast(PingWire.Remove(self, dropped.Id));
+            if (dropped != null) SteamTransport.SendTo(to, PingWire.Remove(ping.Sender, dropped.Id));
             return true;
         }
 
-        /// <summary>Removes the newest own ping; true when there was one.</summary>
+        /// <summary>Removes the newest own ping (not a waypoint); true when there was one.</summary>
         internal static bool UnpingLast()
         {
             ulong self = Self;
@@ -82,41 +104,45 @@ namespace NOPings.Game
                 return false;
             }
             Plugin.Debug("own ping removed: " + last);
+            // To every modded teammate: who got it may have changed with the Team switch since.
             SteamTransport.Broadcast(PingWire.Remove(self, last.Id));
             return true;
         }
 
-        /// <summary>Removes one own ping (the PNG tab's remove button); true when it was there.</summary>
+        /// <summary>Removes one own ping or waypoint (a list's remove button); true when it was there.</summary>
         internal static bool RemoveOwn(uint id)
         {
             ulong self = Self;
             if (self == 0 || !Book.Remove(self, id)) return false;
-            Plugin.Debug("own ping removed from the list: " + self + "/" + id);
+            Plugin.Debug("own entry removed from a list: " + self + "/" + id);
             SteamTransport.Broadcast(PingWire.Remove(self, id));
             return true;
         }
 
-        /// <summary>Removes all own pings; returns how many there were.</summary>
+        /// <summary>Removes all own pings (not the waypoints); returns how many there were.</summary>
         internal static int ClearOwn()
         {
             ulong self = Self;
             if (self == 0) return 0;
-            int n = Book.Clear(self);
+            int n = Book.Clear(self, PingCategory.Ping);
             Plugin.Debug("own pings cleared: " + n);
             SteamTransport.Broadcast(PingWire.Clear(self));
             return n;
         }
 
-        /// <summary>The own active pings, encoded for a teammate who just turned out to be modded.</summary>
-        internal static List<string> OwnPingsForResend()
+        /// <summary>The own active pings, encoded for a teammate who just turned out to be modded (if he gets pings).</summary>
+        internal static List<string> OwnPingsFor(ulong teammate)
         {
             var lines = new List<string>();
             ulong self = Self;
             if (self == 0) return lines;
             double now = Now;
+            bool pings = Plugin.ShareWithTeam.Value || Wingmen.IsSelectedOnline(teammate);
+            bool waypoints = Wingmen.IsSelectedOnline(teammate);
             foreach (Ping p in Book.Of(self))
             {
-                if (!Book.IsExpired(p, now)) lines.Add(PingWire.Encode(p, now));
+                if (Book.IsExpired(p, now)) continue;
+                if (p.Category == PingCategory.Ping ? pings : waypoints) lines.Add(PingWire.Encode(p, now));
             }
             return lines;
         }
@@ -131,11 +157,25 @@ namespace NOPings.Game
                     AddResult result = Book.Add(ping, Now, out Ping dropped);
                     Plugin.Debug("received " + ping + ": " + result + (dropped != null ? ", dropped " + dropped : ""));
                     break;
+                case WireType.Waypoint:
+                    // Waypoints only from wingmen (pairing is mutual, so we are his too).
+                    if (!ShareRules.AcceptWaypointFrom(m.Sender, Wingmen.Book))
+                    {
+                        Plugin.Debug("rejected waypoint from " + m.Sender + ": not a wingman");
+                        break;
+                    }
+                    Ping wp = m.ToPing(Now);
+                    AddResult wpResult = Book.Add(wp, Now, out Ping wpDropped);
+                    Plugin.Debug("received " + wp + ": " + wpResult + (wpDropped != null ? ", dropped " + wpDropped : ""));
+                    break;
                 case WireType.Remove:
                     Plugin.Debug("received remove " + m.Sender + "/" + m.Id + ": " + (Book.Remove(m.Sender, m.Id) ? "removed" : "not found"));
                     break;
                 case WireType.Clear:
-                    Plugin.Debug("received clear " + m.Sender + ": " + Book.Clear(m.Sender) + " removed");
+                    Plugin.Debug("received clear " + m.Sender + ": " + Book.Clear(m.Sender, PingCategory.Ping) + " removed");
+                    break;
+                case WireType.ClearWaypoints:
+                    Plugin.Debug("received clear waypoints " + m.Sender + ": " + Book.Clear(m.Sender, PingCategory.Waypoint) + " removed");
                     break;
             }
         }

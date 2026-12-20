@@ -24,7 +24,10 @@ namespace NOPings.Game
             Guard.Run("steam transport", () => SteamTransport.Tick(now));
             Guard.Run("controls", RewiredActions.Tick);
             Guard.Run("input", () => PingInput.Tick(now));
+            Guard.Run("wingmen", () => Wingmen.Tick(now));
+            Guard.Run("waypoints", () => Waypoints.Tick(now));
             Guard.Run("settings tab", SettingsTab.Tick);
+            Guard.Run("waypoint tab", WaypointTab.Tick);
             Guard.Run("runtime dump", () => RuntimeDump.Tick(this));
         }
     }
@@ -37,6 +40,7 @@ namespace NOPings.Game
         {
             double now = PingService.Now;
             Guard.Run("map layer", () => MapLayer.LateTick(now));
+            Guard.Run("waypoint map", () => WaypointMap.LateTick(now));
             Guard.Run("cockpit overlay", () => CockpitOverlay.LateTick(now));
         }
     }

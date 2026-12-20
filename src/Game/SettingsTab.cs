@@ -330,6 +330,9 @@ namespace NOPings.Game
             h.childForceExpandHeight = true;
             LayoutElement barSize = bar.AddComponent<LayoutElement>();
             barSize.minHeight = barSize.preferredHeight = 32;
+            // A group that force-expands its children reports itself as flexible to the column around it; without a
+            // flexible height of 0 here the bar took all the free height of the screen (0.2.3, Gerry's screenshot).
+            barSize.flexibleHeight = 0;
             pingsTab = TabButton(bar.transform, "PINGS", () => ShowPage(pings: true));
             settingsTab = TabButton(bar.transform, "SETTINGS", () => ShowPage(pings: false));
 
@@ -413,6 +416,7 @@ namespace NOPings.Game
             var le = go.AddComponent<LayoutElement>();
             le.minHeight = le.preferredHeight = 32;
             le.flexibleWidth = 1;
+            le.flexibleHeight = 0;
             go.AddComponent<ClickRow>().OnClick = onClick;
             TextMeshProUGUI label = Ui.Text(go.transform, "Text", 15, TextAlignmentOptions.Center, outline: false);
             label.text = text;

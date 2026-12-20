@@ -62,15 +62,22 @@ namespace NOPings.Game
         {
             private static void Postfix(UnitMapIcon __instance)
             {
-                TrackingInfo info = trackingInfo(__instance);
-                if (info == null) return;
-                bool observed;
-                try { observed = info.Observed(); }
-                catch { return; }
-                Seen s = seen.GetOrCreateValue(__instance);
-                if (s.Observed == observed) return;
-                s.Observed = observed;
-                if (__instance.unit != null) __instance.UpdateColor();
+                try
+                {
+                    TrackingInfo info = trackingInfo(__instance);
+                    if (info == null) return;
+                    bool observed = info.Observed();
+                    Seen s = seen.GetOrCreateValue(__instance);
+                    if (s.Observed == observed) return;
+                    s.Observed = observed;
+                    if (__instance.unit != null) __instance.UpdateColor();
+                }
+                catch (Exception e)
+                {
+                    if (warned) return;
+                    warned = true;
+                    Plugin.Log.LogWarning("Stale contacts: repaint failed, left as the game has it: " + e.Message);
+                }
             }
         }
 

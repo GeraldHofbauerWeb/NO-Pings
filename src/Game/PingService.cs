@@ -87,9 +87,16 @@ namespace NOPings.Game
             Plugin.Debug("own " + ping + ": " + result + (dropped != null ? ", dropped " + dropped : ""));
             if (result != AddResult.Added && result != AddResult.Replaced) return false;
             List<ulong> to = Receivers(ping.Category);
-            SteamTransport.SendTo(to, PingWire.Encode(ping, Now));
+            string line = PingWire.Encode(ping, Now);
+            SteamTransport.SendTo(to, line);
+            // A copy for a server that runs NO-Pings (phase 4), once it has said hello.
+            ServerClient.Copy(line);
             // Teammates apply their own cap, which may be larger: tell them which one went.
-            if (dropped != null) SteamTransport.SendTo(to, PingWire.Remove(ping.Sender, dropped.Id));
+            if (dropped != null)
+            {
+                SteamTransport.SendTo(to, PingWire.Remove(ping.Sender, dropped.Id));
+                ServerClient.Copy(PingWire.Remove(ping.Sender, dropped.Id));
+            }
             return true;
         }
 
@@ -106,6 +113,7 @@ namespace NOPings.Game
             Plugin.Debug("own ping removed: " + last);
             // To every modded teammate: who got it may have changed with the Team switch since.
             SteamTransport.Broadcast(PingWire.Remove(self, last.Id));
+            ServerClient.Copy(PingWire.Remove(self, last.Id));
             return true;
         }
 
@@ -116,6 +124,7 @@ namespace NOPings.Game
             if (self == 0 || !Book.Remove(self, id)) return false;
             Plugin.Debug("own entry removed from a list: " + self + "/" + id);
             SteamTransport.Broadcast(PingWire.Remove(self, id));
+            ServerClient.Copy(PingWire.Remove(self, id));
             return true;
         }
 
@@ -127,6 +136,7 @@ namespace NOPings.Game
             int n = Book.Clear(self, PingCategory.Ping);
             Plugin.Debug("own pings cleared: " + n);
             SteamTransport.Broadcast(PingWire.Clear(self));
+            ServerClient.Copy(PingWire.Clear(self));
             return n;
         }
 
@@ -154,6 +164,7 @@ namespace NOPings.Game
             {
                 case WireType.Ping:
                     Ping ping = m.ToPing(Now);
+                    if (ServerClient.Tombstones.IsStale(ping, Now)) break;
                     AddResult result = Book.Add(ping, Now, out Ping dropped);
                     Plugin.Debug("received " + ping + ": " + result + (dropped != null ? ", dropped " + dropped : ""));
                     break;
@@ -169,9 +180,12 @@ namespace NOPings.Game
                     Plugin.Debug("received " + wp + ": " + wpResult + (wpDropped != null ? ", dropped " + wpDropped : ""));
                     break;
                 case WireType.Remove:
+                    // Remembered, so a late copy relayed by the server does not bring it back.
+                    ServerClient.Tombstones.Removed(m.Sender, m.Id, Now);
                     Plugin.Debug("received remove " + m.Sender + "/" + m.Id + ": " + (Book.Remove(m.Sender, m.Id) ? "removed" : "not found"));
                     break;
                 case WireType.Clear:
+                    ServerClient.Tombstones.Cleared(m.Sender, Now);
                     Plugin.Debug("received clear " + m.Sender + ": " + Book.Clear(m.Sender, PingCategory.Ping) + " removed");
                     break;
                 case WireType.ClearWaypoints:

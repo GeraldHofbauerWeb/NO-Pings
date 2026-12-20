@@ -75,6 +75,9 @@ namespace NOPings.Game
         /// <summary>A player's colour as this client shows it (own colour too).</summary>
         internal static Color ColourOf(ulong id)
         {
+            // The server's markers (phase 4): the HUD's objective green, apart from the player palette.
+            if (id == PingRules.ServerSender)
+                return PlayerColours.TryParse(ServerViews.ServerColour, out (byte r, byte g, byte b) s) ? new Color32(s.r, s.g, s.b, 255) : Color.green;
             return PlayerColours.TryParse(Colours.Of(id), out (byte r, byte g, byte b) c) ? new Color32(c.r, c.g, c.b, 255) : Color.white;
         }
 

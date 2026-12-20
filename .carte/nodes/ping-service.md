@@ -5,11 +5,11 @@ summary: "The client's pings: the book, own ping ids, placing and removing own p
 anchors:
   - path: src/Game/PingService.cs
     symbol: PingService
-    lines: [11, 199]
-    hash: sha256:05e84b04163781e2
+    lines: [11, 213]
+    hash: sha256:e4f7c3ecf83fa3a6
     quote: internal static class PingService
 tags: [client]
-updated: 2026-12-20T01:31:38Z
+updated: 2026-12-20T03:39:40Z
 author: claude
 ---
 
@@ -25,3 +25,5 @@ author: claude
 **0.2.2:** `RemoveOwn(id)` removes one own ping from the PNG list and tells the teammates; `ApplyConfig` hands the limits to `PingBook.ApplyLimits`, so lifetimes and cap apply to the pings already there.
 
 **0.3.0:** `Receivers(category)` by [ShareRules](../nodes/wingman-store.md): pings to the team while "Team" is on, else to the selected wingmen; waypoints only to the selected wingmen. Waypoints are accepted only from wingmen; `X` clears a sender's waypoints; Clear clears pings only. A resend after a hello carries what that teammate may get.
+
+**0.4.0:** own pings, removals and clears also go to a linked server (`ServerClient.Copy`); Steam removals and clears feed the tombstones; server pings live in the book under `PingRules.ServerSender`.

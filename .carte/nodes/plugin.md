@@ -5,16 +5,16 @@ summary: "BepInEx entry point: config (bindings, lifetimes, display, debug), Har
 anchors:
   - path: src/Plugin.cs
     symbol: Plugin
-    lines: [15, 212]
-    hash: sha256:37c15d757681b532
+    lines: [16, 226]
+    hash: sha256:d2fd4fdc39ba8ce1
     quote: "public class Plugin : BaseUnityPlugin"
   - path: src/Game/Drivers.cs
     symbol: EarlyDriver
-    lines: [10, 34]
-    hash: sha256:196549687514579e
+    lines: [10, 38]
+    hash: sha256:a68cf98b88bcba7f
     quote: "internal sealed class EarlyDriver : MonoBehaviour"
 tags: [entry]
-updated: 2026-12-20T02:51:38Z
+updated: 2026-12-20T03:39:40Z
 author: claude
 ---
 
@@ -47,3 +47,5 @@ Running input early lets a binding own a press before the game's scripts read th
 **0.3.6:** `Colours.Players` (picked player colours, own included).
 
 **0.3.7:** `Map.WingmanInfo` (on); the drivers also run the MAP-tab toggle and the wingman info.
+
+**0.4.0:** no `BepInProcess` filter (the Linux dedicated server is another process); `Headless` (batch mode): no patches, no client parts, only the server half.

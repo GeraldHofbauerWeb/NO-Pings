@@ -1,21 +1,26 @@
 ---
 kind: service
-title: Server transport
-summary: "Planned: server pings from the commander out to clients, and copies of player pings in to the server."
-tags: [planned, network]
-updated: 2026-12-19T21:39:01Z
+title: Server path (ServerHub)
+summary: "The server half: one Mirage string message; the server says hello first, linked clients send copies of their own marks, the server keeps them per team, sends the commander's server pings and relays team pings."
+anchors:
+  - path: src/Server/ServerHub.cs
+    symbol: ServerHub
+    lines: [25, 340]
+    hash: sha256:f70c886a9613165d
+    quote: internal static class ServerHub
+  - path: src/Server/MirageLine.cs
+    symbol: MirageLine
+    lines: [18, 55]
+    hash: sha256:b899d98cda49e9ea
+    quote: internal static class MirageLine
+tags: [server, network]
+updated: 2026-12-20T03:39:40Z
 author: claude
 ---
 
-## What (planned, phase 4)
-It runs only on a server that runs NO-Pings, over one Mirage string message type.
-- **Out:** server pings from the Claude commander (mission targets, objectives, accepted requests), sent to each team's modded clients.
-- **In:** a copy of every player ping, so the commander and the web map see them.
-
-## How
-- The server says hello first; a client sends nothing before that.
-- The message is registered without the weaver: `Writer<T>`/`Reader<T>` plus `MessagePacker.RegisterMessage`.
-- Payloads stay under about 1100 characters.
-
-## Why
-Gerry's split into server pings and player pings. A vanilla server answers an unknown message with `SetError`, then a kick, then "Error Auto Ban", hence: never send first.
+## What (0.4.0, verified in the 0.35 IL)
+- **Carrier:** [MirageLine](../nodes/server-model.md): `NOPingsLine` with a hand-set serializer (`Writer<T>.Write`/`Reader<T>.Read`), `MessagePacker.RegisterMessage<T>()` (id clash -> off). Handler on `NetworkServer.MessageHandler` (authenticated only), sends with `INetworkPlayer.Send`; the player via `PlayerHelper.TryGetPlayer`, his team from `Player.HQ`.
+- **Hello:** to every authenticated connection after 0, 2, 5, 15, 45 s until answered (`ServerPeers`). Vanilla clients only log it: `NetworkClient.Connect` gives its server connection no error limit, so `SetError` does nothing there.
+- **In:** copies (`ServerCopies`), sender checked against the connection's player, 120-line burst per connection; a side change drops his copies and resyncs him, a new mission clears all.
+- **Out:** server pings (`ServerPings`) to the team's linked clients; team pings of team-sharing senders relayed to their teammates; the team's full state on the hello's answer.
+- Runs on dedicated servers (headless) and hosts; PingApi is its face.

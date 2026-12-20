@@ -208,6 +208,37 @@ are not affected.
   config falls back to Mouse0 and Mouse1. Rewired allows the game's Fire on the same button; the mod's actions act
   only with the modifier held on the map.
 
+## Phase 4 as built (0.4.0, 2026-12-20): the server half and PingApi
+
+- **PingApi** (`NOPings.Api`, `ApiVersion` 1, committed first for NO-Commander): `ServerActive`; `PlaceServerPing`,
+  `RemoveServerPing`, `ClearServerPings` with `ServerPingKind` (MissionTarget, AcceptedRequest, Objective, the client
+  toggles); snapshots `Pings`, `Waypoints`, `Wingmen` (null team = all) as immutable records without Unity types; events
+  `PlayerPingPlaced` and `PlayerPingRemoved`. Main thread only; never throws into the caller.
+- **Mirage carrier** (verified in the 0.35 IL): one message `NOPingsLine` (a NOP1 line), its serializer set by hand
+  (`Writer<T>.Write`, `Reader<T>.Read` have public setters), `MessagePacker.RegisterMessage<T>()` (id =
+  `StableHash(FullName) & 0xFFFF`; it throws on a clash, then the server path stays off). Handlers on
+  `NetworkServer.MessageHandler` (authenticated only) and `NetworkClient.MessageHandler`; sent with `INetworkPlayer.Send`
+  and `NetworkClient.Send`; the connection's player through `PlayerHelper.TryGetPlayer`.
+- **The server speaks first:** a hello to every authenticated connection after 0, 2, 5, 15 and 45 s until it answers.
+  A vanilla client only logs the unknown message: Mirage counts errors on the server's side of a connection only
+  (`NetworkClient.Connect` makes its server connection without an error limit). A client sends nothing over Mirage
+  before the hello, so it never talks to a vanilla server.
+- **From the clients:** copies of their own pings, waypoints (with the follow waypoint), wingman list, Team switch and
+  route state (current, done), sent with the hello's answer and on every change. Each line's sender must be the
+  connection's player; the team is the server's (`Player.HQ`), never claimed; 120 lines burst, 10 per second per
+  connection. A side change drops the old side's copies, a new mission clears everything.
+- **To the clients:** the commander's server pings for their team (label, kind, TTL), and the team pings of teammates
+  who share with the team, relayed so they arrive where Steam's peer-to-peer path does not. On the hello's answer, a
+  side change or a new mission: the team's full state. Clients show server pings under their source's toggle, in the
+  HUD's objective green `#00FF00` (apart from the player palette), labelled with their text ("Commander" without one).
+- **Dedup:** the book keys pings by (sender, id), so a ping over Steam and from the server's relay is one ping; a
+  removal or clear is remembered for 60 s, so a late copy does not bring it back. Server pings only come from the
+  server (their sender is no Steam account).
+- **Headless:** no `BepInProcess` filter any more (the Linux dedicated server is another process; NO-Commander has none
+  either). In batch mode only the server half runs: no Harmony patches, no map, HUD, input or Steam client parts.
+- **Left out until Seb decides:** no early tick for player pings, no "/ffe pinged", no pings in the round log or AARs;
+  NO-Commander gets only the plain events.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -216,7 +247,7 @@ are not affected.
 2. Friends: requests, colours from the Steam ID, waypoints and the follow waypoint for friends. Built 2026-12-20 as
    0.3.0, in-game test open.
 3. Client-only tools: stale contacts built in 0.3.0, fading since 0.3.4; the measuring line deferred (decision 26).
-4. Server path and NO-Commander:
+4. Server path and NO-Commander (NO-Pings side built 2026-12-20 as 0.4.0, see above):
    - server pings from the commander;
    - player-ping copies to the server;
    - PingApi, web map layer, rules text.
@@ -270,3 +301,9 @@ are not affected.
 | 42 | Direct waypoint key | A "Place waypoint" action in the controls' NO-Pings section, unbound, without modifier: on the map at the cursor, in the cockpit at the cockpit ping's point (an enemy at his known position), at the WP tab's height; for HOTAS and extra mouse buttons (Seb, 2026-12-20, 0.3.7) |
 | 43 | Map ping labels | On the maximized map a ping's label is a copy of the waypoint labels' text (the objective marker's `objName`) at their size on screen, in the owner's colour with a dark outline; the lifetime fade dims the ring and dot only (0.3.0-0.3.7 faded the whole marker, so "You" read dark grey) (Gerry, 2026-12-20, 0.3.8) |
 | 44 | When the cockpit overlay shows | Only in the cockpit view while flying: `CameraStateManager.cameraMode` cockpit (the game's own test for its minimap and HUD), the own aircraft alive and shown by the combat HUD, flight controls on; not in the aircraft selection, pause and other menus, external or spectator views (Gerry, 2026-12-20, 0.3.9) |
+| 45 | Server path | One Mirage string message registered without the weaver; the server says hello first (0, 2, 5, 15, 45 s), a client sends only after it; vanilla clients only log the hello (Gerry, 2026-12-20, 0.4.0) |
+| 46 | What clients send the server | Copies of their own pings, waypoints with the follow waypoint, wingman list, Team switch and route state; the server checks the sender against the connection's player and takes his team from the game; per-connection rate limit (0.4.0) |
+| 47 | Server pings on clients | Under the toggle of their source, in the HUD's objective green `#00FF00`, labelled; full resync after the hello's answer, a side change or a new mission (0.4.0; colour: assumption) |
+| 48 | Relay and dedup | The server relays team pings of team-sharing players to the team's NO-Pings clients; one ping per (sender, id), removals remembered 60 s (0.4.0) |
+| 49 | Dedicated server | NO-Pings loads in any process; headless, only the server half runs (0.4.0) |
+| 50 | Seb's open points | No early tick for player pings, no "/ffe pinged", no pings in round logs or AARs until Seb decides (Gerry, 2026-12-20) |

@@ -15,11 +15,11 @@ anchors:
     quote: public static class ShareRules
   - path: src/Game/Wingmen.cs
     symbol: Wingmen
-    lines: [16, 204]
-    hash: sha256:859653c8c27c5e81
+    lines: [16, 207]
+    hash: sha256:af712e3a501616d4
     quote: internal static class Wingmen
 tags: [client, core]
-updated: 2026-12-20T02:46:47Z
+updated: 2026-12-20T03:39:55Z
 author: claude
 ---
 
@@ -33,3 +33,5 @@ author: claude
 Gerry (2026-12-19/20): mutual, several, between rounds and independent of the server; "default colour per ID", adjustable; the list is the share selection, like the target tab's.
 
 **0.3.6:** colours moved to [PlayerColours](../nodes/player-colours.md), for every player and the own one, kept in `Colours.Players`; a wingman entry's old colour is migrated once and cleared. `OtherModdedTeammates` feeds the Wingmen page.
+
+**0.4.0:** `ColourOf(PingRules.ServerSender)` is the server colour; the wingman list also goes to a linked server.

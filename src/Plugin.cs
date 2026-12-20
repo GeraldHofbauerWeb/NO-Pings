@@ -10,11 +10,15 @@ namespace NOPings
     // Tactical pings on the in-game map (Seb's spec, 2026-12-19); see docs/plan.md.
     // Phase 1: player pings (ground and target designations) over Steam between modded teammates, on the map and in
     // the cockpit view, with the bindings, the suppression of the game's own select/deselect, and a settings tab.
+    // Phase 4: the server half (Server/, PingApi). No BepInProcess filter: the Linux dedicated server is another process
+    // than NuclearOption.exe (NO-Commander loads there without one too). On a headless server only the server half runs.
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-    [BepInProcess("NuclearOption.exe")]
     public class Plugin : BaseUnityPlugin
     {
         internal static BepInEx.Logging.ManualLogSource Log;
+
+        /// <summary>A dedicated server (batch mode, no graphics): no map, HUD, input or Steam client; only the server half.</summary>
+        internal static bool Headless { get; private set; }
         internal static ConfigEntry<string> PingBinding;
         internal static ConfigEntry<string> UnpingLastBinding;
         internal static ConfigEntry<string> ClearAllBinding;
@@ -53,17 +57,21 @@ namespace NOPings
         private void Awake()
         {
             Log = Logger;
+            Headless = Application.isBatchMode;
             BindConfig();
             Game.PingService.ApplyConfig();
-            Game.Wingmen.Load();
-            Game.PingInput.Rebuild();
+            if (!Headless)
+            {
+                Game.Wingmen.Load();
+                Game.PingInput.Rebuild();
+            }
             ApplyPatches();
             var host = new GameObject("NO-Pings");
             DontDestroyOnLoad(host);
             host.hideFlags = HideFlags.HideAndDontSave;
             host.AddComponent<Game.EarlyDriver>();
             host.AddComponent<Game.LateDriver>();
-            Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} {MyPluginInfo.PLUGIN_VERSION} loaded.");
+            Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} {MyPluginInfo.PLUGIN_VERSION} loaded" + (Headless ? " (headless: server half only)." : "."));
         }
 
         private void BindConfig()
@@ -184,6 +192,12 @@ namespace NOPings
         // Each patch class on its own, so one that no longer finds its target after a game update costs only itself.
         private static void ApplyPatches()
         {
+            // Every patch is for the map, the HUD or the input; a dedicated server has none of them.
+            if (Headless)
+            {
+                Log.LogInfo("Harmony: no patches on a headless server.");
+                return;
+            }
             var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
             var classes = new List<Type>();
             foreach (Type t in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))

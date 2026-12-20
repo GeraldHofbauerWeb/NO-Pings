@@ -109,6 +109,13 @@ namespace NOPings.Game
 
         internal static void ClearLabels() => labels.Clear();
 
+        private static void Warn(Exception e)
+        {
+            if (warned) return;
+            warned = true;
+            Plugin.Log.LogWarning("Waypoints on the HUD: " + e.Message);
+        }
+
         [HarmonyPatch(typeof(ObjectiveOverlayManager), "GetAllPositions")]
         internal static class LegacyPositions
         {
@@ -127,10 +134,17 @@ namespace NOPings.Game
         {
             private static void Postfix(ObjectiveOverlay __instance, MissionPosition.PositionResult result)
             {
-                Ping p = Match(result);
-                if (p == null) return;
-                TextMeshProUGUI text = legacyText(__instance);
-                if (text != null) text.text = Label(p, result.Distance);
+                try
+                {
+                    Ping p = Match(result);
+                    if (p == null) return;
+                    TextMeshProUGUI text = legacyText(__instance);
+                    if (text != null) text.text = Label(p, result.Distance);
+                }
+                catch (Exception e)
+                {
+                    Warn(e);
+                }
             }
         }
 
@@ -140,6 +154,19 @@ namespace NOPings.Game
         internal static class PhysicalText
         {
             private static bool Prefix(PhysicalObjectiveOverlayItem __instance, MissionPosition.PositionResult result)
+            {
+                try
+                {
+                    return Rename(__instance, result);
+                }
+                catch (Exception e)
+                {
+                    Warn(e);
+                    return true;
+                }
+            }
+
+            private static bool Rename(PhysicalObjectiveOverlayItem __instance, MissionPosition.PositionResult result)
             {
                 Ping p = Match(result);
                 if (p == null)

@@ -5,11 +5,11 @@ summary: Places, deletes and shares waypoints and the follow waypoint, and compl
 anchors:
   - path: src/Game/Waypoints.cs
     symbol: Waypoints
-    lines: [15, 128]
-    hash: sha256:5a3e23e5a2576c14
+    lines: [15, 161]
+    hash: sha256:248a88109b165547
     quote: internal static class Waypoints
 tags: [client]
-updated: 2026-12-20T01:31:19Z
+updated: 2026-12-20T02:03:11Z
 author: claude
 ---
 
@@ -21,3 +21,5 @@ author: claude
 - `SendOwnTo(id)`: the own waypoints to a wingman who was just selected or paired.
 
 Waypoints never expire and are cleared with the mission; Unping last and Clear my pings leave them alone.
+
+**0.3.2:** `OwnCounts`, `RemoveDone`, `RemoveAllOwn` for the clear button; each removal goes through `PingService.RemoveOwn`, so it reaches the wingmen like a single delete.

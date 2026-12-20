@@ -42,6 +42,8 @@ namespace NOPings.Game
         private static readonly List<WaypointRowUi> waypointRows = new List<WaypointRowUi>();
         private static readonly List<WingmanRowUi> wingmanRows = new List<WingmanRowUi>();
         private static readonly List<RequestRowUi> requestRows = new List<RequestRowUi>();
+        private static readonly ClearButton clear = new ClearButton();
+        private static (Image bg, TextMeshProUGUI text) clearButton;
 
         private sealed class WaypointRowUi
         {
@@ -165,6 +167,8 @@ namespace NOPings.Game
             routeEmpty.color = TabUi.OffColor;
             routeMore = TabUi.Label(routePage.transform, "", 13, 18);
             routeMore.color = TabUi.OffColor;
+            GameObject clearBar = TabUi.ButtonBar(routePage.transform, "Clear", 28);
+            clearButton = TabUi.BarButton(clearBar.transform, "Clear waypoints", 28, 14, ClearClicked);
             TabUi.Stepper(routePage.transform, "Reached within", Stepper.ArrivalRadii, () => Plugin.ArrivalRadius.Value,
                 v => Plugin.ArrivalRadius.Value = (float)v, v => TabUi.DistanceText(v), refreshers, Changed);
             TabUi.Label(routePage.transform, "Ping modifier + right click on the map: waypoint at the height above. Ping modifier + " +
@@ -289,6 +293,40 @@ namespace NOPings.Game
             return r;
         }
 
+        /// <summary>
+        /// Gerry (2026-12-20): with done waypoints one click removes the own done ones (the game's deselect sound); without,
+        /// a second click within 3 s removes all own waypoints (deselect-all); without own waypoints it does nothing.
+        /// </summary>
+        private static void ClearClicked()
+        {
+            (int done, int total) = Waypoints.OwnCounts();
+            switch (clear.Click(done, total, Time.unscaledTime))
+            {
+                case ClearClick.RemoveDone:
+                    if (Waypoints.RemoveDone() > 0) Sounds.Play(PingSound.UnpingLast);
+                    break;
+                case ClearClick.RemoveAll:
+                    if (Waypoints.RemoveAllOwn() > 0) Sounds.Play(PingSound.ClearAll);
+                    break;
+            }
+            Changed();
+        }
+
+        private static void RefreshClear()
+        {
+            (int done, int total) = Waypoints.OwnCounts();
+            float now = Time.unscaledTime;
+            ClearButtonMode mode = clear.Mode(done, total, now);
+            clearButton.text.text = clear.Label(done, total, now);
+            TabUi.Highlight(clearButton, mode == ClearButtonMode.ConfirmAll);
+            if (mode == ClearButtonMode.Disabled)
+            {
+                clearButton.bg.color = new Color(0, 0, 0, 0.25f);
+                clearButton.text.color = new Color(TabUi.OffColor.r, TabUi.OffColor.g, TabUi.OffColor.b, 0.6f);
+            }
+            else if (mode != ClearButtonMode.ConfirmAll) clearButton.text.color = Color.white;
+        }
+
         private static void Destroy<T>(GameObject go) where T : Component
         {
             T c = go.GetComponent<T>();
@@ -338,6 +376,7 @@ namespace NOPings.Game
                 if (r.Remove.gameObject.activeSelf != row.Own) r.Remove.gameObject.SetActive(row.Own);
             }
             routeEmpty.gameObject.SetActive(rows.Count == 0);
+            RefreshClear();
             int more = rows.Count - waypointRows.Count;
             routeMore.gameObject.SetActive(more > 0);
             if (more > 0) routeMore.text = "+" + more + " more";

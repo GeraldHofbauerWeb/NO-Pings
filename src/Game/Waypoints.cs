@@ -78,6 +78,39 @@ namespace NOPings.Game
             return PingService.RemoveOwn(p.Id);
         }
 
+        /// <summary>The own waypoints (not the follow waypoint) and how many of them are done, for the clear button.</summary>
+        internal static (int done, int total) OwnCounts()
+        {
+            int done = 0, total = 0;
+            foreach (Ping p in OwnRoute())
+            {
+                total++;
+                if (Route.IsDone(p)) done++;
+            }
+            return (done, total);
+        }
+
+        /// <summary>Removes the own done waypoints; each goes out as a remove, as a single delete does.</summary>
+        internal static int RemoveDone() => RemoveOwn(OwnRoute().Where(p => Route.IsDone(p)).ToList());
+
+        /// <summary>Removes all own waypoints; the follow waypoint and the wingmen's stay.</summary>
+        internal static int RemoveAllOwn() => RemoveOwn(OwnRoute());
+
+        private static List<Ping> OwnRoute()
+        {
+            ulong self = PingService.Self;
+            return self == 0 ? new List<Ping>() : PingService.Book.Of(self).Where(p => p.Kind == PingKind.Waypoint).ToList();
+        }
+
+        private static int RemoveOwn(List<Ping> list)
+        {
+            int n = 0;
+            foreach (Ping p in list)
+                if (PingService.RemoveOwn(p.Id)) n++;
+            if (n > 0) Plugin.Debug("own waypoints removed: " + n);
+            return n;
+        }
+
         /// <summary>A wingman was selected or became a wingman: he gets the own waypoints and the follow waypoint.</summary>
         internal static void SendOwnTo(ulong id)
         {

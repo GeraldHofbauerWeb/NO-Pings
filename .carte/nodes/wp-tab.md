@@ -5,11 +5,11 @@ summary: "The WP tab on the 4th button of the map's right side panel (under MIS)
 anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
-    lines: [23, 395]
-    hash: sha256:873cf8729ac7af2a
+    lines: [23, 434]
+    hash: sha256:2e2b24e267feccbf
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-20T01:31:19Z
+updated: 2026-12-20T02:03:11Z
 author: claude
 ---
 
@@ -22,3 +22,5 @@ Installed by [MfdTabs](../nodes/mfd-tabs.md) on `rightButtons[3]` as a stripped 
 
 ## Why this button
 Plan decision 19 (Gerry, 2026-12-20): directly under MIS, built like the TGT pane, not the bottom-right one.
+
+**0.3.2:** a clear button under the waypoint rows ([ClearButton](../nodes/clear-button.md)): own done waypoints with one click (deselect sound), else all own waypoints after a second click within 3 s (deselect-all sound); greyed without own waypoints. The follow waypoint and the wingmen's waypoints stay.

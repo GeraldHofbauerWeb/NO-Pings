@@ -409,3 +409,67 @@ public class WaypointListTests
     public void PingsAreLeftOut() =>
         Assert.Empty(Rows(new[] { new Ping(Me, 1, PingKind.Ground, 0, 0, 0, 0) }, new RouteState()));
 }
+
+public class ClearButtonTests
+{
+    [Fact]
+    public void WithoutOwnWaypoints_ItIsDisabled()
+    {
+        var b = new ClearButton();
+        Assert.Equal(ClearButtonMode.Disabled, b.Mode(0, 0, 10));
+        Assert.Equal(ClearClick.Nothing, b.Click(0, 0, 10));
+        Assert.Equal("Clear waypoints", b.Label(0, 0, 10));
+    }
+
+    [Fact]
+    public void DoneWaypoints_GoWithOneClick()
+    {
+        var b = new ClearButton();
+        Assert.Equal("Clear done (2)", b.Label(2, 5, 10));
+        Assert.Equal(ClearClick.RemoveDone, b.Click(2, 5, 10));
+        // No confirmation step afterwards: the next click with done ones left removes them again.
+        Assert.Equal(ClearClick.RemoveDone, b.Click(1, 3, 10.1));
+    }
+
+    [Fact]
+    public void ClearAll_NeedsASecondClickWithinThreeSeconds()
+    {
+        var b = new ClearButton();
+        Assert.Equal("Clear all (3)", b.Label(0, 3, 10));
+        Assert.Equal(ClearClick.Armed, b.Click(0, 3, 10));
+        Assert.Equal(ClearButtonMode.ConfirmAll, b.Mode(0, 3, 12));
+        Assert.Equal("Click again to clear all", b.Label(0, 3, 12));
+        Assert.Equal(ClearClick.RemoveAll, b.Click(0, 3, 12.9));
+        Assert.Equal(ClearButtonMode.ClearAll, b.Mode(0, 3, 13));
+    }
+
+    [Fact]
+    public void TheQuestion_RevertsAfterThreeSeconds()
+    {
+        var b = new ClearButton();
+        b.Click(0, 3, 10);
+        Assert.Equal(ClearButtonMode.ClearAll, b.Mode(0, 3, 13.1));
+        // A late second click asks again instead of clearing.
+        Assert.Equal(ClearClick.Armed, b.Click(0, 3, 13.2));
+    }
+
+    [Fact]
+    public void AWaypointGettingDone_CancelsTheQuestion()
+    {
+        var b = new ClearButton();
+        b.Click(0, 3, 10);
+        Assert.Equal(ClearButtonMode.ClearDone, b.Mode(1, 3, 11));
+        Assert.Equal(ClearClick.RemoveDone, b.Click(1, 3, 11.5));
+        // Back to no done ones: the question starts over.
+        Assert.Equal(ClearButtonMode.ClearAll, b.Mode(0, 2, 12));
+    }
+
+    [Fact]
+    public void LosingTheLastWaypoint_CancelsTheQuestion()
+    {
+        var b = new ClearButton();
+        b.Click(0, 1, 10);
+        Assert.Equal(ClearButtonMode.Disabled, b.Mode(0, 0, 11));
+        Assert.Equal(ClearButtonMode.ClearAll, b.Mode(0, 1, 11.5));
+    }
+}

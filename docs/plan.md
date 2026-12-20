@@ -25,12 +25,13 @@ map and in the cockpit.
 - **WP tab on the map** (4th button of the right side panel, decision 19), built like the target tab:
   - page "Route": the height group (GRD, 10k to 50k ft), the waypoint list (`[x] WP1  30k ft  12.4km`, check box =
     shown on map and HUD, a click makes it current, delete on own rows), a clear button (decision 35), the arrival
-    radius;
+    radius, a "Route lines" switch (decision 37);
   - page "Wingmen": "Team" (pings to the whole team or only to the selected wingmen), the wingmen on the server with
     colour and check box (who gets your waypoints, and your pings with Team off), remove, open requests with accept
     and decline.
 - **Measuring line:** click, draw, click; shows km and nm. Deferred, low priority (decision 26).
-- **Stale contacts:** contacts that are no longer observed get the spectator (faction) colours on the map.
+- **Stale contacts** (0.3.4): an enemy contact that is no longer observed fades on the map from the hostile red through
+  orange to yellow, over 1 min by default (red = seen, orange = recently lost, yellow = long lost).
 - **Bindings** (Gerry, 2026-12-19 and 2026-12-20), set in the game's own controls settings (Controls > Edit bindings >
   NO-Pings): a "Ping modifier" (default Left or Right Alt) held with the game's own actions, plus optional direct keys
   "Ping", "Unping last" and "Clear all pings" (unbound by default):
@@ -60,7 +61,7 @@ map and in the cockpit.
   - "Pings", the page it opens on: the active pings (kind, sender, distance, time left), a click centres the map, own
     pings can be removed one by one, "Clear my pings";
   - "Settings": which ping types show (on by default: mission targets, accepted requests, objectives, player pings), the
-    stale-contact colours, the lifetimes of ground pings and target designations, the pings per player, the sounds.
+    fade of unseen enemies and its time, the lifetimes of ground pings and target designations, the pings per player, the sounds.
 
   The wingmen, their colours (a default made from the Steam ID, adjustable) and the requests are on the WP tab.
 
@@ -101,8 +102,8 @@ are not affected.
   - The tabs are `VirtualMFD` and `MFDScreen`; the target tab is `TargetListSelector`.
   - Do not replace `MapControls`; it changed in 0.35. 0.3.0 only swaps its one `Input.GetMouseButtonDown` call (the
     right click that gives move orders) for a wrapper (transpiler, `InputPatches.MapControlsPatch`).
-- **Stale contacts:** postfix `UnitMapIcon.GetColor` (enemy and not `TrackingInfo.Observed()`, so use the faction
-  colour) and `UpdateIcon`.
+- **Stale contacts:** postfix `UnitMapIcon.GetColor` (enemy and not `TrackingInfo.Observed()`: blend the theme's
+  hostile colour toward yellow by the time since `lastSpottedTime`) and `UpdateIcon` (repaint).
 - **Cockpit:** a screen-space overlay via `mainCamera.WorldToScreenPoint`, so it works in both HUD modes.
   `CombatHUD.HighlightMarker` can flash a designated target.
 - **Free information:** every client already receives teammates' selected targets (`RpcSetStationTargets`).
@@ -116,7 +117,7 @@ are not affected.
 - **Colours** (spectator colours = `Faction.color`):
   - Boscali `#A76BFF` (violet), Primeva `#FFB800` (orange);
   - map icons: hostile `#FF4035`, friendly `#2AA3FF`, neutral `#808080`.
-  - Seb's "red becomes orange" holds for stale Primeva contacts; stale Boscali contacts turn violet.
+  - Seb's "red becomes orange" held for stale Primeva contacts only; 0.3.4 fades stale contacts instead (decision 31).
 - **Input:**
   - Gerry's mouse bindings: Target Select on mouse button 5, Target Cancel on mouse button 4;
   - left mouse is Fire, right mouse Free Look, mouse button 3 is Camera Jump and Center View.
@@ -170,7 +171,7 @@ are not affected.
 - **Core** (tested): `FriendBook` (request, accept, decline, remove, 120 s timeout, saved as one config line),
   `FriendColours` (a colour from the Steam ID, kept away from the hostile red and the target yellow; ten picks),
   `ShareRules` (who gets what), `RouteState` (current, done, hidden, arrival), `WaypointHeights`, `WaypointList` (the
-  WP tab's rows), `StaleContacts`, `ClickActions`. `PingWire` has five new lines: `W` waypoint (number, height in
+  WP tab's rows), `StaleFade` (0.3.4), `ClickActions`. `PingWire` has five new lines: `W` waypoint (number, height in
   metres or `G`), `F` request, `K` answer, `U` unfriend, `X` take back my waypoints. Decoding stays strict.
 - **Sharing:** pings go to every modded teammate while "Team" is on, else to the selected wingmen; waypoints and the
   follow waypoint only to the selected wingmen. A wingman's waypoints are taken only from a wingman and shown only
@@ -195,9 +196,11 @@ are not affected.
   HUD set to show one objective, the mod's current waypoints are shown as well. The arrival test copies the idea of
   `ReachWaypointsObjective.CheckComplete` (the aircraft within the waypoint's range, 50 m by default there, 3D, on the
   server) but runs on the client, horizontally, with 1.5 km by default.
-- **Stale contacts:** the postfix on `UnitMapIcon.GetColor` uses `Faction.color` for enemy icons whose
-  `TrackingInfo.Observed()` is false; a postfix on `UpdateIcon` repaints an icon when that flips, since the game sets
-  colours only on events. Switch on the PNG tab's settings page, on by default.
+- **Stale contacts** (0.3.4, replacing the faction colours of 0.3.0): `TrackingInfo.Observed()` means seen within 4 s on
+  `Time.timeSinceLevelLoad`. When it turns false, the postfix on `UnitMapIcon.GetColor` blends the game's own hostile
+  colour (the theme's `MapIconHostile`) toward `#FFD23F` by the time since `lastSpottedTime`, in HSV, so the middle is
+  orange for any theme red. A postfix on `UpdateIcon` repaints an icon at once when that flips and every 0.5 s while it
+  fades, until it is fully yellow. "Fade unseen enemies" and the time (15 s to 5 min) are on the PNG settings page.
 - **Rewired:** two more actions (4101, 4102). Their mouse buttons are added at run time to the player's mouse map, as
   with the modifier's keys (`Controls.DefaultClicksApplied`, "Restore defaults" adds them again). Without them the
   config falls back to Mouse0 and Mouse1. Rewired allows the game's Fire on the same button; the mod's actions act
@@ -210,7 +213,7 @@ are not affected.
    (decision 3). Built 2026-12-20, in-game test open.
 2. Friends: requests, colours from the Steam ID, waypoints and the follow waypoint for friends. Built 2026-12-20 as
    0.3.0, in-game test open.
-3. Client-only tools: stale colours built in 0.3.0; the measuring line deferred (decision 26).
+3. Client-only tools: stale contacts built in 0.3.0, fading since 0.3.4; the measuring line deferred (decision 26).
 4. Server path and NO-Commander:
    - server pings from the commander;
    - player-ping copies to the server;
@@ -251,9 +254,10 @@ are not affected.
 | 28 | Route | One current waypoint per route, the only one on the HUD; the map shows all. Reached within 1.5 km horizontally, height ignored (assumption; "Reached within" on the WP tab), the next becomes current; done ones stay, grey in the list, dimmed on the map; deleting the current one or clicking another moves the current; for a wingman's route the own aircraft decides (Gerry, 2026-12-20) |
 | 29 | Units | All distances and heights in the player's unit setting with the game's own readings (`UnitConverter.DistanceReading`, `AltitudeReading`); one unit instead of "km / nm"; HUD label "WP1 - 2.1nm" (Gerry, 2026-12-20) |
 | 30 | Vanilla reuse | Map marker, route line and HUD markers are the game's own (copies and its objective markers), client-side only; the mission's objectives and the server are not touched (Gerry and Seb, 2026-12-20; see "Phases 2 and 3 as built") |
-| 31 | Stale contacts | Unobserved enemy contacts in their faction's colour (Boscali violet, Primeva orange), on by default, switch on the PNG settings page (Gerry, 2026-12-20) |
+| 31 | Stale contacts | An unobserved enemy fades from the game's hostile red through orange to a warm yellow `#FFD23F` (not the designation's `#FFEE2F`), from the moment it stops being observed, over 1 min by default (15 s to 5 min on the PNG settings page, "Fade unseen enemies", on by default); seen again, it is red at once; selected icons keep the game's colour. Replaces the faction colours of 0.3.0, whose Primeva `#FFB800` read like the ping yellow; a player sees only red enemies and blue friends (Gerry, 2026-12-20, 0.3.4) |
 | 32 | Follow waypoint | Modifier + Select on the own aircraft switches it on and off; it moves with the aircraft and goes to the selected wingmen; it is not part of the route and never completes (assumption) |
 | 33 | Requests | Only between teammates who run the mod; they expire after 2 minutes; notices in the game's own message line (`GameplayUI.GameMessage`) and on the WP tab (assumption for the timeout) |
 | 34 | Pings at the screen edge | The game's own off-screen target arrow (`CombatHUD.targetArrow`: sprite, size, pivot, text at its tail), placed by the game's `HUDFunctions.PinToScreenEdge`; the mod's colours stay; the mod's chevron only as a fallback (Gerry, 2026-12-20, 0.3.1) |
 | 35 | Clear button on the Route page | With own done waypoints one click removes them ("Clear done (2)", the deselect sound); without done ones it removes all own waypoints after a second click within 3 s ("Clear all (3)", then "Click again to clear all", the deselect-all sound); without own waypoints it is greyed and does nothing. Only own waypoints; the follow waypoint and the wingmen's stay; each removal goes out as a single delete does (Gerry, 2026-12-20, 0.3.2; keeping the follow waypoint is the choice made here) |
 | 36 | Cockpit labels | The game's HUD text style: font and a copy of the material of the legacy HUD's target text (`CombatHUD.targetText`, else the climb-rate readout), its size on screen, face white so each label shows its marker's colour (target yellow, ground blue, wingman colour); without a HUD text a bold label with a strong dark outline; map labels keep the map's font with a white face and outline (Gerry, 2026-12-20, 0.3.3) |
+| 37 | Route lines | A "Route lines" switch on the WP tab's Route page, on by default; off hides the lines between waypoints on the map, the markers stay (Seb, 2026-12-20, 0.3.4) |

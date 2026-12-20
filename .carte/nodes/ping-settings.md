@@ -5,11 +5,11 @@ summary: "The \"PNG\" tab on the map's left side panel with two pages: Pings (th
 anchors:
   - path: src/Game/SettingsTab.cs
     symbol: SettingsTab
-    lines: [17, 247]
-    hash: sha256:c82b37848160e099
+    lines: [17, 249]
+    hash: sha256:42a8ac03092c9eea
     quote: internal static class SettingsTab
 tags: [client]
-updated: 2026-12-20T01:31:38Z
+updated: 2026-12-20T02:17:59Z
 author: claude
 ---
 
@@ -25,3 +25,5 @@ On the first free left button (index 3 to 5), through [MfdTabs](../nodes/mfd-tab
 Gerry (2026-12-20): "bindings should be in the control settings, not shown here; two tabs: Pings [default] and Settings, where you set what is shown and also the duration" (his words).
 
 **0.2.3:** the page tabs got a size of their own (before, a sprite-less image in the layout had no height, so "Settings" could not be clicked); the active one is filled in the on colour. The settings page explains the Ping modifier.
+
+**0.3.4:** "Fade unseen enemies" and its stepper "Red to yellow in" replace the faction-colour switch ([stale contacts](../nodes/stale-colours.md)).

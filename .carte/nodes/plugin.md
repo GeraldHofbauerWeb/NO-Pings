@@ -5,8 +5,8 @@ summary: "BepInEx entry point: config (bindings, lifetimes, display, debug), Har
 anchors:
   - path: src/Plugin.cs
     symbol: Plugin
-    lines: [15, 198]
-    hash: sha256:e8b8da822588b0ef
+    lines: [15, 204]
+    hash: sha256:ecc03545aeb3a620
     quote: "public class Plugin : BaseUnityPlugin"
   - path: src/Game/Drivers.cs
     symbol: EarlyDriver
@@ -14,7 +14,7 @@ anchors:
     hash: sha256:a5fb4d0eb0681f29
     quote: "internal sealed class EarlyDriver : MonoBehaviour"
 tags: [entry]
-updated: 2026-12-20T01:31:38Z
+updated: 2026-12-20T02:18:07Z
 author: claude
 ---
 
@@ -41,3 +41,5 @@ Running input early lets a binding own a press before the game's scripts read th
 **0.2.3:** `Controls.DefaultKeysApplied` remembers that the Ping modifier got its default keys once; `EarlyDriver` also runs `RewiredActions.Tick` (deferred save, late Rewired).
 
 **0.3.0:** `ConfigVersion` 4 turns the 0.2 default `Mod+Select, Mod+Mouse0` into `Mod+Select, Mod+NOPingsMapClick`; new entries `Bindings.Waypoint`, `Wingmen.List`, `Wingmen.ShareWithTeam`, `Waypoints.Height`, `Waypoints.ArrivalRadius`, `Display.StaleContacts`, `Controls.DefaultClicksApplied`. The drivers also run the wingmen, the waypoints, the WP tab and the waypoint map.
+
+**0.3.4:** `Display.StaleFadeSeconds` (60) and `Waypoints.RouteLines` (on); `Display.StaleContacts` now switches the fade of unseen enemies.

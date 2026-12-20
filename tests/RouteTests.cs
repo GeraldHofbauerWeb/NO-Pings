@@ -193,8 +193,11 @@ public class WaypointHeightTests
     }
 }
 
-public class StaleContactTests
+public class StaleFadeTests
 {
+    private static readonly (double r, double g, double b) Hostile = (1.0, 0x40 / 255.0, 0x35 / 255.0);
+    private static readonly (double r, double g, double b) Designation = (1.0, 0xEE / 255.0, 0x2F / 255.0);
+
     [Theory]
     [InlineData(true, true, false, true, false, true)]
     [InlineData(false, true, false, true, false, false)]
@@ -202,8 +205,71 @@ public class StaleContactTests
     [InlineData(true, true, true, true, false, false)]
     [InlineData(true, true, false, false, false, false)]
     [InlineData(true, true, false, true, true, false)]
-    public void OnlyUnseenUnselectedEnemies_TakeTheFactionColour(bool enabled, bool enemy, bool selected, bool tracked, bool observed, bool expected) =>
-        Assert.Equal(expected, StaleContacts.UseFactionColour(enabled, enemy, selected, tracked, observed));
+    public void OnlyUnseenUnselectedEnemies_Fade(bool enabled, bool enemy, bool selected, bool tracked, bool observed, bool expected) =>
+        Assert.Equal(expected, StaleFade.Applies(enabled, enemy, selected, tracked, observed));
+
+    [Fact]
+    public void TheFade_StartsWhenObservedEndsAndTakesTheDuration()
+    {
+        Assert.Equal(0, StaleFade.Progress(2, 60));
+        Assert.Equal(0, StaleFade.Progress(StaleFade.ObservedWindow, 60));
+        Assert.Equal(0.5, StaleFade.Progress(34, 60), 6);
+        Assert.Equal(1, StaleFade.Progress(64, 60));
+        Assert.Equal(1, StaleFade.Progress(1000, 60));
+        Assert.Equal(1, StaleFade.Progress(5, 0));
+    }
+
+    [Fact]
+    public void TheEnds_AreTheThemeRedAndTheLongLostYellow()
+    {
+        Assert.Equal(Hostile, StaleFade.Colour(Hostile, StaleFade.LongLost, 0));
+        Assert.Equal(StaleFade.LongLost, StaleFade.Colour(Hostile, StaleFade.LongLost, 1));
+    }
+
+    [Theory]
+    [InlineData(1.0, 0x40 / 255.0, 0x35 / 255.0)]
+    [InlineData(1.0, 0.0, 0.0)]
+    [InlineData(0.8, 0.1, 0.2)]
+    public void TheMiddle_IsARealOrange(double r, double g, double b)
+    {
+        (double h, double s, double v) = StaleFade.ToHsv(StaleFade.Colour((r, g, b), StaleFade.LongLost, 0.5));
+        Assert.InRange(h, 18, 36);
+        Assert.True(s > 0.6 && v > 0.8, "saturated and bright");
+    }
+
+    [Fact]
+    public void TheHueRises_FromRedToYellow()
+    {
+        double last = -1;
+        for (int i = 0; i <= 10; i++)
+        {
+            double h = StaleFade.ToHsv(StaleFade.Colour(Hostile, StaleFade.LongLost, i / 10.0)).h;
+            if (h > 300) h -= 360;
+            Assert.True(h > last, "hue goes up at step " + i);
+            last = h;
+        }
+    }
+
+    [Fact]
+    public void TheLongLostYellow_IsNotTheDesignationYellow()
+    {
+        double lost = StaleFade.ToHsv(StaleFade.LongLost).h, designation = StaleFade.ToHsv(Designation).h;
+        Assert.True(designation - lost > 6, "warmer than the target designation");
+    }
+
+    [Fact]
+    public void HsvRoundTrips()
+    {
+        var c = (0.2, 0.7, 0.4);
+        (double h, double s, double v) = StaleFade.ToHsv(c);
+        (double r, double g, double b) = StaleFade.FromHsv(h, s, v);
+        Assert.Equal(0.2, r, 6);
+        Assert.Equal(0.7, g, 6);
+        Assert.Equal(0.4, b, 6);
+    }
+
+    [Fact]
+    public void TheDurations_OfferTheDefault() => Assert.Contains(StaleFade.DefaultSeconds, Stepper.FadeDurations);
 }
 
 public class WaypointBookTests

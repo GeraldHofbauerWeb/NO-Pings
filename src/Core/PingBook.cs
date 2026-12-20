@@ -42,8 +42,11 @@ namespace NOPings.Core
         {
             Limits = limits ?? new PingLimits();
             var dropped = new List<Ping>();
-            foreach (List<Ping> list in bySender.Values)
+            foreach (KeyValuePair<ulong, List<Ping>> kv in bySender)
             {
+                // The server's markers have their own bound, not a player's cap.
+                if (kv.Key == PingRules.ServerSender) continue;
+                List<Ping> list = kv.Value;
                 foreach (PingKind representative in new[] { PingKind.Ground, PingKind.Waypoint, PingKind.Follow })
                 {
                     int group = CapGroup(representative);
@@ -86,7 +89,7 @@ namespace NOPings.Core
             int group = CapGroup(ping.Kind);
             int inGroup = 0;
             foreach (Ping p in list) if (CapGroup(p.Kind) == group) inGroup++;
-            if (inGroup > Limits.CapFor(ping.Kind))
+            if (inGroup > (ping.IsServer ? PingLimits.MaxServerPings : Limits.CapFor(ping.Kind)))
             {
                 int oldest = list.FindIndex(p => CapGroup(p.Kind) == group);
                 dropped = list[oldest];
@@ -180,7 +183,7 @@ namespace NOPings.Core
 
         public IEnumerable<ulong> Senders => bySender.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key).ToList();
 
-        public double ExpiresAt(Ping ping) => ping.Created + Limits.LifetimeOf(ping.Kind);
+        public double ExpiresAt(Ping ping) => ping.Created + Limits.LifetimeOf(ping);
 
         public bool IsExpired(Ping ping, double now) => now >= ExpiresAt(ping);
     }

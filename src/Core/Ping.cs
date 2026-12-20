@@ -35,10 +35,16 @@ namespace NOPings.Core
         public int Number { get; }
         /// <summary>A waypoint's height above sea level in metres; null means on the ground there.</summary>
         public double? Altitude { get; }
+        /// <summary>A server ping's label (the commander's text); null for player pings.</summary>
+        public string Label { get; }
+        /// <summary>A server ping's lifetime in seconds, 0 = until removed; player pings use the lifetime of their kind.</summary>
+        public double Ttl { get; }
 
         public Ping(ulong sender, uint id, PingKind kind, double x, double z, uint unitId, double created,
-            PingSource source = PingSource.Player, int number = 0, double? altitude = null)
+            PingSource source = PingSource.Player, int number = 0, double? altitude = null, string label = null, double ttl = 0)
         {
+            Label = label;
+            Ttl = double.IsNaN(ttl) || ttl < 0 ? 0 : ttl;
             Sender = sender;
             Id = id;
             Kind = kind;
@@ -52,6 +58,9 @@ namespace NOPings.Core
         }
 
         public PingCategory Category => PingRules.CategoryOf(Kind);
+
+        /// <summary>A server ping (the commander's marker), not a player's.</summary>
+        public bool IsServer => Source != PingSource.Player;
 
         /// <summary>"WP3" for a waypoint, "Follow" for a follow waypoint, else empty.</summary>
         public string Name => Kind == PingKind.Waypoint ? "WP" + Number : Kind == PingKind.Follow ? "Follow" : "";
@@ -100,6 +109,16 @@ namespace NOPings.Core
         /// <summary>How many of this kind one sender may have: pings and waypoints have their own caps, and a sender has
         /// one follow waypoint at most.</summary>
         public int CapFor(PingKind kind) => kind == PingKind.Follow ? 1 : kind == PingKind.Waypoint ? MaxWaypoints : MaxPerSender;
+
+        /// <summary>The server's pings for one team: many more than a player's, still bounded.</summary>
+        public const int MaxServerPings = 200;
+
+        /// <summary>A ping's own lifetime: a server ping's TTL (0 = until removed), else the lifetime of its kind.</summary>
+        public double LifetimeOf(Ping ping)
+        {
+            if (ping.IsServer) return ping.Ttl > 0 ? ping.Ttl : double.PositiveInfinity;
+            return LifetimeOf(ping.Kind);
+        }
 
         private static double ClampLifetime(double seconds) =>
             double.IsNaN(seconds) ? 5 : Math.Max(5, Math.Min(3600, seconds));

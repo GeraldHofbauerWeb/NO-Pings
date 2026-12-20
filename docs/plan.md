@@ -189,3 +189,4 @@ are not affected.
 | 16 | PNG tab | Two pages: "Pings" (default; the active pings, centre the map, remove own) and "Settings" (what shows, lifetimes, pings per player, sounds) (Gerry, 2026-12-20) |
 | 17 | Lifetime | One lifetime per kind for every ping on a client, own ones included; a change applies to the pings already there (Gerry, 2026-12-20) |
 | 18 | Modifier defaults | Left Alt and Right Alt, as before, added once at run time; removing them on purpose sticks, "Restore defaults" brings them back; the other three keys stay unbound (Gerry, 2026-12-20) |
+| 19 | WP pane position | The waypoint pane is the 4th button on the right side panel (`rightButtons[3]`, directly under MIS), built like the TGT pane, not the bottom-right one (Gerry, 2026-12-20) |

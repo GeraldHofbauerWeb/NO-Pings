@@ -197,6 +197,21 @@ public class CockpitPickRulesTests
     }
 
     [Fact]
+    public void APing_SnapsOnlyCloseToTheAimPoint()
+    {
+        // Seb's bug 2: 2 % of the screen height, at least 12 px.
+        Assert.Equal(28.8, CockpitPickRules.PingSnapRadius(1440), 6);
+        Assert.Equal(21.6, CockpitPickRules.PingSnapRadius(1080), 6);
+        Assert.Equal(12, CockpitPickRules.PingSnapRadius(400));
+        double r = CockpitPickRules.PingSnapRadius(1440);
+        // A unit 50 px off the aim point is a target for the game's Target Select, but the ping goes to the ground.
+        Assert.True(CockpitPickRules.TryBest(new[] { C("unit", 50, 0, 1) }, 0, 0, out string _));
+        Assert.False(CockpitPickRules.TryBest(new[] { C("unit", 50, 0, 1) }, 0, 0, out string _, r));
+        Assert.True(CockpitPickRules.TryBest(new[] { C("unit", 20, 0, 1) }, 0, 0, out string hit, r));
+        Assert.Equal("unit", hit);
+    }
+
+    [Fact]
     public void FallbackPriority_PrefersCloseOnScreenAndInTheWorld()
     {
         double nearBoth = CockpitPickRules.FallbackPriority(1000, 25);

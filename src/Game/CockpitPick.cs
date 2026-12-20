@@ -17,6 +17,8 @@ namespace NOPings.Game
     // It sorts them by CombatHUD.AssessUnitPriority (screen and world distance, weapon opportunity and threat) and takes
     // the best. The mod does the same and calls the game's AssessUnitPriority itself; it leaves out what is only about
     // selecting (the target tab's exclusions, already selected targets) and never takes the own aircraft.
+    // Only a unit within 2 % of the screen height of the aim point counts for a ping, not the game's 100 px (0.4.4, Seb's
+    // bug 2): a ping beside a spotted unit marks the ground there (CockpitPickRules.PingSnapRadius).
     // Without a candidate it pings the ground where the view ray through the designator meets the terrain (the game's
     // terrain mask, PhysicsLayers.StaticsMask) or the sea, at most 40 km away.
     // In physical HUD mode the game disables the designator's image (HUDModeManager.ApplyModeState) but keeps moving it,
@@ -56,7 +58,7 @@ namespace NOPings.Game
             how = centre ? "screen centre" : "designator";
 
             Gather(hud, own, cam, localHq, designator, out string source);
-            if (CockpitPickRules.TryBest(candidates, designator.x, designator.y, out Unit best))
+            if (CockpitPickRules.TryBest(candidates, designator.x, designator.y, out Unit best, CockpitPickRules.PingSnapRadius(Screen.height)))
             {
                 unit = best;
                 how += ", " + source + ", " + candidates.Count + " candidate(s)";

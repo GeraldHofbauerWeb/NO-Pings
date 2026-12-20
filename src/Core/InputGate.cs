@@ -69,7 +69,17 @@ namespace NOPings.Core
     /// </summary>
     public static class CockpitPickRules
     {
+        /// <summary>The game's Target Select radius in screen pixels (CombatHUD.TargetSelect, FastMath.InRange 100).</summary>
         public const double Radius = 100;
+
+        /// <summary>
+        /// A ping snaps onto a unit only this close to the aim point, as a share of the screen height (Seb's bug 2,
+        /// 2026-12-20: with the game's 100 px a ping near a spotted unit always marked the unit, a ground ping beside it was
+        /// impossible). 2 % is about a HUD marker: 29 px at 1440p, 22 px at 1080p; never below 12 px.
+        /// </summary>
+        public const double PingSnapShare = 0.02, MinPingSnapPixels = 12;
+
+        public static double PingSnapRadius(double screenHeight) => Math.Max(MinPingSnapPixels, screenHeight * PingSnapShare);
         /// <summary>A ground ping in view only up to this distance along the view ray.</summary>
         public const double MaxGroundRange = 40000;
 
@@ -79,16 +89,17 @@ namespace NOPings.Core
             return dx * dx + dy * dy < radius * radius;
         }
 
-        /// <summary>The best candidate within <see cref="Radius"/> of the designator, or false when there is none.
-        /// Ties keep the earlier candidate.</summary>
-        public static bool TryBest<T>(IEnumerable<PickCandidate<T>> candidates, double designatorX, double designatorY, out T best)
+        /// <summary>The best candidate within <paramref name="radius"/> of the designator (the game's
+        /// <see cref="Radius"/> unless given), or false when there is none. Ties keep the earlier candidate.</summary>
+        public static bool TryBest<T>(IEnumerable<PickCandidate<T>> candidates, double designatorX, double designatorY, out T best,
+            double radius = Radius)
         {
             best = default;
             bool found = false;
             double bestPriority = double.NegativeInfinity;
             foreach (PickCandidate<T> c in candidates)
             {
-                if (!InRange(designatorX, designatorY, c.ScreenX, c.ScreenY)) continue;
+                if (!InRange(designatorX, designatorY, c.ScreenX, c.ScreenY, radius)) continue;
                 if (found && !(c.Priority > bestPriority)) continue;
                 best = c.Item;
                 bestPriority = c.Priority;

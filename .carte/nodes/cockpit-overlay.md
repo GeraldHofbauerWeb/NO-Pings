@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [18, 161]
-    hash: sha256:cbe0bbb4d75ebc16
+    lines: [24, 321]
+    hash: sha256:8c738b68862bacca
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-20T01:31:38Z
+updated: 2026-12-20T01:53:02Z
 author: claude
 ---
 
@@ -23,3 +23,5 @@ While the map is not maximized: `mainCamera.WorldToScreenPoint(position.ToLocalP
 The game has two HUD modes (legacy canvas and physical 3D). The physical one is GPU-instanced and cannot be extended, so an own overlay covers both.
 
 **0.3.0:** pings only, with the game's distance reading (one unit, no "km / nm"). Waypoints go to the game's objective markers ([WaypointHud](../nodes/waypoint-hud.md)); only when those do not run does this overlay draw the current waypoints, as "WP1 - 2.1nm".
+
+**0.3.1:** off screen a ping gets the game's own target arrow (Gerry: "the vanilla arrow shape", colours kept): sprite, size and pivot of `CombatHUD.targetArrow`, its scale on screen, the text at `targetArrowTail`, placed by `HUDFunctions.PinToScreenEdge` and rotated by the angle minus 90 degrees, as `CombatHUD.UpdateTargetArrow` does. The same pin places the arrow in the physical HUD (`PhysicalHMDCenter`), the unit markers and the airbase markers. The objective pointer (`ObjectiveOverlay`) was not used: it sits at the objective itself whenever it is more than 10 degrees off axis. The mod's chevron and `Core.ScreenEdge` stay as the fallback.

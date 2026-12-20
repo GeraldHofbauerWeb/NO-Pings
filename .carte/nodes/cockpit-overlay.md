@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [25, 372]
-    hash: sha256:eb057735cdf4fdcc
+    lines: [25, 373]
+    hash: sha256:c23678d63c1e9d25
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-20T02:46:47Z
+updated: 2026-12-20T03:11:40Z
 author: claude
 ---
 
@@ -29,3 +29,5 @@ The game has two HUD modes (legacy canvas and physical 3D). The physical one is 
 **0.3.3:** the labels (pings, the waypoint fallback, the text at the arrow's tail) use the HUD's text style ([HudText](../nodes/hud-text.md)) in their marker's colour; the label box grows with the font and sits just under the icon. Markers made before the HUD exists are rebuilt once its style and arrow are found.
 
 **0.3.6:** labels modelled on the objective label ([HudText](../nodes/hud-text.md)): one line ("You 7.3nm"), centred 25 px under the icon like the game's, its size read live; full brightness in the player's colour, the lifetime fade only on the icon and the arrow. A waypoint in the fallback uses the game's waypoint sprite; colour by player throughout.
+
+**0.3.9:** shown only in the cockpit view while flying (`GameContext.InCockpitView`: camera mode cockpit, own aircraft alive and on the combat HUD, flight controls on); it had shown in the aircraft selection.

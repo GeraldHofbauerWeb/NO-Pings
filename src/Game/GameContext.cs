@@ -83,6 +83,22 @@ namespace NOPings.Game
             return nameCache.TryGetValue(steamId, out string cached) ? cached : "Player";
         }
 
+        /// <summary>
+        /// The local player sits in his aircraft's cockpit view and flies: the camera mode the game shows its minimap and HUD
+        /// in (CameraStateManager.cameraMode == cockpit, as DynamicMap.Minimize checks), his aircraft alive and the one the
+        /// combat HUD shows, and the flight controls on (off in the pause and other menus). Not in the aircraft selection
+        /// (camera mode "selection"), external or spectator views.
+        /// </summary>
+        internal static bool InCockpitView
+        {
+            get
+            {
+                if (CameraStateManager.cameraMode != CameraMode.cockpit || !GameManager.flightControlsEnabled) return false;
+                if (!GameManager.GetLocalAircraft(out Aircraft aircraft) || aircraft == null || aircraft.disabled) return false;
+                return CombatHUD.i != null && CombatHUD.i.aircraft == aircraft;
+            }
+        }
+
         /// <summary>The local player's aircraft, if he flies one.</summary>
         internal static Aircraft LocalAircraft => CombatHUD.i != null ? CombatHUD.i.aircraft : null;
 

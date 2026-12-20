@@ -5,7 +5,7 @@ summary: "Short versus hold per chord: armed at the press, short on release only
 anchors:
   - path: src/Core/PressTracker.cs
     symbol: ChordTracker
-    lines: [32, 94]
+    lines: [34, 96]
     hash: sha256:7a1e0edf7623cbb8
     quote: public sealed class ChordTracker
 tags: [core]

@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [15, 149]
-    hash: sha256:9f5f57831d905e06
+    lines: [18, 161]
+    hash: sha256:cbe0bbb4d75ebc16
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-19T22:26:13Z
+updated: 2026-12-20T01:31:38Z
 author: claude
 ---
 
@@ -21,3 +21,5 @@ While the map is not maximized: `mainCamera.WorldToScreenPoint(position.ToLocalP
 
 ## Why
 The game has two HUD modes (legacy canvas and physical 3D). The physical one is GPU-instanced and cannot be extended, so an own overlay covers both.
+
+**0.3.0:** pings only, with the game's distance reading (one unit, no "km / nm"). Waypoints go to the game's objective markers ([WaypointHud](../nodes/waypoint-hud.md)); only when those do not run does this overlay draw the current waypoints, as "WP1 - 2.1nm".

@@ -1,46 +1,17 @@
 ---
 kind: class
 title: PingInput
-summary: Reads the bindings each frame (the game's controls settings via the Ping modifier and direct actions, plus the config combinations), decides map or cockpit at the press, runs ping, unping last and clear all; tells the patches when the mod owns an input.
+summary: Reads the bindings each frame (the game's controls settings via the Ping modifier, direct and click actions, plus the config combinations), decides map or cockpit at the press, runs ping, unping, clear, waypoint, wingman request and follow; tells the patches when the mod owns an input.
 anchors:
   - path: src/Game/PingInput.cs
     symbol: PingInput
-    lines: [22, 289]
-    hash: sha256:406888ae94ac72af
+    lines: [22, 316]
+    hash: sha256:25417c2af2258018
     quote: internal static class PingInput
 tags: [client]
-updated: 2026-12-19T23:48:55Z
+updated: 2026-12-20T01:31:38Z
 author: claude
 ---
-
-Anchors now:
-  src/Game/PingInput.cs PingInput: changed 22-287
-Relations:
-  <- reads input-patches [input-patches.reads.ping-input]: OwnsAction and OwnsMouse decide whether the game's reaction is skipped.
-  -> calls ping-service [ping-input.calls.ping-service]: Place, unping last, clear all.
-  -> reads rewired-actions [ping-input.reads.rewired-actions]: The Ping modifier and the direct actions.
-  -> uses binding [ping-input.uses.binding]: Parses the config texts.
-  -> uses chord-tracker [ping-input.uses.chord-tracker]: One tracker per chord decides short and hold.
-  -> uses cockpit-pick [ping-input.uses.cockpit-pick]: What a cockpit ping marks.
-  -> uses hover-pick [ping-input.uses.hover-pick]: What is under the cursor when the ping binding fires.
-  -> uses input-gate [ping-input.uses.input-gate]: Map or cockpit at the press, with the refusal reason.
-  -> uses ping-rules [ping-input.uses.ping-rules]: Hover target to ping kind.
-  <- calls plugin [plugin.calls.ping-input]: EarlyDriver: reads the bindings every frame, before the game's scripts.
-  <- configures plugin [plugin.configures.ping-input]: The three binding texts; rebuilt when they change.
-
-Anchors now:
-  src/Game/PingInput.cs PingInput: changed 22-275
-Relations:
-  <- reads input-patches [input-patches.reads.ping-input]: OwnsAction and OwnsMouse decide whether the game's reaction is skipped.
-  -> calls ping-service [ping-input.calls.ping-service]: Place, unping last, clear all.
-  -> uses binding [ping-input.uses.binding]: Parses the config texts.
-  -> uses chord-tracker [ping-input.uses.chord-tracker]: One tracker per chord decides short and hold.
-  -> uses cockpit-pick [ping-input.uses.cockpit-pick]: What a cockpit ping marks.
-  -> uses hover-pick [ping-input.uses.hover-pick]: What is under the cursor when the ping binding fires.
-  -> uses input-gate [ping-input.uses.input-gate]: Map or cockpit at the press, with the refusal reason.
-  -> uses ping-rules [ping-input.uses.ping-rules]: Hover target to ping kind.
-  <- calls plugin [plugin.calls.ping-input]: EarlyDriver: reads the bindings every frame, before the game's scripts.
-  <- configures plugin [plugin.configures.ping-input]: The three binding texts; rebuilt when they change.
 
 ## What
 - Each config text may list several bindings, separated by ','. Defaults: ping `Alt+Select, Alt+Mouse0`, unping last `Alt+Cancel`, clear all `Alt+Cancel:hold`.
@@ -61,3 +32,5 @@ Gerry (2026-12-20): the controls are not map-only; Alt+Select also pings in the 
 **Keys in the game's controls (2026-12-20):** `Mod` in a binding text is the "Ping modifier" action from [RewiredActions](../nodes/rewired-actions.md) (the Alt keys if the actions are missing); the direct actions "Ping", "Unping last", "Clear all pings" are bindings of their own.
 
 **0.2.3:** `Mod` is held as [ModifierDefaults](../nodes/modifier-defaults.md) says (the action, or the Alt keys in the fallback); a Mod binding pressed while the modifier has no key logs that once.
+
+**0.3.0:** the `Waypoint` binding (`Mod+NOPingsWaypointClick`) places a waypoint at the cursor on the map; Mod+Select on a friendly player asks him to be a wingman, on the own aircraft toggles the follow waypoint ([Waypoints](../nodes/waypoints.md), [Wingmen](../nodes/wingman-store.md)). A click action that is not in the game's controls, or whose default could not be added, stands in as Mouse0/Mouse1.

@@ -1,27 +1,22 @@
 ---
 kind: component
-title: Stale contact colours
-summary: Enemy map icons whose contact is no longer observed take their faction's own colour (Boscali violet, Primeva orange), as the spectator view does.
+title: Stale contact fade
+summary: Enemy map icons that are no longer observed fade from the game's hostile red through orange to a warm yellow over a set time (1 min by default).
 anchors:
   - path: src/Game/StaleColours.cs
     symbol: StaleColours
-    lines: [15, 101]
-    hash: sha256:3ae7922636c7befc
+    lines: [20, 140]
+    hash: sha256:b1f8161a35ae8841
     quote: internal static class StaleColours
 tags: [client]
-updated: 2026-12-20T01:53:10Z
+updated: 2026-12-20T02:17:59Z
 author: claude
 ---
 
-## What (0.3.0, verified in the 0.35 IL)
-- **Postfix on `UnitMapIcon.GetColor`:** for `FactionMode.Enemy` the game returns `MapIconHostile`; when the icon has a `trackingInfo` and `TrackingInfo.Observed()` is false (more than 4 s unseen) the postfix returns `hq.faction.color`, the colour the spectator branch of the same switch uses. Selected icons keep the game's selected colour ([StaleContacts](../nodes/route-state.md) rule: enabled, enemy, not selected, tracked, not observed).
-- **Postfix on `UnitMapIcon.UpdateIcon`** (runs every map frame): remembers per icon whether it was observed and calls `UpdateColor` when that flips, because the game sets colours only on events (select, faction change, theme).
-- **Switch:** `Display.StaleContacts`, on by default, on the PNG tab's settings page; changing it repaints every unit icon.
-
-## Colours (phase 0 dump)
-Boscali `#A76BFF` (violet), Primeva `#FFB800` (orange); the normal hostile icon is `#FF4035` (red).
+## What (0.3.4, verified in the 0.35 IL)
+- `TrackingInfo.Observed()` is `Time.timeSinceLevelLoad - lastSpottedTime < 4`. When it is false for an unselected enemy icon, the postfix on `UnitMapIcon.GetColor` blends the game's own result (the theme's `MapIconHostile`, `#FF4035` in the default theme) toward `#FFD23F` by [StaleFade](../nodes/route-state.md): progress = (time since the last sighting - 4 s) / the fade time, colour in HSV along the shorter hue path, so the middle is orange for any theme red.
+- The postfix on `UnitMapIcon.UpdateIcon` (every map frame) repaints an icon at once when its observed state flips (seen again: red at once) and every 0.5 s while it fades, and stops once it is fully yellow. A change of the switch or the time repaints all icons.
+- Selected icons keep the game's selected colour. Settings on the PNG tab: "Fade unseen enemies" (`Display.StaleContacts`, on) and "Red to yellow in" (`Display.StaleFadeSeconds`, 15 s to 5 min, 1 min).
 
 ## Why
-The vanilla map does not style stale contacts at all; the icon only stops rotating. Client only, so it works on any server (Gerry, 2026-12-20).
-
-Both postfixes log once and leave the game's colour when anything fails, so a game update cannot break the map's icons every frame.
+Gerry (2026-12-20): a player sees enemies red and friends blue only; the 0.3.0 faction colours made stale Primeva contacts `#FFB800`, which reads like the ping yellow. The fade says how long a contact is unseen: red seen, orange recently lost, yellow long lost. The yellow is warmer than the target designation's `#FFEE2F`.

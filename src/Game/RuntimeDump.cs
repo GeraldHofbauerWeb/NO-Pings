@@ -16,7 +16,7 @@ namespace NOPings.Game
     // map is first maximized, it writes BepInEx/NO-Pings-dump.txt and a screenshot NO-Pings-map.png:
     // - the maximized map's UI tree with screen rectangles (where "bottom right" is, spare room);
     // - the map's side panels (VirtualMFD): every tab and button with its screen rectangle;
-    // - the faction colours and the theme's map icon colours (the "spectator colours" for stale contacts);
+    // - the faction colours and the theme's map icon colours (the hostile red the stale-contact fade starts from);
     // - Rewired's mouse bindings (which mouse buttons the game leaves free for the ping key).
     // Each part catches its own errors, so one broken part does not cost the others.
     internal static class RuntimeDump

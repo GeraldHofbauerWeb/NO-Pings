@@ -159,15 +159,80 @@ namespace NOPings.Core
         public static int Clamp(int index) => Math.Max(0, Math.Min(Count - 1, index));
     }
 
-    /// <summary>Phase 3: an enemy contact that is no longer observed shows in its faction's colour on the map.</summary>
-    public static class StaleContacts
+    /// <summary>
+    /// Stale contacts (Gerry, 2026-12-20, replacing the faction colours of 0.3.0): an enemy icon that is no longer
+    /// observed fades from the game's hostile red through orange to a warm yellow over a set time, so the colour says how
+    /// long it has been unseen. The fade starts when TrackingInfo.Observed() turns false (4 s after the last sighting,
+    /// 0.35 IL) and counts from TrackingInfo.lastSpottedTime. The yellow is not the target designation's #FFEE2F.
+    /// </summary>
+    public static class StaleFade
     {
-        /// <summary>
-        /// True when the game would paint the icon hostile (enemy, not selected) and its tracking says it is not seen any
-        /// more (TrackingInfo.Observed() false: more than 4 s); the selected colour stays as it is.
-        /// </summary>
-        public static bool UseFactionColour(bool enabled, bool enemy, bool selected, bool tracked, bool observed) =>
+        /// <summary>TrackingInfo.Observed(): seen within the last 4 s.</summary>
+        public const double ObservedWindow = 4;
+        public const double DefaultSeconds = 60;
+        /// <summary>The long-lost yellow, #FFD23F: warmer than the target designation's #FFEE2F.</summary>
+        public static readonly (double r, double g, double b) LongLost = (1.0, 0xD2 / 255.0, 0x3F / 255.0);
+
+        /// <summary>True when the game would paint the icon hostile (enemy, not selected) and it is not seen any more.</summary>
+        public static bool Applies(bool enabled, bool enemy, bool selected, bool tracked, bool observed) =>
             enabled && enemy && !selected && tracked && !observed;
+
+        /// <summary>0 when it has just stopped being observed, 1 after <paramref name="duration"/> more seconds.</summary>
+        public static double Progress(double sinceSpotted, double duration)
+        {
+            if (double.IsNaN(sinceSpotted)) return 0;
+            if (duration <= 0) return sinceSpotted >= ObservedWindow ? 1 : 0;
+            return Math.Max(0, Math.Min(1, (sinceSpotted - ObservedWindow) / duration));
+        }
+
+        /// <summary>
+        /// The colour at <paramref name="progress"/> between <paramref name="from"/> (the theme's hostile red) and
+        /// <paramref name="to"/>, interpolated in HSV along the shorter way round the hue circle, so the middle is a real
+        /// orange for any red the theme picks (a plain RGB blend only does that while red stays at full).
+        /// </summary>
+        public static (double r, double g, double b) Colour((double r, double g, double b) from, (double r, double g, double b) to, double progress)
+        {
+            double t = Math.Max(0, Math.Min(1, progress));
+            if (t <= 0) return from;
+            if (t >= 1) return to;
+            (double h1, double s1, double v1) = ToHsv(from);
+            (double h2, double s2, double v2) = ToHsv(to);
+            double dh = h2 - h1;
+            if (dh > 180) dh -= 360;
+            if (dh < -180) dh += 360;
+            double h = h1 + dh * t;
+            if (h < 0) h += 360;
+            if (h >= 360) h -= 360;
+            return FromHsv(h, s1 + (s2 - s1) * t, v1 + (v2 - v1) * t);
+        }
+
+        /// <summary>Hue in degrees, saturation and value 0..1.</summary>
+        public static (double h, double s, double v) ToHsv((double r, double g, double b) c)
+        {
+            double max = Math.Max(c.r, Math.Max(c.g, c.b)), min = Math.Min(c.r, Math.Min(c.g, c.b)), d = max - min;
+            double h = 0;
+            if (d > 1e-9)
+            {
+                if (max == c.r) h = 60 * (((c.g - c.b) / d) % 6);
+                else if (max == c.g) h = 60 * ((c.b - c.r) / d + 2);
+                else h = 60 * ((c.r - c.g) / d + 4);
+            }
+            if (h < 0) h += 360;
+            return (h, max <= 0 ? 0 : d / max, max);
+        }
+
+        public static (double r, double g, double b) FromHsv(double h, double s, double v)
+        {
+            double c = v * s, x = c * (1 - Math.Abs((h / 60) % 2 - 1)), m = v - c;
+            double r, g, b;
+            if (h < 60) (r, g, b) = (c, x, 0);
+            else if (h < 120) (r, g, b) = (x, c, 0);
+            else if (h < 180) (r, g, b) = (0, c, x);
+            else if (h < 240) (r, g, b) = (0, x, c);
+            else if (h < 300) (r, g, b) = (x, 0, c);
+            else (r, g, b) = (c, 0, x);
+            return (r + m, g + m, b + m);
+        }
     }
 
     /// <summary>The names of the mod's click actions in the game's controls settings, which act on the map only.</summary>

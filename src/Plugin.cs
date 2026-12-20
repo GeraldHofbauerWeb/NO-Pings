@@ -32,6 +32,8 @@ namespace NOPings
         internal static ConfigEntry<string> WaypointBinding;
         internal static ConfigEntry<bool> DefaultClicksApplied;
         internal static ConfigEntry<bool> StaleContacts;
+        internal static ConfigEntry<float> StaleFadeSeconds;
+        internal static ConfigEntry<bool> RouteLines;
         internal static ConfigEntry<string> FriendList;
         internal static ConfigEntry<bool> ShareWithTeam;
         internal static ConfigEntry<int> WaypointHeight;
@@ -120,8 +122,10 @@ namespace NOPings
             ShowAcceptedRequests = Config.Bind("Display", "AcceptedRequests", true, "Show accepted requests from the server (needs a server with NO-Pings).");
             ShowObjectives = Config.Bind("Display", "Objectives", true, "Show objectives from the server (needs a server with NO-Pings).");
             StaleContacts = Config.Bind("Display", "StaleContacts", true,
-                "Enemy contacts on the map that are no longer observed (more than 4 s unseen) take their faction's colour, as in the " +
-                "spectator view: Boscali violet, Primeva orange.");
+                "Fade unseen enemies: an enemy contact on the map that is no longer observed (more than 4 s unseen) fades from red " +
+                "through orange to yellow, so the colour tells how long it has been unseen.");
+            StaleFadeSeconds = Config.Bind("Display", "StaleFadeSeconds", (float)Core.StaleFade.DefaultSeconds,
+                "Seconds from \"no longer observed\" until an unseen enemy is fully yellow.");
 
             FriendList = Config.Bind("Wingmen", "List", "",
                 "Your wingmen, kept by the mod: Steam ID, sharing on (1) or off (0), colour (empty: from the Steam ID). Edit in the WP tab.");
@@ -129,6 +133,7 @@ namespace NOPings
                 "Pings go to the whole team (on) or only to the selected wingmen (off). Waypoints always go only to the selected wingmen.");
             WaypointHeight = Config.Bind("Waypoints", "Height", Core.WaypointHeights.DefaultIndex,
                 "The height new waypoints get: 0 ground, 1-5 = 10k-50k ft (imperial) or 3k-15k m (metric). Set in the WP tab.");
+            RouteLines = Config.Bind("Waypoints", "RouteLines", true, "Draws the lines between a route's waypoints on the map.");
             ArrivalRadius = Config.Bind("Waypoints", "ArrivalRadius", (float)Core.RouteState.DefaultArrivalRadius,
                 "Metres (horizontal, height ignored) within which the current waypoint counts as reached and the next becomes current.");
 
@@ -165,6 +170,7 @@ namespace NOPings
             foreach (ConfigEntry<bool> d in new[] { ShowPlayerPings, ShowMissionTargets, ShowAcceptedRequests, ShowObjectives })
                 d.SettingChanged += apply;
             StaleContacts.SettingChanged += (_, __) => Game.StaleColours.RepaintAll();
+            StaleFadeSeconds.SettingChanged += (_, __) => Game.StaleColours.RepaintAll();
         }
 
         // Each patch class on its own, so one that no longer finds its target after a game update costs only itself.

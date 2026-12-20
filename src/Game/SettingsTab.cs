@@ -12,8 +12,8 @@ namespace NOPings.Game
     // bottom-right and 4th right buttons stay free for the game; the WP pane takes the 4th right one (WaypointTab).
     // Two pages (Gerry, 2026-12-20): "Pings", shown whenever the screen opens, lists the active pings (kind, sender,
     // distance, time left; a click centres the map on it with DynamicMap.SetMapTarget, as the game's own objective and
-    // unit group lists do; own pings have a remove button); "Settings" holds what shows, the stale-contact colours, the
-    // lifetimes, the pings per player and the sounds. The keys are in the game's controls settings (RewiredActions).
+    // unit group lists do; own pings have a remove button); "Settings" holds what shows, the fade of unseen enemies and
+    // its time, the lifetimes, the pings per player and the sounds. The keys are in the game's controls settings (RewiredActions).
     internal static class SettingsTab
     {
         private const string ShortName = "PNG";
@@ -192,7 +192,9 @@ namespace NOPings.Game
             TabUi.Toggle(settingsPage.transform, "Mission targets*", Plugin.ShowMissionTargets, refreshers, Changed);
             TabUi.Toggle(settingsPage.transform, "Accepted requests*", Plugin.ShowAcceptedRequests, refreshers, Changed);
             TabUi.Toggle(settingsPage.transform, "Objectives*", Plugin.ShowObjectives, refreshers, Changed);
-            TabUi.Toggle(settingsPage.transform, "Unseen enemies in faction colour", Plugin.StaleContacts, refreshers, Changed);
+            TabUi.Toggle(settingsPage.transform, "Fade unseen enemies", Plugin.StaleContacts, refreshers, Changed);
+            TabUi.Stepper(settingsPage.transform, "Red to yellow in", NOPings.Core.Stepper.FadeDurations, () => Plugin.StaleFadeSeconds.Value,
+                v => Plugin.StaleFadeSeconds.Value = (float)v, NOPings.Core.Stepper.Duration, refreshers, Changed);
             TabUi.Label(settingsPage.transform, "* needs a server with NO-Pings (later)", 13, 18).color = TabUi.OffColor;
             TabUi.Label(settingsPage.transform, "Lifetime (all pings, yours too)", 15, 20).color = TabUi.OffColor;
             TabUi.Stepper(settingsPage.transform, "Ground ping", NOPings.Core.Stepper.Lifetimes, () => Plugin.GroundLifetime.Value,

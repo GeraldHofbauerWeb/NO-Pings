@@ -16,7 +16,7 @@ namespace NOPings.Game
     //  - Route: the height for new waypoints (GRD | 10k ... 50k ft, or 3k ... 15k m under metric units; 30k ft
     //    default), the waypoints ("[x] WP1  30k ft  12.4km  [delete]": the check box shows or hides it on map and HUD,
     //    a click on the row makes it current and centres the map on it, delete on own rows; the current one
-    //    highlighted, done ones grey), and the arrival radius.
+    //    highlighted, done ones grey), the clear button, the arrival radius and the route-line switch.
     //  - Wingmen: "Team" (pings to the whole team, or only to the selected wingmen), the wingmen on the server with
     //    their colour (click: next colour) and check box (whether waypoints and pings go to him, like the target tab's
     //    selection), remove, and open requests with accept and decline.
@@ -171,8 +171,10 @@ namespace NOPings.Game
             clearButton = TabUi.BarButton(clearBar.transform, "Clear waypoints", 28, 14, ClearClicked);
             TabUi.Stepper(routePage.transform, "Reached within", Stepper.ArrivalRadii, () => Plugin.ArrivalRadius.Value,
                 v => Plugin.ArrivalRadius.Value = (float)v, v => TabUi.DistanceText(v), refreshers, Changed);
-            TabUi.Label(routePage.transform, "Ping modifier + right click on the map: waypoint at the height above. Ping modifier + " +
-                                             "Select on your own aircraft: follow me (wingmen only).", 12, 32).color = TabUi.OffColor;
+            // Seb (2026-12-20): the lines between waypoints can be switched off; the markers stay.
+            TabUi.Toggle(routePage.transform, "Route lines", Plugin.RouteLines, refreshers, Changed);
+            TabUi.Label(routePage.transform, "Ping modifier + right click on the map: a waypoint. On your aircraft: follow me.", 12, 18).color =
+                TabUi.OffColor;
 
             // Wingmen page
             wingmenPage = TabUi.Column(root.transform, "Wingmen page", 4);

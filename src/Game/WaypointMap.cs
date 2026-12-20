@@ -93,7 +93,9 @@ namespace NOPings.Game
                 Vector3 from = hasPrevious ? previous[p.Sender] : local;
                 if (p.Kind == PingKind.Waypoint) previous[p.Sender] = local;
                 Place(m, local, from);
-                if (m.Line != null && m.Line.activeSelf != hasPrevious) m.Line.SetActive(hasPrevious);
+                // Seb (2026-12-20): the lines can be switched off on the WP tab; the markers stay.
+                bool line = hasPrevious && Plugin.RouteLines.Value;
+                if (m.Line != null && m.Line.activeSelf != line) m.Line.SetActive(line);
                 Style(m, p, currents.Contains((p.Sender, p.Id)), Waypoints.Route.IsDone(p));
             }
         }

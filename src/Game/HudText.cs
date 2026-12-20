@@ -97,11 +97,15 @@ namespace NOPings.Game
                     }
                 }
                 material = new Material(basis) { name = "NO-Pings HUD text (" + source.name + ")", hideFlags = HideFlags.HideAndDontSave };
-                // The "Thicker" look of the game's preset: its face dilate, plus half the outline width, because TMP
-                // centres the outline on the glyph's edge and its inner half would thin the face.
-                const float outlineWidth = 0.18f;
-                if (source.HasProperty(ShaderUtilities.ID_FaceDilate) && material.HasProperty(ShaderUtilities.ID_FaceDilate))
-                    material.SetFloat(ShaderUtilities.ID_FaceDilate, source.GetFloat(ShaderUtilities.ID_FaceDilate) + outlineWidth / 2);
+                // 0.3.10: Brass Mono is a thin face; at 0.3.9's numbers the centred outline ate most of the stroke (about
+                // 1 px pink in a wider black edge). A much fuller face (dilate 0.3), a fine outline (0.09) and a soft dark
+                // shadow behind it carry the contrast instead. The preset's "Thicker" weight (_WeightNormal/_WeightBold)
+                // is carried over too; its own dilate is -0.08, so its weight is not in the dilate.
+                const float outlineWidth = 0.09f;
+                const float faceDilate = 0.3f;
+                SetFloat(ShaderUtilities.ID_FaceDilate, faceDilate);
+                foreach (int id in new[] { ShaderUtilities.ID_WeightNormal, ShaderUtilities.ID_WeightBold })
+                    if (source.HasProperty(id) && material.HasProperty(id)) material.SetFloat(id, source.GetFloat(id));
                 // Full brightness in the label's own colour, with dark edges only.
                 SetColour(ShaderUtilities.ID_FaceColor, Color.white);
                 if (material.HasProperty(ShaderUtilities.ID_OutlineWidth))
@@ -113,11 +117,11 @@ namespace NOPings.Game
                 if (material.HasProperty(ShaderUtilities.ID_UnderlayColor))
                 {
                     material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-                    SetColour(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, 0.6f));
-                    SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.2f);
-                    SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.45f);
-                    SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
-                    SetFloat(ShaderUtilities.ID_UnderlayOffsetY, 0f);
+                    SetColour(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, 0.5f));
+                    SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.3f);
+                    SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.6f);
+                    SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.35f);
+                    SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.35f);
                 }
                 material.DisableKeyword(ShaderUtilities.Keyword_Glow);
                 // 0.3.9: TMP scales dilate and outline by ratios stored on the material (_ScaleRatio_A ...), clamped to the
@@ -126,7 +130,7 @@ namespace NOPings.Game
                 // own material editor does, with the ratios switched on.
                 material.DisableKeyword(ShaderUtilities.Keyword_Ratios);
                 ShaderUtilities.UpdateShaderRatios(material);
-                string after = Describe(material) + ", keywords [" + string.Join(" ", material.shaderKeywords) + "]";
+                string after = Describe(material) + ", keywords [" + string.Join(" ", material.shaderKeywords) + "]" + StrokeEstimate(material);
                 Plugin.Log.LogInfo("Cockpit overlay: labels in the HUD's text style from " + from + " (object " + sample.name + ", fontStyle " +
                                    sample.fontStyle + ", fontWeight " + sample.fontWeight + ", font " + font.name + ", material " + source.name +
                                    ", shader " + source.shader.name + "; game's " + before + "; drawn with " + drawnWith + ", shader " +
@@ -172,7 +176,8 @@ namespace NOPings.Game
         {
             string Col(int id) => m.HasProperty(id) ? "#" + ColorUtility.ToHtmlStringRGBA(m.GetColor(id)) : "-";
             string Num(int id) => m.HasProperty(id) ? m.GetFloat(id).ToString("0.###") : "-";
-            return "face " + Col(ShaderUtilities.ID_FaceColor) + ", dilate " + Num(ShaderUtilities.ID_FaceDilate) + ", outline " +
+            return "face " + Col(ShaderUtilities.ID_FaceColor) + ", dilate " + Num(ShaderUtilities.ID_FaceDilate) + ", weight " +
+                   Num(ShaderUtilities.ID_WeightNormal) + "/" + Num(ShaderUtilities.ID_WeightBold) + ", gradient scale " + Num(ShaderUtilities.ID_GradientScale) + ", outline " +
                    Num(ShaderUtilities.ID_OutlineWidth) + " " + Col(ShaderUtilities.ID_OutlineColor) + ", softness " + Num(ShaderUtilities.ID_OutlineSoftness) +
                    ", ratios " + Num(ShaderUtilities.ID_ScaleRatio_A) + "/" + Num(ShaderUtilities.ID_ScaleRatio_B) + "/" + Num(ShaderUtilities.ID_ScaleRatio_C) +
                    (m.IsKeywordEnabled(ShaderUtilities.Keyword_Glow) ? ", glow " + Col(ShaderUtilities.ID_GlowColor) : "") +
@@ -181,6 +186,45 @@ namespace NOPings.Game
                          Num(ShaderUtilities.ID_UnderlayOffsetY) + " dilate " + Num(ShaderUtilities.ID_UnderlayDilate) + " softness " +
                          Num(ShaderUtilities.ID_UnderlaySoftness)
                        : "");
+        }
+
+        /// <summary>
+        /// A rough check of the stroke on screen: TMP's distance field goes from 0 to 1 over twice _GradientScale atlas
+        /// texels, and the shader moves the edge by (dilate + weight/4) * ratio A * 0.5 field units per side and draws the
+        /// outline as a band of outline * ratio A * 0.5 field units centred on the edge; atlas texels scale by font pixels /
+        /// sampling point size on screen. Logged to compare with what the game shows.
+        /// </summary>
+        private static string StrokeEstimate(Material m)
+        {
+            try
+            {
+                float g = m.HasProperty(ShaderUtilities.ID_GradientScale) ? m.GetFloat(ShaderUtilities.ID_GradientScale) : 0f;
+                float ra = m.HasProperty(ShaderUtilities.ID_ScaleRatio_A) ? m.GetFloat(ShaderUtilities.ID_ScaleRatio_A) : 1f;
+                float point = PointSize(font);
+                if (g <= 0 || point <= 0) return "";
+                float texelToPx = PixelSize / point;
+                float dilate = m.HasProperty(ShaderUtilities.ID_FaceDilate) ? m.GetFloat(ShaderUtilities.ID_FaceDilate) : 0f;
+                float weight = m.HasProperty(ShaderUtilities.ID_WeightNormal) ? m.GetFloat(ShaderUtilities.ID_WeightNormal) / 4f : 0f;
+                float outline = m.HasProperty(ShaderUtilities.ID_OutlineWidth) ? m.GetFloat(ShaderUtilities.ID_OutlineWidth) : 0f;
+                float fieldToPx = 2f * g * texelToPx;
+                float grow = (dilate + weight) * ra * 0.5f * fieldToPx;
+                float edge = outline * ra * 0.5f * fieldToPx;
+                return "; estimate: point size " + point.ToString("0") + ", padding " + font.atlasPadding + ", each stroke side grows " +
+                       grow.ToString("0.0") + " px, outline " + edge.ToString("0.0") + " px (half of it inside the face)";
+            }
+            catch (Exception e)
+            {
+                return "; no stroke estimate (" + e.Message + ")";
+            }
+        }
+
+        /// <summary>The font's sampling point size. FaceInfo.pointSize is an int in the compile reference and a float in the
+        /// game's Unity 6, so it is read by reflection.</summary>
+        private static float PointSize(TMP_FontAsset f)
+        {
+            object info = typeof(TMP_Asset).GetProperty("faceInfo")?.GetValue(f);
+            object v = info?.GetType().GetProperty("pointSize")?.GetValue(info);
+            return v != null ? Convert.ToSingle(v) : 0f;
         }
 
         private static bool Usable(TextMeshProUGUI t) => t != null && t.font != null && t.fontSharedMaterial != null;

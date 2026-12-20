@@ -165,6 +165,21 @@ namespace NOPings.Core
     /// long it has been unseen. The fade starts when TrackingInfo.Observed() turns false (4 s after the last sighting,
     /// 0.35 IL) and counts from TrackingInfo.lastSpottedTime. The yellow is not the target designation's #FFEE2F.
     /// </summary>
+    /// <summary>The game's Unit subclasses (0.35 IL), as far as the stale-contact fade cares.</summary>
+    public enum UnitKind
+    {
+        Other,
+        Aircraft,
+        GroundVehicle,
+        Ship,
+        Missile,
+        Pilot,
+        Container,
+        Building,
+        Scenery,
+        Observer,
+    }
+
     public static class StaleFade
     {
         /// <summary>TrackingInfo.Observed(): seen within the last 4 s.</summary>
@@ -173,9 +188,33 @@ namespace NOPings.Core
         /// <summary>The long-lost yellow, #FFD23F: warmer than the target designation's #FFEE2F.</summary>
         public static readonly (double r, double g, double b) LongLost = (1.0, 0xD2 / 255.0, 0x3F / 255.0);
 
-        /// <summary>True when the game would paint the icon hostile (enemy, not selected) and it is not seen any more.</summary>
-        public static bool Applies(bool enabled, bool enemy, bool selected, bool tracked, bool observed) =>
-            enabled && enemy && !selected && tracked && !observed;
+        /// <summary>
+        /// True when the game would paint the icon hostile (enemy, not selected), it is not seen any more, and the unit can
+        /// move: a structure's known position never goes stale (Gerry, 2026-12-20).
+        /// </summary>
+        public static bool Applies(bool enabled, bool enemy, bool selected, bool tracked, bool observed, bool moves = true) =>
+            enabled && enemy && !selected && tracked && !observed && moves;
+
+        /// <summary>
+        /// Whether a unit of this kind can move, by the game's own classes (0.35 IL: the Unit subclasses) and, for ground
+        /// vehicles, the prefab's own GroundVehicle.mobile flag (false: the vehicle job never drives it, an emplacement).
+        /// Buildings, scenery and observers stay; aircraft (helicopters on the ground too), mobile vehicles, ships,
+        /// missiles, dismounted pilots and containers (sling-loaded, air-dropped) move. A kind the mod does not know fades.
+        /// </summary>
+        public static bool Moves(UnitKind kind, bool vehicleMobile = true)
+        {
+            switch (kind)
+            {
+                case UnitKind.Building:
+                case UnitKind.Scenery:
+                case UnitKind.Observer:
+                    return false;
+                case UnitKind.GroundVehicle:
+                    return vehicleMobile;
+                default:
+                    return true;
+            }
+        }
 
         /// <summary>0 when it has just stopped being observed, 1 after <paramref name="duration"/> more seconds.</summary>
         public static double Progress(double sinceSpotted, double duration)

@@ -24,7 +24,8 @@ map and in the cockpit.
   them, done ones dimmed.
 - **WP tab on the map** (4th button of the right side panel, decision 19), built like the target tab:
   - page "Route": the height group (GRD, 10k to 50k ft), the waypoint list (`[x] WP1  30k ft  12.4km`, check box =
-    shown on map and HUD, a click makes it current, delete on own rows), the arrival radius;
+    shown on map and HUD, a click makes it current, delete on own rows), a clear button (decision 35), the arrival
+    radius;
   - page "Wingmen": "Team" (pings to the whole team or only to the selected wingmen), the wingmen on the server with
     colour and check box (who gets your waypoints, and your pings with Team off), remove, open requests with accept
     and decline.
@@ -254,3 +255,4 @@ are not affected.
 | 32 | Follow waypoint | Modifier + Select on the own aircraft switches it on and off; it moves with the aircraft and goes to the selected wingmen; it is not part of the route and never completes (assumption) |
 | 33 | Requests | Only between teammates who run the mod; they expire after 2 minutes; notices in the game's own message line (`GameplayUI.GameMessage`) and on the WP tab (assumption for the timeout) |
 | 34 | Pings at the screen edge | The game's own off-screen target arrow (`CombatHUD.targetArrow`: sprite, size, pivot, text at its tail), placed by the game's `HUDFunctions.PinToScreenEdge`; the mod's colours stay; the mod's chevron only as a fallback (Gerry, 2026-12-20, 0.3.1) |
+| 35 | Clear button on the Route page | With own done waypoints one click removes them ("Clear done (2)", the deselect sound); without done ones it removes all own waypoints after a second click within 3 s ("Clear all (3)", then "Click again to clear all", the deselect-all sound); without own waypoints it is greyed and does nothing. Only own waypoints; the follow waypoint and the wingmen's stay; each removal goes out as a single delete does (Gerry, 2026-12-20, 0.3.2; keeping the follow waypoint is the choice made here) |

@@ -419,6 +419,19 @@ checkmark as the selection).
 - **Titles:** the game's screens have a centred title in the primary (green) colour, e.g. "TARGET SELECTION",
   "MAP OPTIONS". The PNG and WP screens are copies of a game screen already (`MfdTabs`), so the title object can stay.
 
+### Reference (Seb's TGT screenshot, 2026-12-21; `~/Sync-Projekte/NuclearOption/design/tgt-tab-reference.png`)
+
+- Title "TARGET SELECTION" centred at the top, green; below it two outlined boxes: the filter box (buttons) and the
+  list box, which fills the rest of the screen.
+- Buttons: 2 px outline, upper-case text in the outline's colour. On `#80FF83` (the same green the mod's panels take
+  from the HUD tab today), off `#808080` (LASER), ENEMY `#FF4035` and FRIENDLY in blue, RESET FILTER yellow and CLEAR
+  TARGETS red as larger two-line buttons on the left. `#FF4035` is the panels' and HUD's red, not the map icons'
+  (`#FF140A`), which explains the hostile colour of the phase-0 notes.
+- List box: a double outline, light `#60C262` and dark `#39793C`. A row: the selection box (an outlined square with a
+  checkmark, about the row's height), the unit's type icon in green, the missile badge, the name in the side's colour,
+  the grid or "?" right-aligned. Background black (`#030406`).
+- On this screenshot the WP tab still sits right under MIS; 0.5.0 moves it to the bottom (phase 6).
+
 ### Plan
 
 1. **Runtime dump of the game's TGT, MAP and HUD screens** (extend `RuntimeDump`): hierarchy, sizes, layout

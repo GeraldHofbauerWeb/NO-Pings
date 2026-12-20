@@ -70,6 +70,12 @@ namespace NOPings.Game
                 try
                 {
                     string name = p.GetDisplayName(PlayerNameContext.ChatOrLeaderboard);
+                    if (!Core.PlayerNames.IsReal(name))
+                    {
+                        // A dedicated server cannot look Steam names up: its display name is the placeholder "Player".
+                        PlayerName n = p.GetPlayerName();
+                        name = n == null ? null : Core.PlayerNames.Pick(n.SanitizedName, n.ClientReportedSteamName, n.RawSteamName);
+                    }
                     if (!string.IsNullOrEmpty(name))
                     {
                         nameCache[steamId] = name;

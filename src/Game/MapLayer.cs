@@ -124,7 +124,7 @@ namespace NOPings.Game
                 double age = p.Age(now);
                 m.Rect.localScale = Vector3.one * (size / layerScale);
                 m.Shape.rectTransform.localScale = Vector3.one * (float)PingLook.Pulse(age);
-                double life = PingService.Book.Limits.LifetimeOf(p.Kind);
+                double life = PingService.Book.Limits.LifetimeOf(p);
                 float alpha = (float)PingLook.Alpha(age, life);
                 float labelAlpha = Mathf.Clamp01((float)((life - age) / PingLook.FadeOutSeconds));
                 m.Group.alpha = 1f;
@@ -196,7 +196,7 @@ namespace NOPings.Game
             shape.color = color;
             Image centre = Ui.Image(go.transform, "Centre", Ui.Dot, new Vector2(MarkerSize * 0.4f, MarkerSize * 0.4f));
             centre.color = color;
-            string name = PingService.IsOwn(p) ? "You" : GameContext.NameOf(p.Sender);
+            string name = PingService.IsOwn(p) ? "You" : p.IsServer ? PingList.ServerName(p) : GameContext.NameOf(p.Sender);
             var m = new Marker { Ping = p, Go = go, Rect = rect, Shape = shape, Centre = centre, Group = group, Colour = color };
             Text template = WaypointMap.LabelTemplate;
             if (template != null)

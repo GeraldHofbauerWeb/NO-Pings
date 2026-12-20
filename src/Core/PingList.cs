@@ -48,15 +48,28 @@ namespace NOPings.Core
                 {
                     Ping = p,
                     Own = p.Sender == self,
-                    KindLabel = p.Kind == PingKind.Target ? "Target" : "Ground",
-                    Sender = p.Sender == self ? "You" : nameOf(p.Sender),
+                    KindLabel = KindLabelOf(p),
+                    Sender = p.Sender == self ? "You" : p.IsServer ? ServerName(p) : nameOf(p.Sender),
                     DistanceLabel = distance,
                     RemainingSeconds = left,
-                    RemainingLabel = Clock(left),
+                    // A server ping without a TTL stays until the commander removes it.
+                    RemainingLabel = double.IsInfinity(left) ? "" : Clock(left),
                 });
             }
             return rows;
         }
+
+        /// <summary>"Ground", "Target"; for server pings the toggle they belong to.</summary>
+        public static string KindLabelOf(Ping p)
+        {
+            if (p.Source == PingSource.MissionTarget) return "Mission target";
+            if (p.Source == PingSource.AcceptedRequest) return "Request";
+            if (p.Source == PingSource.Objective) return "Objective";
+            return p.Kind == PingKind.Target ? "Target" : "Ground";
+        }
+
+        /// <summary>A server ping's name in lists and labels: its label, else "Commander".</summary>
+        public static string ServerName(Ping p) => string.IsNullOrEmpty(p.Label) ? "Commander" : p.Label;
 
         /// <summary>"m:ss", rounded up so a ping never shows 0:00 while it is still there.</summary>
         public static string Clock(double seconds)

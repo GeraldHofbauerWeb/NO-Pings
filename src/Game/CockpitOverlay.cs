@@ -153,7 +153,7 @@ namespace NOPings.Game
                 float alpha = 1f, labelAlpha = 1f;
                 if (p.Category != PingCategory.Waypoint)
                 {
-                    double life = PingService.Book.Limits.LifetimeOf(p.Kind);
+                    double life = PingService.Book.Limits.LifetimeOf(p);
                     alpha = (float)PingLook.Alpha(age, life);
                     labelAlpha = Mathf.Clamp01((float)((life - age) / PingLook.FadeOutSeconds));
                 }
@@ -362,7 +362,7 @@ namespace NOPings.Game
             label.color = color;
             label.rectTransform.sizeDelta = new Vector2(Mathf.Max(360f, label.fontSize * 18f), label.fontSize * 1.5f);
             label.rectTransform.anchoredPosition = UnderIcon(label.rectTransform, scale);
-            string name = waypoint ? Waypoints.Title(p) : PingService.IsOwn(p) ? "You" : GameContext.NameOf(p.Sender);
+            string name = waypoint ? Waypoints.Title(p) : PingService.IsOwn(p) ? "You" : p.IsServer ? PingList.ServerName(p) : GameContext.NameOf(p.Sender);
             label.text = name;
             return new Marker
             {

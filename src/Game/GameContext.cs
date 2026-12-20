@@ -64,6 +64,7 @@ namespace NOPings.Game
 
         internal static string NameOf(ulong steamId)
         {
+            if (steamId == Core.PingRules.ServerSender) return "Commander";
             if (UnitRegistry.playerLookupSteamId.TryGetValue(new CSteamID(steamId), out Player p) && p != null)
             {
                 try

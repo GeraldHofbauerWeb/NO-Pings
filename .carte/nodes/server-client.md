@@ -1,0 +1,20 @@
+---
+kind: class
+title: ServerClient
+summary: "The client half of the server path: silent until the server's hello, then copies of the own marks to the server; shows server pings and relayed team pings."
+anchors:
+  - path: src/Game/ServerClient.cs
+    symbol: ServerClient
+    lines: [20, 210]
+    hash: sha256:ab2fef13346165af
+    quote: internal static class ServerClient
+tags: [client, network]
+updated: 2026-12-20T03:39:40Z
+author: claude
+---
+
+## What (0.4.0)
+- Registers a handler on `NetworkClient.MessageHandler`; sends nothing before the hello (`ClientLink`), because a vanilla server kicks and bans for unknown messages.
+- After the hello: the answer and a full copy (own pings and waypoints, wingman list, Team switch, route state), then every change (`PingService` calls `Copy` where it sends over Steam; state lines once a second when changed). A new mission or side sends the answer again, so the server resyncs.
+- From the server: `S`/`Q`/`E` server pings into the book (sender `PingRules.ServerSender`, shown under their source toggle in the server colour with their label); relayed `P`/`R`/`C` of teammates, deduplicated by (sender, id) and `Tombstones`.
+- On disconnect: unlinked, server pings cleared.

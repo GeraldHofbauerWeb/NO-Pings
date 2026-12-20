@@ -5,11 +5,11 @@ summary: "The running match from the game's tables: local player, side, Steam ID
 anchors:
   - path: src/Game/GameContext.cs
     symbol: GameContext
-    lines: [11, 123]
-    hash: sha256:242d1b719b875212
+    lines: [11, 124]
+    hash: sha256:7f63dc62fc19457a
     quote: internal static class GameContext
 tags: [client]
-updated: 2026-12-20T03:11:40Z
+updated: 2026-12-20T03:39:55Z
 author: claude
 ---
 
@@ -17,3 +17,5 @@ author: claude
 Teammates are the players in `UnitRegistry.playerLookupSteamId` with the local player's HQ. The mission key combines `MissionManager.CurrentMission`, the local player object and its HQ. Outside multiplayer the player may carry no Steam ID, then Steam's own (`SteamUser.GetSteamID`).
 
 **0.3.9:** `InCockpitView`: `CameraStateManager.cameraMode == cockpit`, the own aircraft alive and shown by `CombatHUD`, `GameManager.flightControlsEnabled`.
+
+**0.4.0:** `NameOf(PingRules.ServerSender)` is "Commander".

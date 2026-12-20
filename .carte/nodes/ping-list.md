@@ -5,16 +5,16 @@ summary: "Pure rules of the PNG tab: the ping list rows (newest first, kind, sen
 anchors:
   - path: src/Core/PingList.cs
     symbol: PingList
-    lines: [24, 67]
-    hash: sha256:88b078bc21dcc563
+    lines: [24, 80]
+    hash: sha256:9b27998229ff3116
     quote: public static class PingList
   - path: src/Core/PingList.cs
     symbol: Stepper
-    lines: [70, 116]
+    lines: [83, 129]
     hash: sha256:79ead347ef63f92f
     quote: public static class Stepper
 tags: [core]
-updated: 2026-12-20T02:18:07Z
+updated: 2026-12-20T03:39:55Z
 author: claude
 ---
 
@@ -25,3 +25,5 @@ author: claude
 **0.3.0:** `Rows` takes the distance reading as a parameter (the game's `UnitConverter.DistanceReading` in the game, one unit) and lists pings only; `Stepper.ArrivalRadii` (300 m to 5 km) for the WP tab.
 
 **0.3.4:** `Stepper.FadeDurations` (15 s, 30 s, 1, 2, 5 min) for the stale-contact fade.
+
+**0.4.0:** server ping rows: kind label from the source (Mission target, Request, Objective), the label as sender, no time left when they have no TTL.

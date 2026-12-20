@@ -31,6 +31,7 @@
   <ItemGroup>
     <Reference Include="Assembly-CSharp" HintPath="../lib/refs/Assembly-CSharp.dll" Private="false" />
     <Reference Include="Mirage" HintPath="../lib/refs/Mirage.dll" Private="false" />
+    <Reference Include="Mirage.SocketLayer" HintPath="../lib/refs/Mirage.SocketLayer.dll" Private="false" />
     <Reference Include="UniTask" HintPath="../lib/refs/UniTask.dll" Private="false" />
     <Reference Include="UnityEngine.UI" HintPath="../lib/refs/UnityEngine.UI.dll" Private="false" />
     <Reference Include="Unity.TextMeshPro" HintPath="../lib/refs/Unity.TextMeshPro.dll" Private="false" />

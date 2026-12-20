@@ -13,6 +13,9 @@ namespace NOPings.Game
 
         private void Update()
         {
+            // The server half (phase 4) runs on dedicated servers and hosts; on a headless server nothing else does.
+            Guard.Run("server path", NOPings.Server.ServerHub.Tick);
+            if (Plugin.Headless) return;
             double now = PingService.Now;
             Guard.Run("ping service", PingService.Tick);
             if (!bindingsChecked && Rewired.ReInput.isReady)
@@ -22,6 +25,7 @@ namespace NOPings.Game
                 Guard.Run("bindings", PingInput.Rebuild);
             }
             Guard.Run("steam transport", () => SteamTransport.Tick(now));
+            Guard.Run("server path (client)", () => ServerClient.Tick(now));
             Guard.Run("controls", RewiredActions.Tick);
             Guard.Run("input", () => PingInput.Tick(now));
             Guard.Run("wingmen", () => Wingmen.Tick(now));
@@ -39,6 +43,7 @@ namespace NOPings.Game
     {
         private void LateUpdate()
         {
+            if (Plugin.Headless) return;
             double now = PingService.Now;
             Guard.Run("map layer", () => MapLayer.LateTick(now));
             Guard.Run("waypoint map", () => WaypointMap.LateTick(now));

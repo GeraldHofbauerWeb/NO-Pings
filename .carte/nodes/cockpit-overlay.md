@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
     lines: [25, 373]
-    hash: sha256:c23678d63c1e9d25
+    hash: sha256:4d9dbea04cfc4a0c
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-20T03:11:40Z
+updated: 2026-12-20T03:39:55Z
 author: claude
 ---
 
@@ -31,3 +31,5 @@ The game has two HUD modes (legacy canvas and physical 3D). The physical one is 
 **0.3.6:** labels modelled on the objective label ([HudText](../nodes/hud-text.md)): one line ("You 7.3nm"), centred 25 px under the icon like the game's, its size read live; full brightness in the player's colour, the lifetime fade only on the icon and the arrow. A waypoint in the fallback uses the game's waypoint sprite; colour by player throughout.
 
 **0.3.9:** shown only in the cockpit view while flying (`GameContext.InCockpitView`: camera mode cockpit, own aircraft alive and on the combat HUD, flight controls on); it had shown in the aircraft selection.
+
+**0.4.0:** server pings show with their label ("Commander" without one) in the server colour; lifetimes per ping (a server ping's TTL).

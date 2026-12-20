@@ -5,16 +5,16 @@ summary: "The hover rule: what is under the cursor decides what the ping key doe
 anchors:
   - path: src/Core/PingKind.cs
     symbol: PingRules
-    lines: [42, 68]
-    hash: sha256:d516985846c9bb61
+    lines: [42, 74]
+    hash: sha256:a7dfa608c4403605
     quote: public static class PingRules
   - path: src/Core/PingKind.cs
     symbol: DisplaySettings
-    lines: [71, 93]
+    lines: [77, 99]
     hash: sha256:d7fe0bcf6c76c412
     quote: public sealed class DisplaySettings
 tags: [core]
-updated: 2026-12-20T01:31:38Z
+updated: 2026-12-20T03:39:55Z
 author: claude
 ---
 
@@ -35,3 +35,5 @@ A friendly AI unit marks the ground under it, because it can be no wingman.
 Seb's spec (2026-12-19) puts all four actions on one key. The rule is Unity-free, so it is tested without the game.
 
 **0.3.0:** `IsPing`, `IsWaypoint`, `Carried`, `CategoryOf`; Wingman and Follow are what Mod+Select on a friendly player and on the own aircraft mean.
+
+**0.4.0:** `ServerSender` (0x4E4F50), the sender of server pings; no Steam account has that id.

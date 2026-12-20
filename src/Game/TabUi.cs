@@ -297,7 +297,7 @@ namespace NOPings.Game
 
         /// <summary>
         /// A copy of the game's scrollbar from the TGT tab's list (TargetListSelector.container sits in a ScrollRect,
-        /// 0.35 IL), so the bar looks like the game's (Gerry, 2026-12-21). Its stored listener still points at the TGT
+        /// 0.35 IL), so the bar looks like the game's (Gerry, 2026-12-20). Its stored listener still points at the TGT
         /// list's ScrollRect, so the copy gets an empty one; the ScrollRect hooks itself up. Null when there is none.
         /// </summary>
         private static Scrollbar GameScrollbar(Transform parent)

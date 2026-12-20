@@ -91,7 +91,7 @@ are not affected.
 - **Friends** (wingmen) pair over Steam: mutual, several, kept as Steam IDs on each client, so they outlive rounds and
   servers. Both players must be online for a request to arrive; Steam keeps no messages.
 - **Chat is not a carrier** (Gerry): every player would see the lines.
-- **No chat fallback** (Seb, 2026-12-21): pings never go into the game chat; the readable team-chat callout idea is
+- **No chat fallback** (Seb, 2026-12-20): pings never go into the game chat; the readable team-chat callout idea is
   dropped.
 - **Never send a Mirage message to a vanilla server.** An unknown message costs the client an error, then a kick, then
   "Error Auto Ban".
@@ -314,7 +314,7 @@ the same range and fashion as the game's own colours, so it fits in seamlessly. 
 The PNG and WP panels keep taking the game's own HUD and menu colours (they follow any theme already) and get no
 slots of their own, unless Seb wants them.
 
-### Seb's answers (2026-12-21)
+### Seb's answers (2026-12-20)
 
 1. The default colours: still open (table above).
 2. **Per theme group:** `NOPINGS.json` next to the theme's own files; switching theme switches the NO-Pings colours.
@@ -393,7 +393,7 @@ mode; a wingman in cyan on map and HUD; names on the HUD with the switch; a "?" 
   colour on `unitName` and `unitDist`; the game's colours (from `TargetListSelector_UnitItem_OnThemeGroupChanged`)
   come back with a grid, and a colour the game set meanwhile is not overwritten.
 
-## Phase 7 (plan, Seb 2026-12-21): the PNG and WP panels in the game's own look
+## Phase 7 (plan, Seb 2026-12-20): the PNG and WP panels in the game's own look
 
 Seb: buttons, positions and colours copy the game's menus. The title centred and green; buttons in the game's style,
 green when selected or on, grey when off; the waypoint list exactly like the target tab's list (green outline,
@@ -416,7 +416,7 @@ checkmark as the selection).
 - **Titles:** the game's screens have a centred title in the primary (green) colour, e.g. "TARGET SELECTION",
   "MAP OPTIONS". The PNG and WP screens are copies of a game screen already (`MfdTabs`), so the title object can stay.
 
-### Reference (Seb's TGT screenshot, 2026-12-21; `~/Sync-Projekte/NuclearOption/design/tgt-tab-reference.png`)
+### Reference (Seb's TGT screenshot, 2026-12-20; `~/Sync-Projekte/NuclearOption/design/tgt-tab-reference.png`)
 
 - Title "TARGET SELECTION" centred at the top, green; below it two outlined boxes: the filter box (buttons) and the
   list box, which fills the rest of the screen.
@@ -454,7 +454,7 @@ checkmark as the selection).
 4. **Tests:** Core is untouched apart from the value sets; in the game: each panel next to the TGT, MAP and HUD tabs at
    the same size, a theme switch recolours everything, nothing overlaps.
 
-### Seb's answers (2026-12-21)
+### Seb's answers (2026-12-20)
 
 1. **Deleting a waypoint:** a DELETE button in the clear button's style (red), for the current waypoint; the rows stay
    exactly like the TGT rows.
@@ -481,7 +481,7 @@ checkmark as the selection).
    - PingApi, web map layer, rules text.
 5. Colours in the game's accessibility settings (plan above, Seb 2026-12-20): open decisions and Seb's defaults first.
 6. Wingmen first, tidier panels (Seb 2026-12-20): built 2026-12-20 as 0.5.0 (see above), in-game test open.
-7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-21): built from the game's TGT, MAP and HUD
+7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-20): built from the game's TGT, MAP and HUD
    pieces after a runtime dump; four open questions for Seb first.
 
 ## Decisions
@@ -494,8 +494,8 @@ checkmark as the selection).
 | 4 | Wingman | Friends: mutual, several, kept across rounds, independent of the server; the colour scheme is decision 39 (Gerry) |
 | 5 | Web map | Pings, waypoints and friend links in the faction views and the global map (Gerry) |
 | 6a | Commander markers | Mission targets, objectives, accepted requests; no free marker tool; each type switchable on the client (Gerry) |
-| 6b | Player pings to the commander: early tick, `/ffe pinged` | Seb 2026-12-21: neither. Player pings are for players talking to players only; the commander never sees them or is told about them, it only gives pings to players. (Reverses the 2026-12-19 wish that Claude sees player pings and the ping chat lines live in NO-Commander 0.20.0; to be removed there once Gerry confirms.) |
-| 7 | Pings in the round log and AARs | Seb 2026-12-21: no |
+| 6b | Player pings to the commander: early tick, `/ffe pinged` | Seb 2026-12-20: neither. Player pings are for players talking to players only; the commander never sees them or is told about them, it only gives pings to players. (Reverses the 2026-12-19 wish that Claude sees player pings and the ping chat lines live in NO-Commander 0.20.0; to be removed there once Gerry confirms.) |
+| 7 | Pings in the round log and AARs | Seb 2026-12-20: no |
 | 8 | Bindings | `Alt+Select` = ping, `Alt+Cancel` = unping last, `Alt+Cancel:hold` = clear all; game action, key or mouse button, all customizable (Gerry); several per action since decision 14 |
 | 9 | Ping lifetimes and cap | Assumed defaults: ground 90 s, target 300 s, 5 per player; adjustable on the PNG tab's settings page (decision 16). Open, Gerry and Seb confirm the defaults |
 | 10 | Own pings with player pings off | Assumed: own pings still show. Open, Gerry and Seb confirm |

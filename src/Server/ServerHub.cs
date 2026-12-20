@@ -132,11 +132,12 @@ namespace NOPings.Server
                 }
                 (INetworkPlayer c, ulong oldId, string oldTeam) = byKey[key];
                 byKey[key] = (conn, steamId, team);
-                if (peers.IsLinked(key) && oldTeam != null && team != oldTeam)
+                if (peers.IsLinked(key) && team != oldTeam)
                 {
-                    // A new side: his copies for the old one go, and he gets the new side's state.
-                    foreach (Ping p in copies.Drop(steamId)) RaiseRemoved(p, now);
-                    Resync(key, now);
+                    // A new side (or his first, after spectating): his copies for the old one go, and he gets the new
+                    // side's state.
+                    if (oldTeam != null) foreach (Ping p in copies.Drop(steamId)) RaiseRemoved(p, now);
+                    if (team != null) Resync(key, now);
                 }
             }
             foreach (INetworkPlayer gone in keys.Keys.Where(k => !seen.Contains(k)).ToList())

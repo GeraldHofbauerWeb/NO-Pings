@@ -5,8 +5,8 @@ summary: "The server half: one Mirage string message; the server says hello firs
 anchors:
   - path: src/Server/ServerHub.cs
     symbol: ServerHub
-    lines: [25, 340]
-    hash: sha256:f70c886a9613165d
+    lines: [25, 341]
+    hash: sha256:061814d32bb5c929
     quote: internal static class ServerHub
   - path: src/Server/MirageLine.cs
     symbol: MirageLine
@@ -14,7 +14,7 @@ anchors:
     hash: sha256:b899d98cda49e9ea
     quote: internal static class MirageLine
 tags: [server, network]
-updated: 2026-12-20T03:39:40Z
+updated: 2026-12-20T03:40:40Z
 author: claude
 ---
 
@@ -24,3 +24,5 @@ author: claude
 - **In:** copies (`ServerCopies`), sender checked against the connection's player, 120-line burst per connection; a side change drops his copies and resyncs him, a new mission clears all.
 - **Out:** server pings (`ServerPings`) to the team's linked clients; team pings of team-sharing senders relayed to their teammates; the team's full state on the hello's answer.
 - Runs on dedicated servers (headless) and hosts; PingApi is its face.
+
+A linked client whose side changes to a known team (also his first one after spectating) gets that team's state; copies are dropped only for a known old team.

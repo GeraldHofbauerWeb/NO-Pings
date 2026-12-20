@@ -11,8 +11,17 @@ namespace NOPings.Core
         Target,
         /// <summary>A friendly player: asks him to become a wingman (both sides confirm).</summary>
         Wingman,
-        /// <summary>Your own aircraft: a follow waypoint for your wingmen.</summary>
+        /// <summary>Your own aircraft: a follow waypoint for your wingmen (it moves with you).</summary>
         Follow,
+        /// <summary>A waypoint of a route (Mod + right click on the map), shared with the selected wingmen.</summary>
+        Waypoint,
+    }
+
+    /// <summary>The two families in the book: pings (team, short-lived) and waypoints (wingmen, kept until deleted).</summary>
+    public enum PingCategory
+    {
+        Ping,
+        Waypoint,
     }
 
     /// <summary>What the map reports under the cursor, reduced to what the ping rule needs.</summary>
@@ -46,11 +55,16 @@ namespace NOPings.Core
             }
         }
 
-        /// <summary>
-        /// The kinds that live in the ping book and go over the wire in phase 1: ground pings and target designations.
-        /// Wingman requests and follow waypoints come with friends in phase 2.
-        /// </summary>
-        public static bool CarriedInPhase1(PingKind kind) => kind == PingKind.Ground || kind == PingKind.Target;
+        /// <summary>Ground pings and target designations: short-lived, for the team.</summary>
+        public static bool IsPing(PingKind kind) => kind == PingKind.Ground || kind == PingKind.Target;
+
+        /// <summary>Waypoints and follow waypoints: kept until deleted, for the selected wingmen only.</summary>
+        public static bool IsWaypoint(PingKind kind) => kind == PingKind.Waypoint || kind == PingKind.Follow;
+
+        /// <summary>The kinds that live in the ping book and go over the wire. A wingman request is a message of its own.</summary>
+        public static bool Carried(PingKind kind) => IsPing(kind) || IsWaypoint(kind);
+
+        public static PingCategory CategoryOf(PingKind kind) => IsWaypoint(kind) ? PingCategory.Waypoint : PingCategory.Ping;
     }
 
     /// <summary>Which ping types the player wants to see (the settings tab on the map).</summary>

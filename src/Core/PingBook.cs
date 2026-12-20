@@ -37,17 +37,23 @@ namespace NOPings.Core
         /// </summary>
         public PingLimits Limits { get; private set; }
 
-        /// <summary>Sets new limits; a lower cap drops each sender's oldest pings at once. Returns the dropped ones.</summary>
+        /// <summary>Sets new limits; a lower cap drops each sender's oldest at once. Returns the dropped ones.</summary>
         public List<Ping> ApplyLimits(PingLimits limits)
         {
             Limits = limits ?? new PingLimits();
             var dropped = new List<Ping>();
             foreach (List<Ping> list in bySender.Values)
             {
-                while (list.Count > Limits.MaxPerSender)
+                foreach (PingKind representative in new[] { PingKind.Ground, PingKind.Waypoint, PingKind.Follow })
                 {
-                    dropped.Add(list[0]);
-                    list.RemoveAt(0);
+                    int group = CapGroup(representative);
+                    int cap = Limits.CapFor(representative);
+                    while (list.Count(p => CapGroup(p.Kind) == group) > cap)
+                    {
+                        int oldest = list.FindIndex(p => CapGroup(p.Kind) == group);
+                        dropped.Add(list[oldest]);
+                        list.RemoveAt(oldest);
+                    }
                 }
             }
             Revision++;
@@ -68,17 +74,23 @@ namespace NOPings.Core
         public AddResult Add(Ping ping, double now, out Ping dropped)
         {
             dropped = null;
-            if (ping == null || ping.Sender == 0 || !PingRules.CarriedInPhase1(ping.Kind)) return AddResult.Rejected;
+            if (ping == null || ping.Sender == 0 || !PingRules.Carried(ping.Kind)) return AddResult.Rejected;
+            if (ping.Kind == PingKind.Follow && ping.UnitId == 0) return AddResult.Rejected;
             if (IsExpired(ping, now)) return AddResult.Expired;
             if (!bySender.TryGetValue(ping.Sender, out List<Ping> list))
                 bySender[ping.Sender] = list = new List<Ping>();
             int existing = list.FindIndex(p => p.Id == ping.Id);
             if (existing >= 0) list.RemoveAt(existing);
             list.Add(ping);
-            if (list.Count > Limits.MaxPerSender)
+            // Each cap group on its own: pings (ground and target together), waypoints, the one follow waypoint.
+            int group = CapGroup(ping.Kind);
+            int inGroup = 0;
+            foreach (Ping p in list) if (CapGroup(p.Kind) == group) inGroup++;
+            if (inGroup > Limits.CapFor(ping.Kind))
             {
-                dropped = list[0];
-                list.RemoveAt(0);
+                int oldest = list.FindIndex(p => CapGroup(p.Kind) == group);
+                dropped = list[oldest];
+                list.RemoveAt(oldest);
             }
             Revision++;
             return existing >= 0 ? AddResult.Replaced : AddResult.Added;
@@ -86,15 +98,31 @@ namespace NOPings.Core
 
         public AddResult Add(Ping ping, double now) => Add(ping, now, out _);
 
-        /// <summary>Removes and returns the sender's most recently placed ping, or null when he has none.</summary>
+        private static int CapGroup(PingKind kind) => kind == PingKind.Follow ? 2 : kind == PingKind.Waypoint ? 1 : 0;
+
+        /// <summary>Removes and returns the sender's most recently placed ping (not a waypoint), or null when he has none.</summary>
         public Ping RemoveLast(ulong sender)
         {
-            if (!bySender.TryGetValue(sender, out List<Ping> list) || list.Count == 0) return null;
-            Ping last = list[list.Count - 1];
-            list.RemoveAt(list.Count - 1);
+            if (!bySender.TryGetValue(sender, out List<Ping> list)) return null;
+            int index = list.FindLastIndex(p => p.Category == PingCategory.Ping);
+            if (index < 0) return null;
+            Ping last = list[index];
+            list.RemoveAt(index);
             Revision++;
             return last;
         }
+
+        /// <summary>Removes one category of a sender's entries (his pings, or his waypoints); returns how many.</summary>
+        public int Clear(ulong sender, PingCategory category)
+        {
+            if (!bySender.TryGetValue(sender, out List<Ping> list)) return 0;
+            int n = list.RemoveAll(p => p.Category == category);
+            if (n > 0) Revision++;
+            return n;
+        }
+
+        public Ping Get(ulong sender, uint id) =>
+            bySender.TryGetValue(sender, out List<Ping> list) ? list.Find(p => p.Id == id) : null;
 
         public bool Remove(ulong sender, uint id)
         {
@@ -139,9 +167,12 @@ namespace NOPings.Core
             return removed;
         }
 
-        /// <summary>All pings that are still alive, oldest first.</summary>
+        /// <summary>All entries that are still alive, oldest first.</summary>
         public List<Ping> Snapshot(double now) =>
             bySender.Values.SelectMany(l => l).Where(p => !IsExpired(p, now)).OrderBy(p => p.Created).ToList();
+
+        /// <summary>The live entries of one category, oldest first.</summary>
+        public List<Ping> Snapshot(double now, PingCategory category) => Snapshot(now).Where(p => p.Category == category).ToList();
 
         /// <summary>One sender's pings in the order he placed them.</summary>
         public IReadOnlyList<Ping> Of(ulong sender) =>

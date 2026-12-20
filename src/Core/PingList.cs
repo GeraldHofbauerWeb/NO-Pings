@@ -27,11 +27,14 @@ namespace NOPings.Core
         /// <param name="nameOf">The sender's display name.</param>
         /// <param name="viewer">Where distances are measured from (own aircraft or camera), or null.</param>
         /// <param name="shows">Whether the player wants to see this ping at all (the display toggles).</param>
+        /// <param name="formatDistance">Metres to text; in the game its own UnitConverter.DistanceReading, so the list
+        /// follows the player's unit setting. Default: <see cref="Distance.Label"/>.</param>
         public static List<PingRow> Rows(PingBook book, double now, ulong self, Func<Ping, (double x, double z)> where,
-            Func<ulong, string> nameOf, (double x, double z)? viewer, Func<Ping, bool> shows = null)
+            Func<ulong, string> nameOf, (double x, double z)? viewer, Func<Ping, bool> shows = null, Func<double, string> formatDistance = null)
         {
             var rows = new List<PingRow>();
-            foreach (Ping p in book.Snapshot(now).OrderByDescending(p => p.Created))
+            formatDistance = formatDistance ?? Distance.Label;
+            foreach (Ping p in book.Snapshot(now, PingCategory.Ping).OrderByDescending(p => p.Created))
             {
                 if (shows != null && !shows(p)) continue;
                 double left = Math.Max(0, book.ExpiresAt(p) - now);
@@ -39,7 +42,7 @@ namespace NOPings.Core
                 if (viewer.HasValue)
                 {
                     (double x, double z) at = where(p);
-                    distance = Distance.Label(Distance.Metres(viewer.Value.x, viewer.Value.z, at.x, at.z));
+                    distance = formatDistance(Distance.Metres(viewer.Value.x, viewer.Value.z, at.x, at.z));
                 }
                 rows.Add(new PingRow
                 {

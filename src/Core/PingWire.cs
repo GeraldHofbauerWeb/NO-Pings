@@ -11,6 +11,16 @@ namespace NOPings.Core
         Ping,
         Remove,
         Clear,
+        /// <summary>A waypoint or follow waypoint, to the selected wingmen only.</summary>
+        Waypoint,
+        /// <summary>"Be my wingman?"</summary>
+        FriendRequest,
+        /// <summary>The answer to a request: <see cref="WireMessage.Accept"/>.</summary>
+        FriendAnswer,
+        /// <summary>No longer wingmen (sent by the one who removes the other).</summary>
+        Unfriend,
+        /// <summary>Removes all of the sender's waypoints on the receiver (he stopped sharing with him).</summary>
+        ClearWaypoints,
     }
 
     /// <summary>A decoded message. Which fields are set depends on <see cref="Type"/>.</summary>
@@ -29,9 +39,15 @@ namespace NOPings.Core
         public uint UnitId { get; internal set; }
         /// <summary>The ping's age when it was sent, in milliseconds: clocks differ between clients, ages do not.</summary>
         public int AgeMs { get; internal set; }
+        /// <summary>Waypoint: its number in the owner's route.</summary>
+        public int Number { get; internal set; }
+        /// <summary>Waypoint: metres above sea level, null for "on the ground".</summary>
+        public double? Altitude { get; internal set; }
+        /// <summary>Friend answer: accepted or declined.</summary>
+        public bool Accept { get; internal set; }
 
-        /// <summary>The ping this message carries, dated on the receiver's clock.</summary>
-        public Ping ToPing(double now) => new Ping(Sender, Id, Kind, X, Z, UnitId, now - AgeMs / 1000.0);
+        /// <summary>The ping or waypoint this message carries, dated on the receiver's clock.</summary>
+        public Ping ToPing(double now) => new Ping(Sender, Id, Kind, X, Z, UnitId, now - AgeMs / 1000.0, PingSource.Player, Number, Altitude);
     }
 
     /// <summary>
@@ -41,8 +57,14 @@ namespace NOPings.Core
     /// NOP1|A|0.2.0                               hello-ack
     /// NOP1|P|sender|id|G|x|z|0|ageMs             ground ping
     /// NOP1|P|sender|id|T|x|z|unitId|ageMs        target designation
-    /// NOP1|R|sender|id                           remove one ping
-    /// NOP1|C|sender                              clear all pings of a sender
+    /// NOP1|R|sender|id                           remove one ping or waypoint
+    /// NOP1|C|sender                              clear all pings of a sender (not his waypoints)
+    /// NOP1|W|sender|id|W|num|x|z|alt|0|ageMs     waypoint WPnum, alt metres or G (ground)
+    /// NOP1|W|sender|id|L|0|x|z|G|unitId|ageMs    follow waypoint on the sender's aircraft
+    /// NOP1|F|sender                              friend (wingman) request
+    /// NOP1|K|sender|1                            answer: 1 accepted, 0 declined
+    /// NOP1|U|sender                              no longer wingmen
+    /// NOP1|X|sender                              clear the sender's waypoints on the receiver
     /// </code>
     /// Decoding is strict and never throws: unknown versions, unknown types, wrong field counts, bad numbers and
     /// anything over <see cref="MaxBytes"/> are rejected with a reason.
@@ -64,7 +86,8 @@ namespace NOPings.Core
         public static string Encode(Ping ping, double now)
         {
             if (ping == null) throw new ArgumentNullException(nameof(ping));
-            if (!PingRules.CarriedInPhase1(ping.Kind)) throw new ArgumentException("not a wire ping kind: " + ping.Kind);
+            if (PingRules.IsWaypoint(ping.Kind)) return EncodeWaypoint(ping, now);
+            if (!PingRules.IsPing(ping.Kind)) throw new ArgumentException("not a wire ping kind: " + ping.Kind);
             long age = (long)Math.Round(ping.Age(now) * 1000);
             return string.Join("|", Prefix, "P", ping.Sender.ToString(CultureInfo.InvariantCulture),
                 ping.Id.ToString(CultureInfo.InvariantCulture), ping.Kind == PingKind.Target ? "T" : "G",
@@ -76,6 +99,31 @@ namespace NOPings.Core
             Prefix + "|R|" + sender.ToString(CultureInfo.InvariantCulture) + "|" + id.ToString(CultureInfo.InvariantCulture);
 
         public static string Clear(ulong sender) => Prefix + "|C|" + sender.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>Highest waypoint height on the wire, in metres (about 98,000 ft).</summary>
+        public const int MaxAltitude = 30000;
+
+        private static string EncodeWaypoint(Ping ping, double now)
+        {
+            long age = (long)Math.Round(ping.Age(now) * 1000);
+            bool follow = ping.Kind == PingKind.Follow;
+            string alt = follow || !ping.Altitude.HasValue
+                ? "G"
+                : ((int)Math.Round(Math.Max(0, Math.Min(MaxAltitude, ping.Altitude.Value)))).ToString(CultureInfo.InvariantCulture);
+            return string.Join("|", Prefix, "W", ping.Sender.ToString(CultureInfo.InvariantCulture), ping.Id.ToString(CultureInfo.InvariantCulture),
+                follow ? "L" : "W", (follow ? 0 : Math.Max(1, Math.Min(999, ping.Number))).ToString(CultureInfo.InvariantCulture),
+                Coordinate(ping.X), Coordinate(ping.Z), alt, (follow ? ping.UnitId : 0).ToString(CultureInfo.InvariantCulture),
+                Math.Min(age, MaxAgeMs).ToString(CultureInfo.InvariantCulture));
+        }
+
+        public static string FriendRequest(ulong sender) => Prefix + "|F|" + sender.ToString(CultureInfo.InvariantCulture);
+
+        public static string FriendAnswer(ulong sender, bool accept) =>
+            Prefix + "|K|" + sender.ToString(CultureInfo.InvariantCulture) + "|" + (accept ? "1" : "0");
+
+        public static string Unfriend(ulong sender) => Prefix + "|U|" + sender.ToString(CultureInfo.InvariantCulture);
+
+        public static string ClearWaypoints(ulong sender) => Prefix + "|X|" + sender.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>Decodes raw bytes from the network: at most <see cref="MaxBytes"/>, printable ASCII only.</summary>
         public static bool TryDecode(byte[] data, int length, out WireMessage message, out string error)
@@ -141,10 +189,52 @@ namespace NOPings.Core
                     m.Id = rId;
                     break;
                 case "C":
+                case "F":
+                case "U":
+                case "X":
                     if (!Count(f, 3, out error)) return false;
                     if (!TrySender(f[2], out ulong cSender, out error)) return false;
-                    m.Type = WireType.Clear;
+                    m.Type = f[1] == "C" ? WireType.Clear : f[1] == "F" ? WireType.FriendRequest : f[1] == "U" ? WireType.Unfriend : WireType.ClearWaypoints;
                     m.Sender = cSender;
+                    break;
+                case "K":
+                    if (!Count(f, 4, out error)) return false;
+                    if (!TrySender(f[2], out ulong kSender, out error)) return false;
+                    if (f[3] != "0" && f[3] != "1") { error = "bad answer"; return false; }
+                    m.Type = WireType.FriendAnswer;
+                    m.Sender = kSender;
+                    m.Accept = f[3] == "1";
+                    break;
+                case "W":
+                    if (!Count(f, 11, out error)) return false;
+                    if (!TrySender(f[2], out ulong wSender, out error) || !TryId(f[3], out uint wId, out error)) return false;
+                    bool isFollow;
+                    if (f[4] == "W") isFollow = false;
+                    else if (f[4] == "L") isFollow = true;
+                    else { error = "bad kind"; return false; }
+                    if (!TryUInt(f[5], out uint number)) { error = "bad number"; return false; }
+                    if (isFollow ? number != 0 : number < 1 || number > 999) { error = "bad number"; return false; }
+                    if (!TryCoordinate(f[6], out double wx) || !TryCoordinate(f[7], out double wz)) { error = "bad coordinate"; return false; }
+                    double? altitude = null;
+                    if (f[8] != "G")
+                    {
+                        if (isFollow || !TryUInt(f[8], out uint alt) || alt > MaxAltitude) { error = "bad altitude"; return false; }
+                        altitude = alt;
+                    }
+                    if (!TryUInt(f[9], out uint wUnit)) { error = "bad unit id"; return false; }
+                    if (isFollow && wUnit == 0) { error = "follow waypoint without a unit"; return false; }
+                    if (!isFollow && wUnit != 0) { error = "waypoint with a unit"; return false; }
+                    if (!TryUInt(f[10], out uint wAge) || wAge > MaxAgeMs) { error = "bad age"; return false; }
+                    m.Type = WireType.Waypoint;
+                    m.Sender = wSender;
+                    m.Id = wId;
+                    m.Kind = isFollow ? PingKind.Follow : PingKind.Waypoint;
+                    m.Number = (int)number;
+                    m.X = wx;
+                    m.Z = wz;
+                    m.Altitude = altitude;
+                    m.UnitId = wUnit;
+                    m.AgeMs = (int)wAge;
                     break;
                 default:
                     error = "unknown type " + Short(f[1]);

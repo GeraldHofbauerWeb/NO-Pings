@@ -61,7 +61,7 @@ public class WireTests
     [InlineData("hello", "not a NO-Pings message")]
     [InlineData("NOP2|P|1|1|G|0|0|0|0", "unknown version")]
     [InlineData("NOP1", "no type")]
-    [InlineData("NOP1|X|1", "unknown type")]
+    [InlineData("NOP1|Z|1", "unknown type")]
     [InlineData("NOP1|H", "expected 3 fields")]
     [InlineData("NOP1|H|", "bad version")]
     [InlineData("NOP1|H|1 2", "bad version")]
@@ -141,5 +141,87 @@ public class WireTests
         string text = PingWire.Encode(new Ping(Gerry, 1, PingKind.Ground, 0, 0, 0, 0), now: 1e9);
         Assert.EndsWith("|86400000", text);
         Assert.True(PingWire.TryDecode(text, out _, out _));
+    }
+}
+
+public class WaypointWireTests
+{
+    private const ulong Gerry = 76561198103969658;
+
+    [Fact]
+    public void AWaypoint_RoundTripsWithNumberAndHeight()
+    {
+        var wp = new Ping(Gerry, 9, PingKind.Waypoint, 1234.5, -678.9, 0, created: 0, PingSource.Player, number: 3, altitude: 9144);
+        string text = PingWire.Encode(wp, now: 1);
+        Assert.Equal("NOP1|W|76561198103969658|9|W|3|1234.5|-678.9|9144|0|1000", text);
+        Assert.True(PingWire.TryDecode(text, out WireMessage m, out string error), error);
+        Assert.Equal(WireType.Waypoint, m.Type);
+        Ping back = m.ToPing(10);
+        Assert.Equal(PingKind.Waypoint, back.Kind);
+        Assert.Equal(3, back.Number);
+        Assert.Equal(9144, back.Altitude.Value, 6);
+        Assert.Equal(9, back.Created, 6);
+    }
+
+    [Fact]
+    public void AGroundWaypoint_HasNoHeight()
+    {
+        string text = PingWire.Encode(new Ping(Gerry, 1, PingKind.Waypoint, 0, 0, 0, 0, PingSource.Player, 1, null), 0);
+        Assert.Contains("|G|", text);
+        Assert.True(PingWire.TryDecode(text, out WireMessage m, out _));
+        Assert.Null(m.Altitude);
+    }
+
+    [Fact]
+    public void AFollowWaypoint_CarriesTheAircraft()
+    {
+        string text = PingWire.Encode(new Ping(Gerry, 2, PingKind.Follow, 5, 6, 4711, 0), 0);
+        Assert.Equal("NOP1|W|76561198103969658|2|L|0|5.0|6.0|G|4711|0", text);
+        Assert.True(PingWire.TryDecode(text, out WireMessage m, out _));
+        Assert.Equal(PingKind.Follow, m.Kind);
+        Assert.Equal(4711u, m.UnitId);
+    }
+
+    [Fact]
+    public void FriendMessages_RoundTrip()
+    {
+        Assert.True(PingWire.TryDecode(PingWire.FriendRequest(Gerry), out WireMessage f, out _));
+        Assert.Equal(WireType.FriendRequest, f.Type);
+        Assert.True(PingWire.TryDecode(PingWire.FriendAnswer(Gerry, true), out WireMessage yes, out _));
+        Assert.True(yes.Accept);
+        Assert.True(PingWire.TryDecode(PingWire.FriendAnswer(Gerry, false), out WireMessage no, out _));
+        Assert.False(no.Accept);
+        Assert.True(PingWire.TryDecode(PingWire.Unfriend(Gerry), out WireMessage u, out _));
+        Assert.Equal(WireType.Unfriend, u.Type);
+        Assert.True(PingWire.TryDecode(PingWire.ClearWaypoints(Gerry), out WireMessage x, out _));
+        Assert.Equal(WireType.ClearWaypoints, x.Type);
+        Assert.Equal(Gerry, x.Sender);
+    }
+
+    [Fact]
+    public void AHeightAboveTheCap_IsClampedWhenSending() =>
+        Assert.Contains("|30000|", PingWire.Encode(new Ping(Gerry, 1, PingKind.Waypoint, 0, 0, 0, 0, PingSource.Player, 1, 99999), 0));
+
+    [Theory]
+    [InlineData("NOP1|W|1|1|W|3|0|0|G|0", "expected 11 fields")]
+    [InlineData("NOP1|W|1|1|Q|3|0|0|G|0|0", "bad kind")]
+    [InlineData("NOP1|W|1|1|W|0|0|0|G|0|0", "bad number")]
+    [InlineData("NOP1|W|1|1|W|1000|0|0|G|0|0", "bad number")]
+    [InlineData("NOP1|W|1|1|L|2|0|0|G|5|0", "bad number")]
+    [InlineData("NOP1|W|1|1|W|1|0|0|30001|0|0", "bad altitude")]
+    [InlineData("NOP1|W|1|1|W|1|0|0|-5|0|0", "bad altitude")]
+    [InlineData("NOP1|W|1|1|L|0|0|0|9000|5|0", "bad altitude")]
+    [InlineData("NOP1|W|1|1|L|0|0|0|G|0|0", "follow waypoint without a unit")]
+    [InlineData("NOP1|W|1|1|W|1|0|0|G|5|0", "waypoint with a unit")]
+    [InlineData("NOP1|W|1|1|W|1|x|0|G|0|0", "bad coordinate")]
+    [InlineData("NOP1|K|1|2", "bad answer")]
+    [InlineData("NOP1|K|1", "expected 4 fields")]
+    [InlineData("NOP1|F|1|1", "expected 3 fields")]
+    [InlineData("NOP1|U|0", "bad sender")]
+    public void MalformedWaypointAndFriendMessages_AreRejected(string text, string reason)
+    {
+        Assert.False(PingWire.TryDecode(text, out WireMessage m, out string error));
+        Assert.Null(m);
+        Assert.StartsWith(reason, error);
     }
 }

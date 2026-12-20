@@ -21,8 +21,12 @@ namespace NOPings.Game
     // - Selected icons keep the game's selected colour. Switch: Display.StaleContacts ("Mark outdated enemies").
     // - Only units that can move are marked (0.3.5, Gerry: "vehicle depots can't move"): not buildings, scenery, observers
     //   or ground vehicles whose prefab says mobile = false (emplacements the game never drives); Core.StaleFade.Moves.
+    // Phase 6: a wingman's aircraft takes the wingman colour (Core.WingmanColour) in the same postfix, unless selected;
+    // WingmanUnits repaints the icons of aircraft that become or stop being a wingman's.
     internal static class StaleColours
     {
+        private static readonly AccessTools.FieldRef<DynamicMap, Dictionary<Unit, UnitMapIcon>> iconLookup =
+            AccessTools.FieldRefAccess<DynamicMap, Dictionary<Unit, UnitMapIcon>>("iconLookup");
         private static readonly AccessTools.FieldRef<UnitMapIcon, TrackingInfo> trackingInfo = AccessTools.FieldRefAccess<UnitMapIcon, TrackingInfo>("trackingInfo");
         private static readonly AccessTools.FieldRef<MapIcon, bool> isSelected = AccessTools.FieldRefAccess<MapIcon, bool>("isSelected");
         private static readonly Func<MapIcon, FactionHQ> getHQ = AccessTools.MethodDelegate<Func<MapIcon, FactionHQ>>(AccessTools.Method(typeof(MapIcon), "GetHQ"));
@@ -89,6 +93,12 @@ namespace NOPings.Game
             {
                 try
                 {
+                    if (Core.WingmanColour.Applies(WingmanUnits.Contains(__instance.unit), isSelected(__instance)))
+                    {
+                        Color w = WingmanUnits.Colour;
+                        __result = new Color(w.r, w.g, w.b, __result.a);
+                        return;
+                    }
                     if (!Marked(__instance)) return;
                     (double r, double g, double b) = Core.StaleFade.Outdated((__result.r, __result.g, __result.b));
                     __result = new Color((float)r, (float)g, (float)b, __result.a);
@@ -129,6 +139,24 @@ namespace NOPings.Game
             if (warned) return;
             warned = true;
             Plugin.Log.LogWarning("Outdated contacts: colouring failed, colours left as the game has them: " + e.Message);
+        }
+
+        /// <summary>These units' icons take their colour again (they became, or stopped being, a wingman's).</summary>
+        internal static void RepaintUnits(IEnumerable<Unit> units)
+        {
+            DynamicMap map = DynamicMap.i;
+            if (map == null) return;
+            try
+            {
+                Dictionary<Unit, UnitMapIcon> icons = iconLookup(map);
+                if (icons == null) return;
+                foreach (Unit u in units)
+                    if (u != null && icons.TryGetValue(u, out UnitMapIcon icon) && icon != null) icon.UpdateColor();
+            }
+            catch (Exception e)
+            {
+                Plugin.Debug("wingman repaint failed: " + e.Message);
+            }
         }
 
         /// <summary>The switch changed: every unit icon takes its colour again.</summary>

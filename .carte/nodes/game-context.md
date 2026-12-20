@@ -5,11 +5,11 @@ summary: "The running match from the game's tables: local player, side, Steam ID
 anchors:
   - path: src/Game/GameContext.cs
     symbol: GameContext
-    lines: [11, 124]
-    hash: sha256:7f63dc62fc19457a
+    lines: [11, 130]
+    hash: sha256:15091b8bc12355d2
     quote: internal static class GameContext
 tags: [client]
-updated: 2026-12-20T03:39:55Z
+updated: 2026-12-20T22:03:11Z
 author: claude
 ---
 
@@ -19,3 +19,5 @@ Teammates are the players in `UnitRegistry.playerLookupSteamId` with the local p
 **0.3.9:** `InCockpitView`: `CameraStateManager.cameraMode == cockpit`, the own aircraft alive and shown by `CombatHUD`, `GameManager.flightControlsEnabled`.
 
 **0.4.0:** `NameOf(PingRules.ServerSender)` is "Commander".
+
+**0.4.2:** `NameOf` falls back to the player's real names on a dedicated server, which only knows the placeholder "Player" (`Core.PlayerNames.Pick` of `PlayerName.SanitizedName`, `ClientReportedSteamName`, `RawSteamName`).

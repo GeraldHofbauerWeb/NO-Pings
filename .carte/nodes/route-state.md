@@ -15,16 +15,26 @@ anchors:
     quote: public static class WaypointHeights
   - path: src/Core/Routes.cs
     symbol: StaleFade
-    lines: [183, 275]
-    hash: sha256:6830f56316eff466
+    lines: [183, 235]
+    hash: sha256:72ef19c3a738e662
     quote: public static class StaleFade
   - path: src/Core/Routes.cs
     symbol: ClickActions
-    lines: [278, 291]
+    lines: [238, 251]
     hash: sha256:8175a3d1a85f908e
     quote: public static class ClickActions
+  - path: src/Core/Routes.cs
+    symbol: WingmanColour
+    lines: [307, 316]
+    hash: sha256:443c32768d7ace57
+    quote: public static class WingmanColour
+  - path: src/Core/Routes.cs
+    symbol: TargetRows
+    lines: [346, 351]
+    hash: sha256:e4e3c48640a7991d
+    quote: public static class TargetRows
 tags: [core]
-updated: 2026-12-20T02:21:12Z
+updated: 2026-12-20T22:02:49Z
 author: claude
 ---
 
@@ -35,3 +45,5 @@ author: claude
 
 ## Why
 Gerry (2026-12-20): only the current waypoint on the HUD, flying near it completes it (1.5 km horizontal, assumption), done ones stay; the receiver's own aircraft drives completion of a shared route. The vanilla `ReachWaypointsObjective.CheckComplete` does the same in 3D within the waypoint's range (50 m default) on the server.
+
+**0.5.0 (phase 6):** `TooltipMode`, `WingmanDisplay` and `WingmanInfo.DisplayFor`/`Shows` (the game's tooltip mode decides), `WingmanColour` (`#00FFFF`, not on selected icons, parse with fallback), `TeamDefault` (reset marker 2), `PanelButtons.Order` `{5, 4, 3}`, `TargetRows` (a hostile row showing "?").

@@ -5,11 +5,11 @@ summary: Enemy map icons that are no longer observed fade from the game's hostil
 anchors:
   - path: src/Game/StaleColours.cs
     symbol: StaleColours
-    lines: [22, 162]
-    hash: sha256:f739b21eeb8734a1
+    lines: [26, 180]
+    hash: sha256:689c2e9d7d874919
     quote: internal static class StaleColours
 tags: [client]
-updated: 2026-12-20T02:21:12Z
+updated: 2026-12-20T22:02:49Z
 author: claude
 ---
 
@@ -22,3 +22,5 @@ author: claude
 Gerry (2026-12-20): a player sees enemies red and friends blue only; the 0.3.0 faction colours made stale Primeva contacts `#FFB800`, which reads like the ping yellow. The fade says how long a contact is unseen: red seen, orange recently lost, yellow long lost. The yellow is warmer than the target designation's `#FFEE2F`.
 
 **0.3.5:** only units that can move fade (Gerry: "vehicle depots can't move"). By the game's `Unit` subclasses and its own `GroundVehicle.mobile` prefab flag (false: the vehicle job never drives it), through `StaleFade.Moves`: `Building`, `Scenery`, `Observer` and immobile ground vehicles keep the game's red and get no fade repaint; `Aircraft`, mobile `GroundVehicle`, `Ship`, `Missile`, `PilotDismounted`, `Container` fade; an unknown subclass fades.
+
+**0.5.0:** the same `GetColor` postfix gives a wingman's aircraft ([WingmanUnits](../nodes/wingman-units.md)) the wingman colour unless selected; `RepaintUnits` repaints the icons of aircraft that come or go.

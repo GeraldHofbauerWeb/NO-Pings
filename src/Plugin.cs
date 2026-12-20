@@ -37,7 +37,9 @@ namespace NOPings
         internal static ConfigEntry<bool> DefaultClicksApplied;
         internal static ConfigEntry<bool> StaleContacts;
         internal static ConfigEntry<bool> RouteLines;
-        internal static ConfigEntry<bool> WingmanInfo;
+        internal static ConfigEntry<bool> WingmanNames;
+        internal static ConfigEntry<string> WingmanColour;
+        internal static ConfigEntry<int> TeamDefault;
         internal static ConfigEntry<string> FriendList;
         internal static ConfigEntry<string> PlayerColours;
         internal static ConfigEntry<bool> ShareWithTeam;
@@ -140,14 +142,26 @@ namespace NOPings
             PlayerColours = Config.Bind("Colours", "Players", "",
                 "The colours you picked for players (yourself included): Steam ID and a palette colour. Players not listed get the " +
                 "colour from their Steam ID. Set with the swatches on the WP tab's Wingmen page.");
-            ShareWithTeam = Config.Bind("Wingmen", "ShareWithTeam", true,
-                "Pings go to the whole team (on) or only to the selected wingmen (off). Waypoints always go only to the selected wingmen.");
+            ShareWithTeam = Config.Bind("Wingmen", "ShareWithTeam", false,
+                "Pings go to the whole team (on) or only to the selected wingmen (off, the default since 0.5.0). Waypoints always go " +
+                "only to the selected wingmen.");
+            TeamDefault = Config.Bind("Wingmen", "TeamDefault", 0,
+                "Set by the mod; leave it alone. Phase 6 (0.5.0) made pings go to the wingmen only by default, and an older file is " +
+                "set to that once.");
+            if (Core.TeamDefault.NeedsReset(TeamDefault.Value))
+            {
+                // Seb (2026-12-20): wingmen first. BepInEx keeps the value an older file holds, so it is reset once.
+                ShareWithTeam.Value = false;
+                TeamDefault.Value = Core.TeamDefault.Marker;
+            }
+            WingmanNames = Config.Bind("Wingmen", "NamesOnHud", false,
+                "Shows each wingman's name next to his aircraft in the cockpit view all the time, while the aircraft is in view " +
+                "(the game shows an ally's name only while you look at him). Switch on the WP tab's Wingmen page.");
+            WingmanColour = Config.Bind("Display", "WingmanColour", Core.WingmanColour.Default,
+                "The colour of every wingman's aircraft on the map and the HUD (#RRGGBB). Selected icons keep the game's selected colour.");
             WaypointHeight = Config.Bind("Waypoints", "Height", Core.WaypointHeights.DefaultIndex,
                 "The height new waypoints get: 0 ground, 1-5 = 10k-50k ft (imperial) or 3k-15k m (metric). Set in the WP tab.");
             RouteLines = Config.Bind("Waypoints", "RouteLines", true, "Draws the lines between a route's waypoints on the map.");
-            WingmanInfo = Config.Bind("Map", "WingmanInfo", true,
-                "Shows each wingman's map info (the game's hover info: altitude, speed, locked target, or his weapons, as the MAP " +
-                "tab's mode says) all the time on the open map. Off: only on hover, as in the game. Switch on the MAP tab.");
             ArrivalRadius = Config.Bind("Waypoints", "ArrivalRadius", (float)Core.RouteState.DefaultArrivalRadius,
                 "Metres (horizontal, height ignored) within which the current waypoint counts as reached and the next becomes current.");
 
@@ -184,6 +198,7 @@ namespace NOPings
             foreach (ConfigEntry<bool> d in new[] { ShowPlayerPings, ShowMissionTargets, ShowAcceptedRequests, ShowObjectives })
                 d.SettingChanged += apply;
             StaleContacts.SettingChanged += (_, __) => Game.StaleColours.RepaintAll();
+            WingmanColour.SettingChanged += (_, __) => Game.WingmanUnits.ColourChanged();
         }
 
         // Each patch class on its own, so one that no longer finds its target after a game update costs only itself.

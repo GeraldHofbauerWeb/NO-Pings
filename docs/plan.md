@@ -91,8 +91,8 @@ are not affected.
 - **Friends** (wingmen) pair over Steam: mutual, several, kept as Steam IDs on each client, so they outlive rounds and
   servers. Both players must be online for a request to arrive; Steam keeps no messages.
 - **Chat is not a carrier** (Gerry): every player would see the lines.
-- **Fallback idea, waiting for Seb's approval:** a readable team-chat callout that players without the mod can read
-  and the mod can parse. Example: `[Ping] Recon at A1`.
+- **No chat fallback** (Seb, 2026-12-21): pings never go into the game chat; the readable team-chat callout idea is
+  dropped.
 - **Never send a Mirage message to a vanilla server.** An unknown message costs the client an error, then a kick, then
   "Error Auto Ban".
 
@@ -494,8 +494,8 @@ checkmark as the selection).
 | 4 | Wingman | Friends: mutual, several, kept across rounds, independent of the server; the colour scheme is decision 39 (Gerry) |
 | 5 | Web map | Pings, waypoints and friend links in the faction views and the global map (Gerry) |
 | 6a | Commander markers | Mission targets, objectives, accepted requests; no free marker tool; each type switchable on the client (Gerry) |
-| 6b | Player pings to the commander: early tick, `/ffe pinged` | Open, Seb decides |
-| 7 | Pings in the round log and AARs | Open, Seb decides |
+| 6b | Player pings to the commander: early tick, `/ffe pinged` | Seb 2026-12-21: neither. Player pings are for players talking to players only; the commander never sees them or is told about them, it only gives pings to players. (Reverses the 2026-12-19 wish that Claude sees player pings and the ping chat lines live in NO-Commander 0.20.0; to be removed there once Gerry confirms.) |
+| 7 | Pings in the round log and AARs | Seb 2026-12-21: no |
 | 8 | Bindings | `Alt+Select` = ping, `Alt+Cancel` = unping last, `Alt+Cancel:hold` = clear all; game action, key or mouse button, all customizable (Gerry); several per action since decision 14 |
 | 9 | Ping lifetimes and cap | Assumed defaults: ground 90 s, target 300 s, 5 per player; adjustable on the PNG tab's settings page (decision 16). Open, Gerry and Seb confirm the defaults |
 | 10 | Own pings with player pings off | Assumed: own pings still show. Open, Gerry and Seb confirm |

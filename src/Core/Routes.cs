@@ -216,6 +216,29 @@ namespace NOPings.Core
             }
         }
 
+        /// <summary>
+        /// The game's own "outdated" distance in metres: a contact that is not observed counts as current while its last
+        /// known position is within this of the unit (FactionHQ.IsTargetPositionAccurate(unit, 20) in
+        /// HUDUnitMarker.UpdateVisibility, which marks HUD targets outdated, and in MapToolTip's speed/heading lines; 0.35 IL).
+        /// </summary>
+        public const float OutdatedMetres = 20f;
+
+        /// <summary>
+        /// When the fade starts (game time): the moment the contact turned outdated while the mod watched its icon, or,
+        /// when it was already outdated the first time the mod saw the icon, the end of its last sighting.
+        /// </summary>
+        public static double FadeStart(bool firstLook, double now, double lastSpotted) =>
+            firstLook ? lastSpotted + ObservedWindow : now;
+
+        /// <summary>0 at <paramref name="start"/>, 1 after <paramref name="duration"/> seconds.</summary>
+        public static double ProgressFrom(double start, double now, double duration)
+        {
+            if (double.IsNaN(start) || double.IsNaN(now)) return 0;
+            double elapsed = now - start;
+            if (duration <= 0) return elapsed >= 0 ? 1 : 0;
+            return Math.Max(0, Math.Min(1, elapsed / duration));
+        }
+
         /// <summary>0 when it has just stopped being observed, 1 after <paramref name="duration"/> more seconds.</summary>
         public static double Progress(double sinceSpotted, double duration)
         {

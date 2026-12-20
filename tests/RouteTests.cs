@@ -195,6 +195,32 @@ public class WaypointHeightTests
 
 public class StaleFadeTests
 {
+    [Fact]
+    public void TheFade_StartsWhenTheContactTurnsOutdated()
+    {
+        // Seen turning outdated while the map watched: the fade starts now, at the game's red.
+        Assert.Equal(500, StaleFade.FadeStart(firstLook: false, now: 500, lastSpotted: 100));
+        // Already outdated when the icon was first checked: from the end of the last sighting.
+        Assert.Equal(104, StaleFade.FadeStart(firstLook: true, now: 500, lastSpotted: 100));
+    }
+
+    [Fact]
+    public void ProgressFrom_RunsOverTheDuration()
+    {
+        Assert.Equal(0, StaleFade.ProgressFrom(500, 500, 60));
+        Assert.Equal(0.5, StaleFade.ProgressFrom(500, 530, 60), 6);
+        Assert.Equal(1, StaleFade.ProgressFrom(500, 600, 60));
+        Assert.Equal(0, StaleFade.ProgressFrom(500, 490, 60));
+        Assert.Equal(1, StaleFade.ProgressFrom(500, 500, 0));
+    }
+
+    [Fact]
+    public void TheOutdatedDistance_IsTheGames()
+    {
+        // HUDUnitMarker.UpdateVisibility and MapToolTip call IsTargetPositionAccurate(unit, 20) (0.35 IL).
+        Assert.Equal(20f, StaleFade.OutdatedMetres);
+    }
+
     private static readonly (double r, double g, double b) Hostile = (1.0, 0x40 / 255.0, 0x35 / 255.0);
     private static readonly (double r, double g, double b) Designation = (1.0, 0xEE / 255.0, 0x2F / 255.0);
 

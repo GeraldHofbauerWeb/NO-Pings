@@ -243,6 +243,78 @@ are not affected.
 - **Left out until Seb decides:** no early tick for player pings, no "/ffe pinged", no pings in the round log or AARs;
   NO-Commander gets only the plain events.
 
+## Phase 5 (plan, Seb 2026-12-20): NO-Pings colours in the game's accessibility settings
+
+Seb: every NO-Pings colour gets its own section at the very bottom of the game's colour settings, fully adjustable in
+the same range and fashion as the game's own colours, so it fits in seamlessly. Seb gives the default choices.
+
+### How the game does it (0.35 IL)
+
+- **Menu:** `AccessibilityMenu` (settings, Accessibility). Four sections, each a `Transform` with a list of
+  `NuclearOption.UI.ColorPicker` rows: `colorThemeTransform`, `hudThemeTransform`, `tacScreenThemeTransform`,
+  `menuThemeTransform`. A section title is a copy of `categoryTitlePrefab` (`CategoryTitle`), a row a copy of
+  `colorPickerPrefab`. `LoadColorPickers()` fills them through `UpdateOrAddColorPickers(pickers, parent, list)`, where
+  each entry is a `Tuple<string name, Color colour, string tooltip>`, set with `ColorPicker.SetValues(name, colour,
+  tooltip)`.
+- **One row:** name (hover shows the tooltip in the menu's tooltip box), colour preview, three sliders H, S, V, each
+  0 to 255 in whole numbers with its own number field and a gradient background (`Color.HSVToRGB(h/255, s/255,
+  v/255)`), and an RGB hex field. Opaque only: `SetValues` sets alpha 1, the hex field is `ToHtmlStringRGB`.
+- **Basic and advanced:** `themeGroupSliderToggle` switches. Basic shows five base colours only (Primary = All Clear,
+  Secondary = friendly, Warning, Danger, Neutral) and hides the HUD, TacScreen and Menu sections;
+  `ApplyBasicModeColorDerivation` derives the full theme from the five in HSV. Advanced shows every colour of the
+  colour theme ("HUD Unit Hostile", "Map Icon Hostile Selected", "Target Ping", "Chat System" …, each with a one-line
+  tooltip such as "Color of hostile unit icons on the map.") and the three other themes.
+- **Theme groups:** a dropdown of saved themes with New, Rename, Save, Delete and Open folder. A change only marks the
+  theme edited (`OnColorPickerChanged`); **Save** (`OnThemeGroupSave`) collects every picker, writes the theme
+  (`ThemeManager.SaveActiveThemeGroup`: `persistentDataPath/themes/<id>/COLOR.json`, `HUD.json`, `TAC.json`,
+  `MENU.json`) and fires `ThemeManager.ThemeGroupChanged`. `ThemeManager.Vanilla` is the built-in theme.
+
+### Plan
+
+1. **Runtime dump first** (as in phase 0): the menu's hierarchy, the common parent of the four sections (the scroll
+   content the new section goes into, last), the title and row prefabs, and what Save does with an unedited premade
+   theme. Not in the IL, only in the prefab.
+2. **Core model `PingColours`** (Unity-free, tested): the list of NO-Pings colour slots, each with an id, the name and
+   tooltip in the game's style, Seb's default, and an optional rule for basic mode (derived from one of the five base
+   colours, like the game). JSON load and save, hex parsing, unknown or broken entries fall back to the default.
+3. **The section:** a Harmony postfix on `LoadColorPickers` adds, as the last child of the scroll content, a copy of
+   the game's category title ("NO-PINGS") and a section built like `colorThemeTransform`, with one copy of the game's
+   `colorPickerPrefab` per slot. The rows are the game's own, so sliders, number fields, hex field, gradients and
+   tooltip box behave exactly like the game's. Their changes call the menu's own `OnColorPickerChanged` (the Save
+   button lights up), the hover events its tooltip methods.
+4. **Saving with the theme:** a postfix on `OnThemeGroupSave` writes the rows to
+   `persistentDataPath/themes/<id>/NOPINGS.json` next to the game's files, and NO-Pings applies them at once. Switching,
+   copying (`CopyActiveThemeGroupWithNewId`), renaming and deleting a theme carry the file along. A theme without the
+   file (the vanilla theme, premade themes, older themes) uses the defaults. `ThemeGroupChanged` reloads.
+5. **Applying:** one place hands every colour to the code that draws it (map layer, minimap, cockpit overlay, edge
+   arrows, HUD waypoint markers, route lines, PNG list shapes, WP swatches, outdated contacts). Alpha stays the mod's
+   (label and fade alphas), as in the game, where the picker is opaque.
+6. **Tests:** model defaults, JSON round trip, broken files, basic-mode derivation; in the game: the section sits last,
+   rows behave like the game's, Save stores and applies, a theme switch changes the colours, the vanilla theme gives
+   the defaults.
+
+### Colour slots (current colours; Seb gives the defaults)
+
+| Slot (name in the menu) | Today | Used for |
+|---|---|---|
+| Player colour 1 … 8 | `#FFFFFF`, `#40FFFF`, `#FF40FF`, `#40FF9F`, `#A98BFF`, `#FF8FD0`, `#A0FF50`, `#E6C8FF` | The palette a player's colour comes from (default from the Steam ID, the swatch in WP > Wingmen cycles through it): their pings, waypoints, route lines, edge arrows and labels everywhere |
+| Commander markers (mission target, accepted request, objective; one colour or three) | `#00FF00` (HUD green, an assumption) | Server pings from the Claude commander |
+| Map Icon Outdated | `#DF807A` (Map Icon Hostile mixed half with light grey) | Enemy contacts whose position the game no longer calls accurate |
+| Label outline | black | The dark edge and shadow of cockpit labels |
+| Map label backing | black, 90 % | The plate behind map labels |
+
+The PNG and WP panels keep taking the game's own HUD and menu colours (they follow any theme already) and get no
+slots of their own, unless Seb wants them.
+
+### Open for Seb
+
+1. The default colours (table above).
+2. Colours stored per theme group (recommended, they switch with the theme like the game's) or once for all themes.
+3. In basic mode: show the NO-Pings section anyway (recommended: yes, the palette cannot be derived) or only in
+   advanced mode, with the rest derived from the five base colours.
+4. Commander markers: one colour, or one per type.
+5. Label outline and map label backing: adjustable, or fixed.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -255,6 +327,7 @@ are not affected.
    - server pings from the commander;
    - player-ping copies to the server;
    - PingApi, web map layer, rules text.
+5. Colours in the game's accessibility settings (plan above, Seb 2026-12-20): open decisions and Seb's defaults first.
 
 ## Decisions
 

@@ -558,14 +558,15 @@ while it is selected changes that waypoint.
      own-only editing;
    - in the game: select, the buttons jump, change height and radius, a wingman sees the new height, deselect.
 
-### Open for Seb
+### Seb's answers (2026-12-21)
 
-1. Does a row click still also make the waypoint current, or only select it (current then by double-click or a
-   SET CURRENT button)?
-2. Does DELETE delete the selected waypoint (falling back to the current one when nothing is selected)?
-3. Is the radius per waypoint shared with wingmen (a separate new line that older versions ignore), or only the
-   owner's?
-4. After placing a new waypoint: is it selected, or does the selection clear?
+1. **A row click only selects** (the buttons show its values; the map centres on it). A **SET CURRENT** button next to
+   DELETE makes the selected waypoint the current one.
+2. **DELETE deletes the selected waypoint**; with nothing selected, the current one, as before.
+3. **The radius is shared with wingmen:** a separate new wire line (say `R`: sender, id, radius) after the `W` line,
+   so wingmen complete the owner's waypoints at the owner's radius. 0.4-0.6 clients do not know the line and drop
+   it; they keep using their own radius. The server path relays it like the waypoint and drops it with the waypoint.
+4. **After placing a new waypoint the selection clears**, so the buttons show the values for new waypoints again.
 
 ## Phases
 
@@ -583,8 +584,8 @@ while it is selected changes that waypoint.
 6. Wingmen first, tidier panels (Seb 2026-12-20): built 2026-12-20 as 0.5.0 (see above), in-game test open.
 7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-20): built 2026-12-21 as 0.6.0 from the
    game's TGT and HUD pieces found by type and field, with the panel dump for the in-game check (open).
-8. Editing a waypoint (plan above, Seb 2026-12-21): select a row, the height and radius rows show and change it; four
-   open questions first.
+8. Editing a waypoint (plan above, Seb 2026-12-21): select a row, the height and radius rows show and change it;
+   SET CURRENT and DELETE act on the selection; the radius goes to wingmen in its own line. Answers in, ready to build.
 
 ## Decisions
 

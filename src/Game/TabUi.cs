@@ -186,6 +186,133 @@ namespace NOPings.Game
             });
         }
 
+        /// <summary>
+        /// A list that scrolls like the game's target list (Gerry, 2026-12-20: "scrollable, not '+n more'"): as high as its
+        /// rows up to <c>visibleRows</c>, beyond that the mouse wheel or the thin bar on the right moves it. Rows go into
+        /// <see cref="Content"/>; <see cref="Fit"/> takes the number of rows in use after each refresh.
+        /// </summary>
+        internal sealed class ScrollList
+        {
+            internal GameObject Go;
+            internal RectTransform Content;
+            internal ScrollRect Scroll;
+            internal LayoutElement Layout;
+            internal int VisibleRows;
+            internal float RowHeight, Spacing;
+            private int rows;
+
+            internal void Fit(int count)
+            {
+                rows = count;
+                bool any = count > 0;
+                if (Go.activeSelf != any) Go.SetActive(any);
+                int shown = Math.Min(count, VisibleRows);
+                float height = shown <= 0 ? 0 : shown * RowHeight + (shown - 1) * Spacing;
+                if (Math.Abs(Layout.preferredHeight - height) > 0.5f) Layout.minHeight = Layout.preferredHeight = height;
+                Scroll.vertical = count > VisibleRows;
+            }
+
+            /// <summary>Scrolls just far enough that row <paramref name="index"/> is in view.</summary>
+            internal void Reveal(int index)
+            {
+                if (index < 0 || rows <= VisibleRows) return;
+                // New rows get their size in the next layout pass, after ScrollRect.LateUpdate would clamp the position.
+                LayoutRebuilder.ForceRebuildLayoutImmediate(Content);
+                if (Go.transform.parent is RectTransform column) LayoutRebuilder.ForceRebuildLayoutImmediate(column);
+                float step = RowHeight + Spacing;
+                float view = VisibleRows * RowHeight + (VisibleRows - 1) * Spacing;
+                float top = index * step, bottom = top + RowHeight;
+                float y = Content.anchoredPosition.y;
+                if (top < y) y = top;
+                else if (bottom > y + view) y = bottom - view;
+                else return;
+                float max = Math.Max(0, rows * step - Spacing - view);
+                Content.anchoredPosition = new Vector2(Content.anchoredPosition.x, Math.Max(0, Math.Min(max, y)));
+            }
+        }
+
+        internal static ScrollList ScrollingList(Transform parent, string name, int visibleRows, float rowHeight, float spacing)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var le = go.AddComponent<LayoutElement>();
+            le.minHeight = le.preferredHeight = 0;
+            le.flexibleHeight = 0;
+            var scroll = go.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.inertia = false;
+            scroll.scrollSensitivity = rowHeight + spacing;
+
+            // The viewport clips the rows; its clear image takes the mouse wheel between them.
+            var viewport = new GameObject("Viewport", typeof(RectTransform));
+            viewport.transform.SetParent(go.transform, false);
+            var vrt = (RectTransform)viewport.transform;
+            vrt.anchorMin = Vector2.zero;
+            vrt.anchorMax = Vector2.one;
+            vrt.pivot = new Vector2(0, 1);
+            vrt.offsetMin = vrt.offsetMax = Vector2.zero;
+            viewport.AddComponent<RectMask2D>();
+            var hit = viewport.AddComponent<Image>();
+            hit.color = new Color(0, 0, 0, 0);
+            hit.raycastTarget = true;
+            scroll.viewport = vrt;
+
+            var content = new GameObject("Rows", typeof(RectTransform));
+            content.transform.SetParent(viewport.transform, false);
+            var crt = (RectTransform)content.transform;
+            crt.anchorMin = new Vector2(0, 1);
+            crt.anchorMax = new Vector2(1, 1);
+            crt.pivot = new Vector2(0.5f, 1);
+            crt.offsetMin = crt.offsetMax = Vector2.zero;
+            var layout = content.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = spacing;
+            layout.childAlignment = TextAnchor.UpperLeft;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll.content = crt;
+
+            // A thin bar on the right in the panel's colours, only while the list is longer than its view.
+            var bar = new GameObject("Scrollbar", typeof(RectTransform));
+            bar.transform.SetParent(go.transform, false);
+            var brt = (RectTransform)bar.transform;
+            brt.anchorMin = new Vector2(1, 0);
+            brt.anchorMax = new Vector2(1, 1);
+            brt.pivot = new Vector2(1, 0.5f);
+            brt.sizeDelta = new Vector2(5, 0);
+            brt.anchoredPosition = Vector2.zero;
+            var track = bar.AddComponent<Image>();
+            track.color = BarColor;
+            var area = new GameObject("Sliding area", typeof(RectTransform));
+            area.transform.SetParent(bar.transform, false);
+            var art = (RectTransform)area.transform;
+            art.anchorMin = Vector2.zero;
+            art.anchorMax = Vector2.one;
+            art.offsetMin = art.offsetMax = Vector2.zero;
+            var handle = new GameObject("Handle", typeof(RectTransform));
+            handle.transform.SetParent(area.transform, false);
+            var hrt = (RectTransform)handle.transform;
+            hrt.offsetMin = hrt.offsetMax = Vector2.zero;
+            var knob = handle.AddComponent<Image>();
+            knob.color = new Color(OnColor.r, OnColor.g, OnColor.b, 0.8f);
+            var scrollbar = bar.AddComponent<Scrollbar>();
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.handleRect = hrt;
+            scrollbar.targetGraphic = knob;
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;
+            scroll.verticalScrollbarSpacing = 3;
+
+            return new ScrollList
+            {
+                Go = go, Content = crt, Scroll = scroll, Layout = le, VisibleRows = visibleRows, RowHeight = rowHeight, Spacing = spacing,
+            };
+        }
+
         /// <summary>A dark bar of a fixed height in a column; its image takes the clicks.</summary>
         internal static GameObject Bar(Transform parent, string name, float height)
         {

@@ -19,14 +19,16 @@ namespace NOPings.Game
     {
         private const string ShortName = "PNG";
         private static readonly int[] FreeButtons = { 3, 4, 5 };
-        private const int MaxRows = 8;
+        /// <summary>Rows in view; a longer list scrolls (Gerry and Seb, 2026-12-20: no "+n more").</summary>
+        private const int VisibleRows = 8;
 
         private static MFDScreen screen;
         private static VirtualMFD installedOn;
         private static bool failed;
         private static float nextCheck;
         private static readonly List<Action> refreshers = new List<Action>();
-        private static TextMeshProUGUI statusText, emptyText, moreText;
+        private static TextMeshProUGUI statusText, emptyText;
+        private static TabUi.ScrollList pingList;
         private static GameObject pingsPage, settingsPage;
         private static (Image bg, TextMeshProUGUI text) pingsTab, settingsTab;
         private static bool showingPings = true;
@@ -115,6 +117,7 @@ namespace NOPings.Game
             List<NOPings.Core.PingRow> list = NOPings.Core.PingList.Rows(PingService.Book, PingService.Now, PingService.Self,
                 p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); }, GameContext.NameOf,
                 haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, PingService.Shows, TabUi.DistanceText);
+            while (rows.Count < list.Count) rows.Add(PingRowUi(pingList.Content, rows.Count));
             for (int i = 0; i < rows.Count; i++)
             {
                 PingListRow r = rows[i];
@@ -135,9 +138,7 @@ namespace NOPings.Game
                 if (r.Remove.activeSelf != row.Own) r.Remove.SetActive(row.Own);
             }
             emptyText.gameObject.SetActive(list.Count == 0);
-            int more = list.Count - rows.Count;
-            moreText.gameObject.SetActive(more > 0);
-            if (more > 0) moreText.text = "+" + more + " more";
+            pingList.Fit(list.Count);
         }
 
         private static void TryInstall(VirtualMFD mfd)
@@ -180,11 +181,9 @@ namespace NOPings.Game
 
             // Pings page
             pingsPage = TabUi.Column(root.transform, "Pings page");
-            for (int i = 0; i < MaxRows; i++) rows.Add(PingRowUi(pingsPage.transform, i));
+            pingList = TabUi.ScrollingList(pingsPage.transform, "Ping list", VisibleRows, 28, 5);
             emptyText = TabUi.Label(pingsPage.transform, "No active pings.", 15, 24);
             emptyText.color = TabUi.OffColor;
-            moreText = TabUi.Label(pingsPage.transform, "", 14, 20);
-            moreText.color = TabUi.OffColor;
             TabUi.Spacer(pingsPage.transform, 4);
             TabUi.Row(pingsPage.transform, "Clear my pings", out _, () => { if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll); });
             statusText = TabUi.Label(pingsPage.transform, "", 13, 34);

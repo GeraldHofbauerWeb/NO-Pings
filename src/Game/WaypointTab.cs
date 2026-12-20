@@ -24,8 +24,9 @@ namespace NOPings.Game
     {
         private const string ShortName = "WP";
         private static readonly int[] FreeButtons = { 3 };
-        private const int MaxWaypointRows = 7;
-        private const int MaxWingmanRows = 7;
+        /// <summary>Rows in view; longer lists scroll (Gerry and Seb, 2026-12-20: no "+n more").</summary>
+        private const int VisibleWaypointRows = 7;
+        private const int VisibleWingmanRows = 7;
         private const int MaxRequestRows = 3;
 
         private static MFDScreen screen;
@@ -38,7 +39,10 @@ namespace NOPings.Game
         private static GameObject routePage, wingmenPage;
         private static (Image bg, TextMeshProUGUI text) routeTab, wingmenTab;
         private static readonly List<(Image bg, TextMeshProUGUI text)> heightButtons = new List<(Image, TextMeshProUGUI)>();
-        private static TextMeshProUGUI heightCaption, routeEmpty, routeMore, wingmenEmpty, wingmenMore, requestsCaption;
+        private static TextMeshProUGUI heightCaption, routeEmpty, wingmenEmpty, wingmenMore, requestsCaption;
+        private static TabUi.ScrollList routeList, wingmenList;
+        /// <summary>The current waypoint the route list last scrolled into view.</summary>
+        private static (ulong sender, uint id) revealed;
         private static readonly List<WaypointRowUi> waypointRows = new List<WaypointRowUi>();
         private static readonly List<WingmanRowUi> wingmanRows = new List<WingmanRowUi>();
         private static readonly List<RequestRowUi> requestRows = new List<RequestRowUi>();
@@ -172,11 +176,10 @@ namespace NOPings.Game
                     Changed();
                 }));
             }
-            for (int i = 0; i < MaxWaypointRows; i++) waypointRows.Add(WaypointRowFor(routePage.transform, i));
+            routeList = TabUi.ScrollingList(routePage.transform, "Waypoint list", VisibleWaypointRows, 26, 4);
+            revealed = default;
             routeEmpty = TabUi.Label(routePage.transform, "No waypoints. Hold the Ping modifier and right-click the map.", 14, 34);
             routeEmpty.color = TabUi.OffColor;
-            routeMore = TabUi.Label(routePage.transform, "", 13, 18);
-            routeMore.color = TabUi.OffColor;
             GameObject clearBar = TabUi.ButtonBar(routePage.transform, "Clear", 28);
             clearButton = TabUi.BarButton(clearBar.transform, "Clear waypoints", 28, 14, ClearClicked);
             TabUi.Stepper(routePage.transform, "Reached within", Stepper.ArrivalRadii, () => Plugin.ArrivalRadius.Value,
@@ -204,7 +207,7 @@ namespace NOPings.Game
             });
             TabUi.Label(wingmenPage.transform, "Colour swatch: click for the next colour. Box: the wingman gets your waypoints (and your " +
                                                "pings with Team off).", 13, 32).color = TabUi.OffColor;
-            for (int i = 0; i < MaxWingmanRows; i++) wingmanRows.Add(WingmanRowFor(wingmenPage.transform, i));
+            wingmenList = TabUi.ScrollingList(wingmenPage.transform, "Wingman list", VisibleWingmanRows, 26, 4);
             wingmenEmpty = TabUi.Label(wingmenPage.transform, "No other player with NO-Pings on your side.", 14, 20);
             wingmenEmpty.color = TabUi.OffColor;
             wingmenMore = TabUi.Label(wingmenPage.transform, "", 13, 18);
@@ -387,6 +390,7 @@ namespace NOPings.Game
                 haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, TabUi.DistanceText,
                 a => WaypointHeights.ShortLabel(a, imperial) ?? TabUi.AltitudeText(a ?? 0),
                 p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); });
+            while (waypointRows.Count < rows.Count) waypointRows.Add(WaypointRowFor(routeList.Content, waypointRows.Count));
             for (int i = 0; i < waypointRows.Count; i++)
             {
                 WaypointRowUi r = waypointRows[i];
@@ -415,9 +419,15 @@ namespace NOPings.Game
             }
             routeEmpty.gameObject.SetActive(rows.Count == 0);
             RefreshClear();
-            int more = rows.Count - waypointRows.Count;
-            routeMore.gameObject.SetActive(more > 0);
-            if (more > 0) routeMore.text = "+" + more + " more";
+            routeList.Fit(rows.Count);
+            // A new current waypoint (reached, clicked, placed) scrolls into view; otherwise the list stays where it was.
+            int current = rows.FindIndex(w => w.Current);
+            var key = current >= 0 ? (rows[current].Waypoint.Sender, rows[current].Waypoint.Id) : default;
+            if (key != revealed)
+            {
+                revealed = key;
+                if (current >= 0) routeList.Reveal(current);
+            }
         }
 
         private static void RefreshWingmen()
@@ -428,6 +438,7 @@ namespace NOPings.Game
             if (PingService.Self != 0) players.Add((PingService.Self, PlayerRowKind.You));
             players.AddRange(online.Select(e => (e.SteamId, PlayerRowKind.Wingman)));
             players.AddRange(Wingmen.OtherModdedTeammates().Select(id => (id, PlayerRowKind.Teammate)));
+            while (wingmanRows.Count < players.Count) wingmanRows.Add(WingmanRowFor(wingmenList.Content, wingmanRows.Count));
             for (int i = 0; i < wingmanRows.Count; i++)
             {
                 WingmanRowUi r = wingmanRows[i];
@@ -454,10 +465,9 @@ namespace NOPings.Game
             }
             int offline = Wingmen.Book.Friends.Count() - online.Count;
             wingmenEmpty.gameObject.SetActive(players.Count <= 1);
-            int more = players.Count - wingmanRows.Count;
-            wingmenMore.gameObject.SetActive(more > 0 || offline > 0);
-            wingmenMore.text = (more > 0 ? "+" + more + " more" : "") + (more > 0 && offline > 0 ? ", " : "") +
-                               (offline > 0 ? offline + " not on this server" : "");
+            wingmenList.Fit(players.Count);
+            wingmenMore.gameObject.SetActive(offline > 0);
+            if (offline > 0) wingmenMore.text = offline + " not on this server";
 
             var requests = Wingmen.Book.IncomingRequests.Select(e => (e.SteamId, incoming: true))
                 .Concat(Wingmen.Book.OutgoingRequests.Select(e => (e.SteamId, incoming: false))).ToList();

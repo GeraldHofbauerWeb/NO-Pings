@@ -457,14 +457,18 @@ checkmark as the selection).
 4. **Tests:** Core is untouched apart from the value sets; in the game: each panel next to the TGT, MAP and HUD tabs at
    the same size, a theme switch recolours everything, nothing overlaps.
 
-### Open for Seb
+### Seb's answers (2026-12-21)
 
-1. **Deleting a waypoint:** the game's rows have no ✕. A small cross in the row's style at the end, a DELETE button for
-   the current waypoint, or right-click on a row.
-2. **Value sets** for the segmented rows (ground ping and target lifetime, pings per player, arrival radius).
-3. **Help lines** (key hints, "needs a server with NO-Pings"): keep them small and grey, or drop them as the game's
-   panels have none.
-4. **Ping list selection box:** what it means for a ping (hide that ping), or no box.
+1. **Deleting a waypoint:** a DELETE button in the clear button's style (red), for the current waypoint; the rows stay
+   exactly like the TGT rows.
+2. **Segmented rows and values:**
+   - one lifetime row for ground and target pings together (one setting for both): 15S, 30S, 1M, 5M, default 30S;
+   - pings per player: 1, 3, 5, 10, default 5;
+   - arrival radius: 0.5, 1, 2, 3 nm, default 2 nm (metric labels in km follow the game's unit setting);
+   - existing configs with other values snap to the nearest offered value.
+3. **Help lines:** keep them for now (small, grey), refine later.
+4. **Ping list:** no selection box; shape, kind and sender, distance and time; a click centres the map, own pings keep
+   their delete control.
 
 ## Phases
 

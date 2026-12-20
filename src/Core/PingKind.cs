@@ -41,6 +41,12 @@ namespace NOPings.Core
     /// </summary>
     public static class PingRules
     {
+        /// <summary>
+        /// The sender of server pings (phase 4): no Steam account has this id (individual Steam IDs start at
+        /// 76561197960265728), so the server's markers never mix with a player's.
+        /// </summary>
+        public const ulong ServerSender = 0x4E4F50;
+
         public static PingKind KindFor(HoverTarget hover)
         {
             switch (hover)

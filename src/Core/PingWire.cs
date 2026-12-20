@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace NOPings.Core
@@ -21,6 +23,18 @@ namespace NOPings.Core
         Unfriend,
         /// <summary>Removes all of the sender's waypoints on the receiver (he stopped sharing with him).</summary>
         ClearWaypoints,
+        /// <summary>Server to client (phase 4): a commander marker for the receiver's team.</summary>
+        ServerPing,
+        /// <summary>Server to client: one server ping is gone.</summary>
+        ServerRemove,
+        /// <summary>Server to client: all server pings of one source are gone.</summary>
+        ServerClear,
+        /// <summary>Client to server: the sender's wingmen, for the server's map.</summary>
+        WingmanList,
+        /// <summary>Client to server: whether the sender's pings go to the whole team ("Team" on the WP tab).</summary>
+        TeamShare,
+        /// <summary>Client to server: the sender's current waypoint and the done ones.</summary>
+        RouteState,
     }
 
     /// <summary>A decoded message. Which fields are set depends on <see cref="Type"/>.</summary>
@@ -43,11 +57,24 @@ namespace NOPings.Core
         public int Number { get; internal set; }
         /// <summary>Waypoint: metres above sea level, null for "on the ground".</summary>
         public double? Altitude { get; internal set; }
-        /// <summary>Friend answer: accepted or declined.</summary>
+        /// <summary>Friend answer: accepted or declined. Team share: on or off.</summary>
         public bool Accept { get; internal set; }
+        /// <summary>Server ping and server clear: which client toggle it belongs to.</summary>
+        public PingSource Source { get; internal set; }
+        /// <summary>Server ping: the commander's label (may be empty).</summary>
+        public string Label { get; internal set; }
+        /// <summary>Server ping: its lifetime in milliseconds, 0 = until removed.</summary>
+        public int TtlMs { get; internal set; }
+        /// <summary>Wingman list: the sender's wingmen.</summary>
+        public IReadOnlyList<ulong> Wingmen { get; internal set; } = Array.Empty<ulong>();
+        /// <summary>Route state: the current waypoint's id (0 none) and the done ones.</summary>
+        public uint Current { get; internal set; }
+        public IReadOnlyList<uint> Done { get; internal set; } = Array.Empty<uint>();
 
         /// <summary>The ping or waypoint this message carries, dated on the receiver's clock.</summary>
-        public Ping ToPing(double now) => new Ping(Sender, Id, Kind, X, Z, UnitId, now - AgeMs / 1000.0, PingSource.Player, Number, Altitude);
+        public Ping ToPing(double now) => Type == WireType.ServerPing
+            ? new Ping(PingRules.ServerSender, Id, Kind, X, Z, UnitId, now - AgeMs / 1000.0, Source, 0, null, Label, TtlMs / 1000.0)
+            : new Ping(Sender, Id, Kind, X, Z, UnitId, now - AgeMs / 1000.0, PingSource.Player, Number, Altitude);
     }
 
     /// <summary>
@@ -65,6 +92,14 @@ namespace NOPings.Core
     /// NOP1|K|sender|1                            answer: 1 accepted, 0 declined
     /// NOP1|U|sender                              no longer wingmen
     /// NOP1|X|sender                              clear the sender's waypoints on the receiver
+    /// Over Mirage, only with a server that runs NO-Pings (phase 4; the server says hello first):
+    /// NOP1|S|id|M|G|x|z|0|ttlMs|ageMs|label      server ping: source M/A/O (mission target, accepted request,
+    ///                                            objective), kind G/T as for P, ttl 0 = until removed
+    /// NOP1|Q|id                                  server ping removed
+    /// NOP1|E|M                                   all server pings of a source removed
+    /// NOP1|M|sender|id,id                        the sender's wingmen (client to server; empty for none)
+    /// NOP1|T|sender|1                            pings to the whole team on (1) or off (0) (client to server)
+    /// NOP1|V|sender|current|id,id                current waypoint (0 none) and the done ones (client to server)
     /// </code>
     /// Decoding is strict and never throws: unknown versions, unknown types, wrong field counts, bad numbers and
     /// anything over <see cref="MaxBytes"/> are rejected with a reason.
@@ -124,6 +159,82 @@ namespace NOPings.Core
         public static string Unfriend(ulong sender) => Prefix + "|U|" + sender.ToString(CultureInfo.InvariantCulture);
 
         public static string ClearWaypoints(ulong sender) => Prefix + "|X|" + sender.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>The longest server ping label on the wire.</summary>
+        public const int MaxLabel = 48;
+        /// <summary>At most this many wingmen or done waypoints in one line.</summary>
+        public const int MaxListEntries = 32;
+
+        /// <summary>A server ping (sender <see cref="PingRules.ServerSender"/>, source not Player).</summary>
+        public static string ServerPing(Ping ping, double now)
+        {
+            if (ping == null) throw new ArgumentNullException(nameof(ping));
+            if (!ping.IsServer || !PingRules.IsPing(ping.Kind)) throw new ArgumentException("not a server ping: " + ping);
+            long age = (long)Math.Round(ping.Age(now) * 1000);
+            long ttl = (long)Math.Round(ping.Ttl * 1000);
+            return string.Join("|", Prefix, "S", ping.Id.ToString(CultureInfo.InvariantCulture), SourceCode(ping.Source),
+                ping.Kind == PingKind.Target ? "T" : "G", Coordinate(ping.X), Coordinate(ping.Z),
+                (ping.Kind == PingKind.Target ? ping.UnitId : 0).ToString(CultureInfo.InvariantCulture),
+                Math.Max(0, Math.Min(ttl, MaxAgeMs)).ToString(CultureInfo.InvariantCulture),
+                Math.Min(age, MaxAgeMs).ToString(CultureInfo.InvariantCulture), CleanLabel(ping.Label));
+        }
+
+        public static string ServerRemove(uint id) => Prefix + "|Q|" + id.ToString(CultureInfo.InvariantCulture);
+
+        public static string ServerClear(PingSource source) => Prefix + "|E|" + SourceCode(source);
+
+        public static string WingmanList(ulong sender, IEnumerable<ulong> wingmen) =>
+            Prefix + "|M|" + sender.ToString(CultureInfo.InvariantCulture) + "|" +
+            string.Join(",", (wingmen ?? Enumerable.Empty<ulong>()).Where(w => w != 0 && w != sender).Distinct().Take(MaxListEntries)
+                .Select(w => w.ToString(CultureInfo.InvariantCulture)));
+
+        public static string TeamShare(ulong sender, bool on) => Prefix + "|T|" + sender.ToString(CultureInfo.InvariantCulture) + "|" + (on ? "1" : "0");
+
+        public static string RouteState(ulong sender, uint current, IEnumerable<uint> done) =>
+            Prefix + "|V|" + sender.ToString(CultureInfo.InvariantCulture) + "|" + current.ToString(CultureInfo.InvariantCulture) + "|" +
+            string.Join(",", (done ?? Enumerable.Empty<uint>()).Where(d => d != 0).Distinct().Take(MaxListEntries)
+                .Select(d => d.ToString(CultureInfo.InvariantCulture)));
+
+        /// <summary>Printable ASCII without '|', at most <see cref="MaxLabel"/> characters; anything else becomes '?'.</summary>
+        public static string CleanLabel(string label)
+        {
+            if (string.IsNullOrEmpty(label)) return "";
+            var sb = new StringBuilder();
+            foreach (char c in label.Trim())
+            {
+                if (sb.Length == MaxLabel) break;
+                sb.Append(c >= 0x20 && c <= 0x7E && c != '|' ? c : '?');
+            }
+            return sb.ToString();
+        }
+
+        private static string SourceCode(PingSource s) => s == PingSource.MissionTarget ? "M" : s == PingSource.AcceptedRequest ? "A" : s == PingSource.Objective ? "O" : "?";
+
+        private static bool TrySource(string s, out PingSource source)
+        {
+            source = PingSource.Player;
+            if (s == "M") source = PingSource.MissionTarget;
+            else if (s == "A") source = PingSource.AcceptedRequest;
+            else if (s == "O") source = PingSource.Objective;
+            else return false;
+            return true;
+        }
+
+        /// <summary>A comma-separated list of plain numbers (or empty), at most <see cref="MaxListEntries"/>.</summary>
+        private static bool TryList<T>(string s, Func<string, (bool ok, T value)> parse, out List<T> values)
+        {
+            values = new List<T>();
+            if (s.Length == 0) return true;
+            string[] parts = s.Split(',');
+            if (parts.Length > MaxListEntries) return false;
+            foreach (string part in parts)
+            {
+                (bool ok, T value) = parse(part);
+                if (!ok) return false;
+                values.Add(value);
+            }
+            return true;
+        }
 
         /// <summary>Decodes raw bytes from the network: at most <see cref="MaxBytes"/>, printable ASCII only.</summary>
         public static bool TryDecode(byte[] data, int length, out WireMessage message, out string error)
@@ -235,6 +346,73 @@ namespace NOPings.Core
                     m.Altitude = altitude;
                     m.UnitId = wUnit;
                     m.AgeMs = (int)wAge;
+                    break;
+                case "S":
+                    if (!Count(f, 11, out error)) return false;
+                    if (!TryId(f[2], out uint sId, out error)) return false;
+                    if (!TrySource(f[3], out PingSource sSource)) { error = "bad source"; return false; }
+                    PingKind sKind;
+                    if (f[4] == "G") sKind = PingKind.Ground;
+                    else if (f[4] == "T") sKind = PingKind.Target;
+                    else { error = "bad kind"; return false; }
+                    if (!TryCoordinate(f[5], out double sx) || !TryCoordinate(f[6], out double sz)) { error = "bad coordinate"; return false; }
+                    if (!TryUInt(f[7], out uint sUnit)) { error = "bad unit id"; return false; }
+                    if (sKind == PingKind.Target && sUnit == 0) { error = "target without a unit"; return false; }
+                    if (sKind == PingKind.Ground && sUnit != 0) { error = "ground ping with a unit"; return false; }
+                    if (!TryUInt(f[8], out uint ttlMs) || ttlMs > MaxAgeMs) { error = "bad ttl"; return false; }
+                    if (!TryUInt(f[9], out uint sAge) || sAge > MaxAgeMs) { error = "bad age"; return false; }
+                    if (f[10].Length > MaxLabel) { error = "label too long"; return false; }
+                    m.Type = WireType.ServerPing;
+                    m.Sender = PingRules.ServerSender;
+                    m.Id = sId;
+                    m.Source = sSource;
+                    m.Kind = sKind;
+                    m.X = sx;
+                    m.Z = sz;
+                    m.UnitId = sUnit;
+                    m.TtlMs = (int)ttlMs;
+                    m.AgeMs = (int)sAge;
+                    m.Label = f[10];
+                    break;
+                case "Q":
+                    if (!Count(f, 3, out error)) return false;
+                    if (!TryId(f[2], out uint qId, out error)) return false;
+                    m.Type = WireType.ServerRemove;
+                    m.Sender = PingRules.ServerSender;
+                    m.Id = qId;
+                    break;
+                case "E":
+                    if (!Count(f, 3, out error)) return false;
+                    if (!TrySource(f[2], out PingSource eSource)) { error = "bad source"; return false; }
+                    m.Type = WireType.ServerClear;
+                    m.Sender = PingRules.ServerSender;
+                    m.Source = eSource;
+                    break;
+                case "M":
+                    if (!Count(f, 4, out error)) return false;
+                    if (!TrySender(f[2], out ulong mSender, out error)) return false;
+                    if (!TryList(f[3], p => (TryULong(p, out ulong v) && v != 0, v), out List<ulong> wingmen)) { error = "bad wingman list"; return false; }
+                    m.Type = WireType.WingmanList;
+                    m.Sender = mSender;
+                    m.Wingmen = wingmen.Where(w => w != mSender).Distinct().ToList();
+                    break;
+                case "T":
+                    if (!Count(f, 4, out error)) return false;
+                    if (!TrySender(f[2], out ulong tSender, out error)) return false;
+                    if (f[3] != "0" && f[3] != "1") { error = "bad switch"; return false; }
+                    m.Type = WireType.TeamShare;
+                    m.Sender = tSender;
+                    m.Accept = f[3] == "1";
+                    break;
+                case "V":
+                    if (!Count(f, 5, out error)) return false;
+                    if (!TrySender(f[2], out ulong vSender, out error)) return false;
+                    if (!TryUInt(f[3], out uint current)) { error = "bad current"; return false; }
+                    if (!TryList(f[4], p => (TryUInt(p, out uint v) && v != 0, v), out List<uint> done)) { error = "bad done list"; return false; }
+                    m.Type = WireType.RouteState;
+                    m.Sender = vSender;
+                    m.Current = current;
+                    m.Done = done.Distinct().ToList();
                     break;
                 default:
                     error = "unknown type " + Short(f[1]);

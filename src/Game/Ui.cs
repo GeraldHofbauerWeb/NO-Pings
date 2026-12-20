@@ -71,6 +71,8 @@ namespace NOPings.Game
             // holder). Panel texts need no outline; map and cockpit labels are made active and get one.
             if (outline && go.activeInHierarchy && text.fontSharedMaterial != null)
             {
+                // A white face, so the label's own colour is not dimmed by the panel font's face colour.
+                text.faceColor = Color.white;
                 text.outlineWidth = 0.2f;
                 text.outlineColor = new Color32(0, 0, 0, 200);
             }

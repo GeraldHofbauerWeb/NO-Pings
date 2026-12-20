@@ -17,7 +17,8 @@ namespace NOPings.Game
     // by HUDFunctions.PinToScreenEdge (on the screen edge, rotated by the angle minus 90 degrees), with the text at the
     // arrow's tail (CombatHUD.targetArrowTail), as CombatHUD.UpdateTargetArrow and SetTargetArrow do (0.35 IL). Until
     // the HUD is there, or if that fails, the mod's own chevron and edge pin (Core.ScreenEdge) stand in. Each marker shows
-    // the sender and the horizontal distance from the own aircraft (or the camera) in the game's own distance reading
+    // the sender and the horizontal distance from the own aircraft (or the camera) in the game's HUD text style (HudText)
+    // and its own distance reading
     // (UnitConverter.DistanceReading: km/m or nm/yd as the player set it; 0.3.0 dropped the double "km / nm").
     // Waypoints go to the game's own objective markers (WaypointHud); only while those do not run (no mission runner,
     // objective markers off) this overlay draws the current waypoints too, as "WP1 - 2.1nm".
@@ -83,11 +84,13 @@ namespace NOPings.Game
             List<Ping> waypoints = WaypointHud.VanillaActive ? NoWaypoints : WaypointHud.Targets();
             int signature = 17;
             foreach (Ping w in waypoints) signature = signature * 31 + (int)w.Id * 7 + (int)w.Sender;
-            // The game's arrow comes with the HUD; markers made before it get it on the next rebuild.
-            if (vanilla == null && !lookFailed && Time.unscaledTime >= nextLookTry)
+            // The game's arrow and text style come with the HUD; markers made before get them on a rebuild.
+            if ((vanilla == null && !lookFailed || !HudText.Ready) && Time.unscaledTime >= nextLookTry)
             {
                 nextLookTry = Time.unscaledTime + 1f;
-                if (TryVanillaLook())
+                bool arrowNew = vanilla == null && !lookFailed && TryVanillaLook();
+                bool textNew = !HudText.Ready && HudText.TryResolve();
+                if (arrowNew || textNew)
                 {
                     foreach (Marker old in markers.Values) Object.Destroy(old.Go);
                     markers.Clear();
@@ -150,6 +153,9 @@ namespace NOPings.Game
             }
         }
 
+        /// <summary>The label's centre, so its top sits just under the icon (with Top alignment).</summary>
+        private static Vector2 UnderIcon(RectTransform label) => new Vector2(0, -(IconSize / 2 + 2 + label.sizeDelta.y / 2));
+
         /// <summary>The game's edge pin (HUDFunctions.PinToScreenEdge): the screen point, or the point on the screen edge
         /// with the arrow's angle in degrees (0 = right, counter-clockwise) when off screen or behind.</summary>
         private static bool VanillaPin(Vector3 local, out Vector2 at, out bool off, out float angle)
@@ -182,7 +188,7 @@ namespace NOPings.Game
             {
                 m.LabelAtTail = atTail;
                 m.Label.alignment = atTail ? TextAlignmentOptions.Center : TextAlignmentOptions.Top;
-                if (!atTail) lr.anchoredPosition = new Vector2(0, -(IconSize / 2 + 22));
+                if (!atTail) lr.anchoredPosition = UnderIcon(lr);
             }
             if (!atTail || m.Tail == null) return;
             Vector3 tail = m.Tail.position;
@@ -306,10 +312,12 @@ namespace NOPings.Game
             }
             arrow.color = color;
             arrow.enabled = false;
-            TextMeshProUGUI label = Ui.Text(go.transform, "Label", LabelSize, TextAlignmentOptions.Top);
+            TextMeshProUGUI label = Ui.Text(go.transform, "Label", LabelSize, TextAlignmentOptions.Top, outline: false);
+            // The HUD's own text style (0.3.3), in the marker's colour.
+            HudText.Apply(label, Screen.height / 1080f);
             label.color = color;
-            label.rectTransform.sizeDelta = new Vector2(220, 40);
-            label.rectTransform.anchoredPosition = new Vector2(0, -(IconSize / 2 + 22));
+            label.rectTransform.sizeDelta = new Vector2(260, Mathf.Max(40f, label.fontSize * 2.6f));
+            label.rectTransform.anchoredPosition = UnderIcon(label.rectTransform);
             string name = waypoint ? Waypoints.Title(p) : PingService.IsOwn(p) ? "You" : GameContext.NameOf(p.Sender);
             label.text = name;
             return new Marker

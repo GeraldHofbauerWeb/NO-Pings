@@ -118,7 +118,8 @@ are not affected.
   - the ping settings and friends can take a free left button.
 - **Colours** (spectator colours = `Faction.color`):
   - Boscali `#A76BFF` (violet), Primeva `#FFB800` (orange);
-  - map icons: hostile `#FF4035`, friendly `#2AA3FF`, neutral `#808080`.
+  - map icons: hostile `#FF4035`, friendly `#2AA3FF`, neutral `#808080` (as seen on screen; the theme values the
+    colour menu shows are `#FF140A`, `#008FFF`, `#808080`, see phase 5: the map draws its icons lighter).
   - Seb's "red becomes orange" held for stale Primeva contacts only; 0.3.4 fades stale contacts instead (decision 31).
 - **Input:**
   - Gerry's mouse bindings: Target Select on mouse button 5, Target Cancel on mouse button 4;
@@ -202,8 +203,8 @@ are not affected.
   contact is current while `FactionHQ.IsTargetPositionAccurate(unit, 20)` holds for the map's side, i.e. seen within
   4 s (`TrackingInfo.Observed()`) or its last known position still within 20 m of the unit, the test behind the HUD's
   outdated markers (`HUDUnitMarker.UpdateVisibility`) and the map tooltip's speed and heading. When it is not, the
-  postfix on `UnitMapIcon.GetColor` mixes the theme's `MapIconHostile` half and half with light grey (`#DF807A` for
-  `#FF4035`); a postfix on `UpdateIcon` repaints an icon once when that flips. "Mark outdated enemies" is on the PNG
+  postfix on `UnitMapIcon.GetColor` mixes the theme's `MapIconHostile` half and half with light grey (`#DF6A65` for
+  the vanilla theme's `#FF140A`); a postfix on `UpdateIcon` repaints an icon once when that flips. "Mark outdated enemies" is on the PNG
   settings page, below the footnote of the starred rows.
 - **Rewired:** two more actions (4101, 4102). Their mouse buttons are added at run time to the player's mouse map, as
   with the modifier's keys (`Controls.DefaultClicksApplied`, "Restore defaults" adds them again). Without them the
@@ -269,6 +270,14 @@ the same range and fashion as the game's own colours, so it fits in seamlessly. 
   (`ThemeManager.SaveActiveThemeGroup`: `persistentDataPath/themes/<id>/COLOR.json`, `HUD.json`, `TAC.json`,
   `MENU.json`) and fires `ThemeManager.ThemeGroupChanged`. `ThemeManager.Vanilla` is the built-in theme.
 
+- **Theme values** (active theme 'vanilla', read from the game server's ThemeManager through NO-Commander, 2026-12-20):
+  Map Icon Friendly `#008FFF`, Hostile `#FF140A`, Neutral `#808080`, Friendly Selected `#00FF00`, Hostile and Neutral
+  Selected `#FFEB04`. The map draws icons lighter than these (Gerry's screenshots: hostile about `#FF4C4A`, hostile
+  selected about `#FFF35A`), so a colour picked in the menu looks a little brighter on the map.
+- **Colour test document:** `~/Sync-Projekte/NuclearOption/design/no-pings-colours.sketch` (Lunacy), rebuilt by
+  `make_sketch.py` there: every colour as a document colour variable, units placed on an empty map and on Gerry's
+  screenshot, the swatches, and every aircraft icon in every state.
+
 ### Plan
 
 1. **Runtime dump first** (as in phase 0): the menu's hierarchy, the common parent of the four sections (the scroll
@@ -299,7 +308,7 @@ the same range and fashion as the game's own colours, so it fits in seamlessly. 
 |---|---|---|
 | Player colour 1 … 8 | `#FFFFFF`, `#40FFFF`, `#FF40FF`, `#40FF9F`, `#A98BFF`, `#FF8FD0`, `#A0FF50`, `#E6C8FF` | The palette a player's colour comes from (default from the Steam ID, the swatch in WP > Wingmen cycles through it): their pings, waypoints, route lines, edge arrows and labels everywhere |
 | Commander markers (mission target, accepted request, objective; one colour or three) | `#00FF00` (HUD green, an assumption) | Server pings from the Claude commander |
-| Map Icon Outdated | `#DF807A` (Map Icon Hostile mixed half with light grey) | Enemy contacts whose position the game no longer calls accurate |
+| Map Icon Outdated | `#DF6A65` (the vanilla theme's Map Icon Hostile `#FF140A` mixed half with light grey) | Enemy contacts whose position the game no longer calls accurate |
 | Label outline | black | The dark edge and shadow of cockpit labels |
 | Map label backing | black, 90 % | The plate behind map labels |
 

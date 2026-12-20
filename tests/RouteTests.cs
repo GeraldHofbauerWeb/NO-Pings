@@ -244,12 +244,13 @@ public class StaleFadeTests
     [Fact]
     public void AnOutdatedContact_IsALightRedBetweenGreyAndRed()
     {
-        // Gerry (2026-12-20): "ein Rot zwischen Grau und Rot, light, nicht faden"; the theme's #FF4035 becomes #DF807A.
-        var hostile = (1.0, 0x40 / 255.0, 0x35 / 255.0);
+        // Gerry (2026-12-20): "ein Rot zwischen Grau und Rot, light, nicht faden"; the vanilla theme's Map Icon Hostile
+        // #FF140A (read from the game server) becomes #DF6A65.
+        var hostile = (1.0, 0x14 / 255.0, 0x0A / 255.0);
         (double r, double g, double b) = StaleFade.Outdated(hostile);
         Assert.Equal(0xDF, (int)Math.Round(r * 255));
-        Assert.Equal(0x80, (int)Math.Round(g * 255));
-        Assert.Equal(0x7A, (int)Math.Round(b * 255));
+        Assert.Equal(0x6A, (int)Math.Round(g * 255));
+        Assert.Equal(0x65, (int)Math.Round(b * 255));
         Assert.True(r > g && r > b, "still reads red");
         Assert.True(g > hostile.Item2 && b > hostile.Item3, "lighter and greyer than the hostile red");
     }

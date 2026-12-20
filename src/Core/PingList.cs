@@ -88,9 +88,6 @@ namespace NOPings.Core
         /// <summary>Arrival radii the WP tab offers, in metres (horizontal): from 300 m to 5 km, 1.5 km by default.</summary>
         public static readonly double[] ArrivalRadii = { 300, 500, 1000, 1500, 2000, 3000, 5000 };
 
-        /// <summary>How long unseen enemies take to fade from red to yellow, in seconds (1 min by default).</summary>
-        public static readonly double[] FadeDurations = { 15, 30, 60, 120, 300 };
-
         /// <summary>Pings per player the settings page offers.</summary>
         public static readonly double[] PingsPerPlayer = { 1, 2, 3, 4, 5, 6, 8, 10, 15, 20 };
 

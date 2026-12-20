@@ -4,7 +4,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>NOPings</AssemblyName>
     <RootNamespace>NOPings</RootNamespace>
-    <Version>0.3.7</Version>
+    <Version>0.3.8</Version>
     <BepInExPluginGuid>xyz.geraldhofbauer.nopings</BepInExPluginGuid>
     <BepInExPluginName>NO-Pings</BepInExPluginName>
     <LangVersion>latest</LangVersion>

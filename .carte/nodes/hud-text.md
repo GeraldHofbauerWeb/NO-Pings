@@ -5,11 +5,11 @@ summary: "The game's HUD text style for the cockpit overlay's labels, modelled o
 anchors:
   - path: src/Game/HudText.cs
     symbol: HudText
-    lines: [19, 180]
-    hash: sha256:4ba1a3d817243a78
+    lines: [19, 231]
+    hash: sha256:2c701f008a30c396
     quote: internal static class HudText
 tags: [client]
-updated: 2026-12-20T02:46:47Z
+updated: 2026-12-20T03:06:20Z
 author: claude
 ---
 
@@ -21,3 +21,5 @@ author: claude
 
 ## Why
 Gerry (2026-12-20): the labels were "barely visible" (0.3.3), then still smaller and dimmer than the objective label (0.3.6); he asked whether bold, so the style is copied rather than guessed.
+
+**0.3.8:** the objective label's material is additive ("Brass Mono Regular Thicker Additive", shader "TextMeshPro/Distance Field Additive", face #FFFFFFFA, dilate -0.08, no outline): additive text only adds light and vanished over bright ground. Now drawn with an alpha-blended distance-field material (the font's own, else the game's material on "TextMeshPro/Distance Field"), the preset's dilate plus half the outline width, a black outline (0.22) and a soft dark underlay. The label is not bold (fontStyle Normal).

@@ -54,6 +54,9 @@ namespace NOPings.Game
 
         /// <summary>The game's waypoint sprite (the objective marker's), once the map has been bound; null before.</summary>
         internal static Sprite WaypointSprite => waypointSprite;
+
+        /// <summary>The objective marker's label (objName, a UI Text): the look of the waypoint labels, for the ping labels.</summary>
+        internal static Text LabelTemplate { get; private set; }
         private static bool loggedSource;
         private static float nextOrder;
 
@@ -198,6 +201,7 @@ namespace NOPings.Game
                 {
                     markerPrefab = prefab.gameObject;
                     waypointSprite = Traverse.Create(prefab).Field<Sprite>("waypointObjective").Value;
+                    LabelTemplate = Traverse.Create(prefab).Field<Text>("objName").Value;
                 }
             }
             catch (Exception e)

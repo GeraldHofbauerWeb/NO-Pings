@@ -74,25 +74,56 @@ namespace NOPings.Game
                 fromObjective = from == "ObjectiveOverlay.objectiveInfo";
                 style = fromObjective ? sample.fontStyle : sample.fontStyle | FontStyles.Bold;
                 weight = sample.fontWeight;
-                material = new Material(source) { name = "NO-Pings HUD text (" + source.name + ")", hideFlags = HideFlags.HideAndDontSave };
-                string before = Describe(material);
-                // Full brightness in the label's own colour: a white face, and only dark edges (an edge tinted HUD green
-                // would show around a yellow label).
-                SetColour(ShaderUtilities.ID_FaceColor, Color.white);
-                SetColour(ShaderUtilities.ID_OutlineColor, new Color(0, 0, 0, 1));
-                SetColour(ShaderUtilities.ID_GlowColor, new Color(0, 0, 0, 0.6f));
-                SetColour(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, 0.8f));
-                float outline = material.HasProperty(ShaderUtilities.ID_OutlineWidth) ? material.GetFloat(ShaderUtilities.ID_OutlineWidth) : 0f;
-                bool underlay = material.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay);
-                bool glow = material.IsKeywordEnabled(ShaderUtilities.Keyword_Glow);
-                if (outline < 0.15f && !underlay && !glow && material.HasProperty(ShaderUtilities.ID_OutlineWidth))
+                string before = Describe(source);
+                // 0.3.8: the objective label's material is additive ("Brass Mono Regular Thicker Additive", shader
+                // "TextMeshPro/Distance Field Additive"): it only adds light, so a label vanishes over bright ground or sky.
+                // Same font, size and thickness (its face dilate), but drawn with a normal alpha-blended distance-field
+                // material and a dark outline and underlay, so it reads over bright and dark ground alike.
+                Material basis = source;
+                string drawnWith = "the game's material";
+                if (IsAdditive(source))
                 {
-                    material.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.2f);
+                    if (font.material != null && !IsAdditive(font.material))
+                    {
+                        basis = font.material;
+                        drawnWith = "the font's own material " + font.material.name;
+                    }
+                    else
+                    {
+                        Shader normal = NormalDistanceField();
+                        if (normal == null) throw new InvalidOperationException("no alpha-blended TextMeshPro distance-field shader");
+                        basis = new Material(source) { shader = normal };
+                        drawnWith = "the game's material on " + normal.name;
+                    }
+                }
+                material = new Material(basis) { name = "NO-Pings HUD text (" + source.name + ")", hideFlags = HideFlags.HideAndDontSave };
+                // The "Thicker" look of the game's preset: its face dilate, plus half the outline width, because TMP
+                // centres the outline on the glyph's edge and its inner half would thin the face.
+                const float outlineWidth = 0.22f;
+                if (source.HasProperty(ShaderUtilities.ID_FaceDilate) && material.HasProperty(ShaderUtilities.ID_FaceDilate))
+                    material.SetFloat(ShaderUtilities.ID_FaceDilate, source.GetFloat(ShaderUtilities.ID_FaceDilate) + outlineWidth / 2);
+                // Full brightness in the label's own colour, with dark edges only.
+                SetColour(ShaderUtilities.ID_FaceColor, Color.white);
+                if (material.HasProperty(ShaderUtilities.ID_OutlineWidth))
+                {
+                    material.SetFloat(ShaderUtilities.ID_OutlineWidth, outlineWidth);
+                    SetColour(ShaderUtilities.ID_OutlineColor, new Color(0, 0, 0, 1));
                     material.EnableKeyword(ShaderUtilities.Keyword_Outline);
                 }
+                if (material.HasProperty(ShaderUtilities.ID_UnderlayColor))
+                {
+                    material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+                    SetColour(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, 0.75f));
+                    SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.35f);
+                    SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.5f);
+                    SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
+                    SetFloat(ShaderUtilities.ID_UnderlayOffsetY, 0f);
+                }
+                material.DisableKeyword(ShaderUtilities.Keyword_Glow);
                 Plugin.Log.LogInfo("Cockpit overlay: labels in the HUD's text style from " + from + " (object " + sample.name + ", fontStyle " +
                                    sample.fontStyle + ", fontWeight " + sample.fontWeight + ", font " + font.name + ", material " + source.name +
-                                   ", shader " + material.shader.name + "; game's " + before + "; overlayTextSize " +
+                                   ", shader " + source.shader.name + "; game's " + before + "; drawn with " + drawnWith + ", shader " +
+                                   material.shader.name + ", dark outline and underlay; overlayTextSize " +
                                    PlayerSettings.overlayTextSize.ToString("0.#") + ", " + PixelSize.ToString("0.#") + " px on screen" +
                                    (fromObjective ? "" : "; bold, as the objective label is not reachable") + ").");
                 return true;
@@ -108,6 +139,26 @@ namespace NOPings.Game
         private static void SetColour(int id, Color c)
         {
             if (material.HasProperty(id)) material.SetColor(id, c);
+        }
+
+        private static void SetFloat(int id, float v)
+        {
+            if (material.HasProperty(id)) material.SetFloat(id, v);
+        }
+
+        private static bool IsAdditive(Material m) =>
+            m != null && m.shader != null && m.shader.name.IndexOf("Additive", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>The alpha-blended TextMeshPro distance-field shader: by name, else from a loaded material that uses it.</summary>
+        private static Shader NormalDistanceField()
+        {
+            Shader s = Shader.Find("TextMeshPro/Distance Field");
+            if (s != null) return s;
+            foreach (Material m in Resources.FindObjectsOfTypeAll<Material>())
+                if (m != null && m.shader != null && m.shader.name.StartsWith("TextMeshPro/", StringComparison.Ordinal) && m.shader.name.Contains("Distance Field") &&
+                    !IsAdditive(m))
+                    return m.shader;
+            return null;
         }
 
         private static string Describe(Material m)

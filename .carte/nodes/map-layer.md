@@ -5,11 +5,11 @@ summary: "Draws the active pings on the maximized map: markers under DynamicMap.
 anchors:
   - path: src/Game/MapLayer.cs
     symbol: MapLayer
-    lines: [24, 185]
-    hash: sha256:1c7b1017ce801aba
+    lines: [27, 245]
+    hash: sha256:b65a4095379b41d8
     quote: internal static class MapLayer
 tags: [client]
-updated: 2026-12-20T02:46:47Z
+updated: 2026-12-20T03:06:20Z
 author: claude
 ---
 
@@ -27,3 +27,5 @@ One container under `DynamicMap.iconLayer` with a marker per ping, placed like t
 **0.3.0:** pings only; waypoints are drawn by [WaypointMap](../nodes/waypoint-map.md).
 
 **0.3.6:** on the minimap too: in the same icon layer (the game moves the map into the HUD's anchor and turns it heading-up), upright, sized relative to the maximized map by the map's scale without the zoom (`MapBase`: iconLayer's lossy scale / mapImage.localScale), 0.6 until the maximized map was measured; no labels there. Colour = the sender's player colour; markers are rebuilt when a colour changes.
+
+**0.3.8:** labels are a copy of the waypoint labels' UI Text (the objective marker's `objName`, `WaypointMap.LabelTemplate`) at their size on screen (scale `MapBase / size`), in the owner's colour with a dark outline; the lifetime fade dims ring and dot only. Until the template is known, the mod's bold text; markers are rebuilt once it is.

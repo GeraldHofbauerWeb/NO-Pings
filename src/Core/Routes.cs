@@ -226,7 +226,7 @@ namespace NOPings.Core
         /// <summary>
         /// The colour of an outdated enemy contact (Gerry, 2026-12-20, Seb's bug 3: the yellow fade looked like the game's
         /// selected contact): one light red between grey and red, no fade. Half the theme's hostile red, half light grey;
-        /// for the usual #FF4035 that is #DF807A.
+        /// for the vanilla theme's #FF140A that is #DF6A65.
         /// </summary>
         public static (double r, double g, double b) Outdated((double r, double g, double b) hostile) =>
             (Mix(hostile.r), Mix(hostile.g), Mix(hostile.b));

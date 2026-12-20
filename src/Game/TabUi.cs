@@ -6,6 +6,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace NOPings.Game
 {
@@ -209,7 +210,6 @@ namespace NOPings.Game
                 int shown = Math.Min(count, VisibleRows);
                 float height = shown <= 0 ? 0 : shown * RowHeight + (shown - 1) * Spacing;
                 if (Math.Abs(Layout.preferredHeight - height) > 0.5f) Layout.minHeight = Layout.preferredHeight = height;
-                Scroll.vertical = count > VisibleRows;
             }
 
             /// <summary>Scrolls just far enough that row <paramref name="index"/> is in view.</summary>
@@ -240,7 +240,9 @@ namespace NOPings.Game
             le.flexibleHeight = 0;
             var scroll = go.AddComponent<ScrollRect>();
             scroll.horizontal = false;
-            scroll.vertical = false;
+            // On from the start: ScrollRect.verticalScrollbar's setter hooks the bar up only while vertical is on (0.5.1,
+            // Gerry: dragging the bar moved the bar, not the list). A list that fits cannot move anyway (Clamped).
+            scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.inertia = false;
             scroll.scrollSensitivity = rowHeight + spacing;
@@ -276,9 +278,83 @@ namespace NOPings.Game
             content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.content = crt;
 
-            // A thin bar on the right in the panel's colours, only while the list is longer than its view.
+            // The bar on the right, only while the list is longer than its view: a copy of the game's own (the TGT list's),
+            // else a thin bar in the panel's colours.
+            Scrollbar scrollbar = GameScrollbar(go.transform) ?? OwnScrollbar(go.transform);
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;
+            scroll.verticalScrollbarSpacing = 3;
+
+            return new ScrollList
+            {
+                Go = go, Content = crt, Scroll = scroll, Layout = le, VisibleRows = visibleRows, RowHeight = rowHeight, Spacing = spacing,
+            };
+        }
+
+        private static readonly AccessTools.FieldRef<TargetListSelector, Transform> tgtContainer =
+            AccessTools.FieldRefAccess<TargetListSelector, Transform>("container");
+        private static bool scrollbarLogged;
+
+        /// <summary>
+        /// A copy of the game's scrollbar from the TGT tab's list (TargetListSelector.container sits in a ScrollRect,
+        /// 0.35 IL), so the bar looks like the game's (Gerry, 2026-12-21). Its stored listener still points at the TGT
+        /// list's ScrollRect, so the copy gets an empty one; the ScrollRect hooks itself up. Null when there is none.
+        /// </summary>
+        private static Scrollbar GameScrollbar(Transform parent)
+        {
+            Scrollbar template = null;
+            try
+            {
+                foreach (TargetListSelector selector in Resources.FindObjectsOfTypeAll<TargetListSelector>())
+                {
+                    Transform container = selector != null ? tgtContainer(selector) : null;
+                    ScrollRect list = container != null ? container.GetComponentInParent<ScrollRect>(true) : null;
+                    if (list != null && list.verticalScrollbar != null)
+                    {
+                        template = list.verticalScrollbar;
+                        break;
+                    }
+                }
+                if (template == null) return Logged(null, "the TGT list has none, the mod's own bar");
+                var source = (RectTransform)template.transform;
+                float width = source.rect.width > 1 ? source.rect.width : Math.Abs(source.sizeDelta.x) > 1 ? Math.Abs(source.sizeDelta.x) : 8;
+                GameObject copy = Object.Instantiate(template.gameObject, parent, false);
+                copy.name = "Scrollbar (the game's)";
+                copy.SetActive(true);
+                var rt = (RectTransform)copy.transform;
+                rt.anchorMin = new Vector2(1, 0);
+                rt.anchorMax = new Vector2(1, 1);
+                rt.pivot = new Vector2(1, 0.5f);
+                rt.sizeDelta = new Vector2(width, 0);
+                rt.anchoredPosition = Vector2.zero;
+                foreach (LayoutElement e in copy.GetComponents<LayoutElement>()) e.ignoreLayout = true;
+                Scrollbar bar = copy.GetComponent<Scrollbar>();
+                bar.onValueChanged = new Scrollbar.ScrollEvent();
+                bar.direction = Scrollbar.Direction.BottomToTop;
+                bar.value = 1;
+                return Logged(bar, "a copy of the TGT list's, " + width.ToString("0") + " px");
+            }
+            catch (Exception e)
+            {
+                return Logged(null, "copying the game's failed (" + e.Message + "), the mod's own bar");
+            }
+        }
+
+        private static Scrollbar Logged(Scrollbar bar, string what)
+        {
+            if (!scrollbarLogged)
+            {
+                scrollbarLogged = true;
+                Plugin.Log.LogInfo("Scrolling lists: scrollbar " + what + ".");
+            }
+            return bar;
+        }
+
+        /// <summary>The mod's own thin bar in the panel's colours.</summary>
+        private static Scrollbar OwnScrollbar(Transform parent)
+        {
             var bar = new GameObject("Scrollbar", typeof(RectTransform));
-            bar.transform.SetParent(go.transform, false);
+            bar.transform.SetParent(parent, false);
             var brt = (RectTransform)bar.transform;
             brt.anchorMin = new Vector2(1, 0);
             brt.anchorMax = new Vector2(1, 1);
@@ -303,14 +379,7 @@ namespace NOPings.Game
             scrollbar.direction = Scrollbar.Direction.BottomToTop;
             scrollbar.handleRect = hrt;
             scrollbar.targetGraphic = knob;
-            scroll.verticalScrollbar = scrollbar;
-            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;
-            scroll.verticalScrollbarSpacing = 3;
-
-            return new ScrollList
-            {
-                Go = go, Content = crt, Scroll = scroll, Layout = le, VisibleRows = visibleRows, RowHeight = rowHeight, Spacing = spacing,
-            };
+            return scrollbar;
         }
 
         /// <summary>A dark bar of a fixed height in a column; its image takes the clicks.</summary>

@@ -307,23 +307,20 @@ the same range and fashion as the game's own colours, so it fits in seamlessly. 
 | Slot (name in the menu) | Today | Used for |
 |---|---|---|
 | Player colour 1 … 8 | `#FFFFFF`, `#40FFFF`, `#FF40FF`, `#40FF9F`, `#A98BFF`, `#FF8FD0`, `#A0FF50`, `#E6C8FF` | The palette a player's colour comes from (default from the Steam ID, the swatch in WP > Wingmen cycles through it): their pings, waypoints, route lines, edge arrows and labels everywhere |
-| Commander markers (mission target, accepted request, objective; one colour or three) | `#00FF00` (HUD green, an assumption) | Server pings from the Claude commander |
+| Commander: Mission target / Accepted request / Objective (three slots, Seb) | `#00FF00` each today (an assumption) | Server pings from the Claude commander |
 | Map Icon Wingman | `#00FFFF` (Gerry, 2026-12-20) | A wingman's aircraft on the map and the HUD (phase 6) |
 | Map Icon Outdated | `#DF6A65` (the vanilla theme's Map Icon Hostile `#FF140A` mixed half with light grey) | Enemy contacts whose position the game no longer calls accurate |
-| Label outline | black | The dark edge and shadow of cockpit labels |
-| Map label backing | black, 90 % | The plate behind map labels |
 
 The PNG and WP panels keep taking the game's own HUD and menu colours (they follow any theme already) and get no
 slots of their own, unless Seb wants them.
 
-### Open for Seb
+### Seb's answers (2026-12-21)
 
-1. The default colours (table above).
-2. Colours stored per theme group (recommended, they switch with the theme like the game's) or once for all themes.
-3. In basic mode: show the NO-Pings section anyway (recommended: yes, the palette cannot be derived) or only in
-   advanced mode, with the rest derived from the five base colours.
-4. Commander markers: one colour, or one per type.
-5. Label outline and map label backing: adjustable, or fixed.
+1. The default colours: still open (table above).
+2. **Per theme group:** `NOPINGS.json` next to the theme's own files; switching theme switches the NO-Pings colours.
+3. **Basic mode too:** the NO-Pings section shows in basic and advanced mode.
+4. **Commander markers: one slot per type:** Mission target, Accepted request, Objective.
+5. **Label outline and map label backing stay fixed** (black), no slots.
 
 ## Phase 6 (Seb 2026-12-20): wingmen first, tidier panels (built 2026-12-20 as 0.5.0)
 

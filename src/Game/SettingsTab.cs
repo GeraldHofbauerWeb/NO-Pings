@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using HarmonyLib;
 using TMPro;
@@ -85,8 +86,12 @@ namespace NOPings.Game
             foreach (Action a in refreshers) a();
             if (statusText != null)
             {
-                int own = PingService.Self != 0 ? PingService.Book.Of(PingService.Self).Count : 0;
-                statusText.text = "Your pings and waypoints: " + own + "   Teammates with NO-Pings: " +
+                // Only pings: the waypoints have their own pane on the right (Gerry, 2026-12-20).
+                double now = PingService.Now;
+                int own = PingService.Self != 0
+                    ? PingService.Book.Of(PingService.Self).Count(p => p.Category == Core.PingCategory.Ping && !PingService.Book.IsExpired(p, now))
+                    : 0;
+                statusText.text = "Your pings: " + own + "   Teammates with NO-Pings: " +
                                   (SteamTransport.Ready ? SteamTransport.ModdedCount.ToString() : "Steam off");
             }
         }

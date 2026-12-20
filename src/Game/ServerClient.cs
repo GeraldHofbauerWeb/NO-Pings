@@ -124,6 +124,12 @@ namespace NOPings.Game
                         linkedMission = GameContext.MissionKey();
                         SendFullCopy("linked");
                     }
+                    else
+                    {
+                        // The server repeats its hello only while it has not taken an answer, e.g. when the first one
+                        // came before the player object existed on the connection. Answer again, with the full copy.
+                        SendFullCopy("hello again");
+                    }
                     break;
                 case WireType.ServerPing:
                 {

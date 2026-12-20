@@ -222,7 +222,9 @@ are not affected.
 - **The server speaks first:** a hello to every authenticated connection after 0, 2, 5, 15 and 45 s until it answers.
   A vanilla client only logs the unknown message: Mirage counts errors on the server's side of a connection only
   (`NetworkClient.Connect` makes its server connection without an error limit). A client sends nothing over Mirage
-  before the hello, so it never talks to a vanilla server.
+  before the hello, so it never talks to a vanilla server. A client answers every hello it gets, with its full copy:
+  the server repeats the hello only while it has not taken an answer, which happens when the first answer came
+  before the player object existed on the connection (seen in the host test, 0.4.1).
 - **From the clients:** copies of their own pings, waypoints (with the follow waypoint), wingman list, Team switch and
   route state (current, done), sent with the hello's answer and on every change. Each line's sender must be the
   connection's player; the team is the server's (`Player.HQ`), never claimed; 120 lines burst, 10 per second per

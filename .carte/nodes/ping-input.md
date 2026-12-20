@@ -5,11 +5,11 @@ summary: Reads the bindings each frame (the game's controls settings via the Pin
 anchors:
   - path: src/Game/PingInput.cs
     symbol: PingInput
-    lines: [22, 316]
-    hash: sha256:25417c2af2258018
+    lines: [22, 335]
+    hash: sha256:e20f7a7d336fa825
     quote: internal static class PingInput
 tags: [client]
-updated: 2026-12-20T01:31:38Z
+updated: 2026-12-20T02:51:22Z
 author: claude
 ---
 
@@ -34,3 +34,5 @@ Gerry (2026-12-20): the controls are not map-only; Alt+Select also pings in the 
 **0.2.3:** `Mod` is held as [ModifierDefaults](../nodes/modifier-defaults.md) says (the action, or the Alt keys in the fallback); a Mod binding pressed while the modifier has no key logs that once.
 
 **0.3.0:** the `Waypoint` binding (`Mod+NOPingsWaypointClick`) places a waypoint at the cursor on the map; Mod+Select on a friendly player asks him to be a wingman, on the own aircraft toggles the follow waypoint ([Waypoints](../nodes/waypoints.md), [Wingmen](../nodes/wingman-store.md)). A click action that is not in the game's controls, or whose default could not be added, stands in as Mouse0/Mouse1.
+
+**0.3.7:** the direct "Place waypoint" action places a waypoint on the map at the cursor and in the cockpit at the cockpit ping's point (an enemy at his known position), at the WP tab's height.

@@ -44,6 +44,7 @@ namespace NOPings.Game
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.Ping, Binding.Direct(RewiredActions.Ping)));
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.UnpingLast, Binding.Direct(RewiredActions.UnpingLast)));
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.ClearAll, Binding.Direct(RewiredActions.ClearAll)));
+                bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.PlaceWaypoint, Binding.Direct(RewiredActions.PlaceWaypoint)));
             }
             var warnings = new List<string>();
             groups = BindingSet.Build(bindings, warnings);
@@ -179,8 +180,9 @@ namespace NOPings.Game
                     if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
                     break;
                 case PingAction.PlaceWaypoint:
-                    // On the map only (Gerry, 2026-12-20); WorksIn keeps the click actions out of the cockpit already.
-                    if (context == InputContext.Map && WaypointOnMap()) Sounds.Play(PingSound.Ping);
+                    // The click actions are map-only (WorksIn); the direct "Place waypoint" action (Seb, 2026-12-20) and
+                    // key bindings also work in the cockpit, at the point the cockpit ping would mark.
+                    if (context == InputContext.Map ? WaypointOnMap() : WaypointInCockpit()) Sounds.Play(PingSound.Ping);
                     break;
             }
         }
@@ -201,6 +203,23 @@ namespace NOPings.Game
             if (map == null) return false;
             HoverPick.Pick(map, out _, out GlobalPosition ground);
             return Waypoints.PlaceAt(ground);
+        }
+
+        /// <summary>A waypoint at the ground point the cockpit ping would use (where the view meets the ground), at the
+        /// WP tab's height.</summary>
+        private static bool WaypointInCockpit()
+        {
+            HoverTarget hover = CockpitPick.Pick(out Unit unit, out GlobalPosition ground, out string how);
+            Plugin.Debug("waypoint (cockpit, " + how + "): " + hover);
+            if (hover == HoverTarget.Nothing) return false;
+            // On a unit the point under it (an enemy's as the side knows it, like a target ping); else the ground in view.
+            GlobalPosition at = ground;
+            if (unit != null)
+            {
+                FactionHQ hq = GameContext.LocalHQ;
+                at = hq != null && hq.TryGetKnownPosition(unit, out GlobalPosition known) ? known : unit.GlobalPosition();
+            }
+            return Waypoints.PlaceAt(at);
         }
 
         /// <summary>Pings what the game's target select would pick in the cockpit, else the ground in view.</summary>

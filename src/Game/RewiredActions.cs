@@ -37,6 +37,8 @@ namespace NOPings.Game
         internal const string Ping = "NOPingsPing";
         internal const string UnpingLast = "NOPingsUnpingLast";
         internal const string ClearAll = "NOPingsClearAll";
+        /// <summary>Seb (2026-12-20): a waypoint without a modifier, for HOTAS and extra mouse buttons; unbound.</summary>
+        internal const string PlaceWaypoint = "NOPingsWaypoint";
         private const string CategoryName = "NOPings";
         private const int CategoryId = 4096;
 
@@ -50,6 +52,7 @@ namespace NOPings.Game
             // Gerry (2026-12-20): every click action rebindable. They act only with the Ping modifier held and on the map.
             (4101, Core.ClickActions.MapPing, "Map ping (click)"),
             (4102, Core.ClickActions.Waypoint, "Place waypoint (click)"),
+            (4103, PlaceWaypoint, "Place waypoint"),
         };
 
         /// <summary>The mouse buttons the click actions get by default, by Rewired's element names (phase 0 dump).</summary>

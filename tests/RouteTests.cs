@@ -564,3 +564,27 @@ public class ClearButtonTests
         Assert.Equal(ClearButtonMode.ClearAll, b.Mode(0, 1, 11.5));
     }
 }
+
+public class WingmanInfoTests
+{
+    [Theory]
+    [InlineData(true, true, true, true, true, false, true)]
+    [InlineData(false, true, true, true, true, false, false)]
+    [InlineData(true, false, true, true, true, false, false)]
+    [InlineData(true, true, false, true, true, false, false)]
+    [InlineData(true, true, true, false, true, false, false)]
+    [InlineData(true, true, true, true, false, false, false)]
+    [InlineData(true, true, true, true, true, true, false)]
+    public void TheInfo_ShowsForOnlineWingmenOnTheOpenMap(bool enabled, bool maximized, bool wingman, bool online, bool icon, bool hovered, bool expected) =>
+        Assert.Equal(expected, WingmanInfo.Shows(enabled, maximized, wingman, online, icon, hovered));
+
+    [Fact]
+    public void TheDirectWaypointAction_IsNotMapOnly()
+    {
+        // "Place waypoint" (no modifier, for HOTAS and extra buttons) works in the cockpit too; only the click actions
+        // are map-only.
+        Assert.False(ClickActions.IsMapOnly("NOPingsWaypoint"));
+        Assert.True(Binding.Direct("NOPingsWaypoint").WorksIn(InputContext.Cockpit));
+        Assert.True(Binding.Direct("NOPingsWaypoint").WorksIn(InputContext.Map));
+    }
+}

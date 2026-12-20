@@ -28,6 +28,7 @@ namespace NOPings.Game
             Guard.Run("waypoints", () => Waypoints.Tick(now));
             Guard.Run("settings tab", SettingsTab.Tick);
             Guard.Run("waypoint tab", WaypointTab.Tick);
+            Guard.Run("map options toggle", MapOptionsToggle.Tick);
             Guard.Run("runtime dump", () => RuntimeDump.Tick(this));
         }
     }
@@ -41,6 +42,7 @@ namespace NOPings.Game
             double now = PingService.Now;
             Guard.Run("map layer", () => MapLayer.LateTick(now));
             Guard.Run("waypoint map", () => WaypointMap.LateTick(now));
+            Guard.Run("wingman info", WingmanTips.LateTick);
             Guard.Run("cockpit overlay", () => CockpitOverlay.LateTick(now));
         }
     }

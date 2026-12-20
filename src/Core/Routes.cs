@@ -290,3 +290,17 @@ namespace NOPings.Core
             string.Equals(actionName, MapPing, StringComparison.OrdinalIgnoreCase) ? 0 : string.Equals(actionName, Waypoint, StringComparison.OrdinalIgnoreCase) ? 1 : -1;
     }
 }
+
+namespace NOPings.Core
+{
+    /// <summary>
+    /// Seb (2026-12-20): a wingman's map info (the game's hover tooltip: altitude, speed, locked target with its line, or
+    /// his weapons, as the MAP tab's mode says) shows all the time, not only on hover. One tooltip per wingman while the
+    /// map is open; none while the game's own hover tooltip shows the same aircraft, so it is not drawn twice.
+    /// </summary>
+    public static class WingmanInfo
+    {
+        public static bool Shows(bool enabled, bool mapMaximized, bool wingman, bool online, bool hasAircraftIcon, bool hoveredByGame) =>
+            enabled && mapMaximized && wingman && online && hasAircraftIcon && !hoveredByGame;
+    }
+}

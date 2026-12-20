@@ -189,6 +189,19 @@ namespace NOPings.Game
             // Wingmen page
             wingmenPage = TabUi.Column(root.transform, "Wingmen page", 4);
             TabUi.Toggle(wingmenPage.transform, "Pings to the whole team", Plugin.ShareWithTeam, refreshers, Changed);
+            // The wingman info switch lives on the game's MAP tab; here only while it could not be put there.
+            GameObject infoRow = null;
+            TabUi.Toggle(wingmenPage.transform, "Display wingman info", Plugin.WingmanInfo, refreshers, () =>
+            {
+                WingmanTips.Refresh();
+                Changed();
+            });
+            infoRow = wingmenPage.transform.GetChild(wingmenPage.transform.childCount - 1).gameObject;
+            refreshers.Add(() =>
+            {
+                bool show = !MapOptionsToggle.Installed;
+                if (infoRow.activeSelf != show) infoRow.SetActive(show);
+            });
             TabUi.Label(wingmenPage.transform, "Colour swatch: click for the next colour. Box: the wingman gets your waypoints (and your " +
                                                "pings with Team off).", 13, 32).color = TabUi.OffColor;
             for (int i = 0; i < MaxWingmanRows; i++) wingmanRows.Add(WingmanRowFor(wingmenPage.transform, i));

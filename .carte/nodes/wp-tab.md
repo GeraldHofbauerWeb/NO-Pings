@@ -5,11 +5,11 @@ summary: "The WP tab on the 4th button of the map's right side panel (under MIS)
 anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
-    lines: [23, 470]
-    hash: sha256:93064bbccb130a23
+    lines: [23, 483]
+    hash: sha256:8cef04d521b2acb8
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-20T02:46:47Z
+updated: 2026-12-20T02:51:38Z
 author: claude
 ---
 
@@ -28,3 +28,5 @@ Plan decision 19 (Gerry, 2026-12-20): directly under MIS, built like the TGT pan
 **0.3.4:** a "Route lines" switch on the Route page (`Waypoints.RouteLines`, on by default, Seb): off hides the lines between waypoints on the map; the hint below is one line now.
 
 **0.3.6:** the Wingmen page lists you (your own colour), the wingmen and the other teammates with NO-Pings (grey, with ASK for a request); every row has a colour swatch that cycles the palette ([PlayerColours](../nodes/player-colours.md)); waypoint rows are in their player's colour.
+
+**0.3.7:** a "Display wingman info" row on the Wingmen page, shown only while the switch could not be put on the game's MAP tab.

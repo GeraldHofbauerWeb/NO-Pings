@@ -34,6 +34,7 @@ namespace NOPings
         internal static ConfigEntry<bool> StaleContacts;
         internal static ConfigEntry<float> StaleFadeSeconds;
         internal static ConfigEntry<bool> RouteLines;
+        internal static ConfigEntry<bool> WingmanInfo;
         internal static ConfigEntry<string> FriendList;
         internal static ConfigEntry<string> PlayerColours;
         internal static ConfigEntry<bool> ShareWithTeam;
@@ -138,6 +139,9 @@ namespace NOPings
             WaypointHeight = Config.Bind("Waypoints", "Height", Core.WaypointHeights.DefaultIndex,
                 "The height new waypoints get: 0 ground, 1-5 = 10k-50k ft (imperial) or 3k-15k m (metric). Set in the WP tab.");
             RouteLines = Config.Bind("Waypoints", "RouteLines", true, "Draws the lines between a route's waypoints on the map.");
+            WingmanInfo = Config.Bind("Map", "WingmanInfo", true,
+                "Shows each wingman's map info (the game's hover info: altitude, speed, locked target, or his weapons, as the MAP " +
+                "tab's mode says) all the time on the open map. Off: only on hover, as in the game. Switch on the MAP tab.");
             ArrivalRadius = Config.Bind("Waypoints", "ArrivalRadius", (float)Core.RouteState.DefaultArrivalRadius,
                 "Metres (horizontal, height ignored) within which the current waypoint counts as reached and the next becomes current.");
 

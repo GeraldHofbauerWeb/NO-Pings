@@ -18,7 +18,8 @@ namespace NOPings.Game
     internal static class SettingsTab
     {
         private const string ShortName = "PNG";
-        private static readonly int[] FreeButtons = { 3, 4, 5 };
+        // Phase 6 (Seb): the lowest free button.
+        private static readonly int[] FreeButtons = Core.PanelButtons.Order;
         /// <summary>Rows in view; a longer list scrolls (Gerry and Seb, 2026-12-20: no "+n more").</summary>
         private const int VisibleRows = 8;
 
@@ -93,8 +94,13 @@ namespace NOPings.Game
                 int own = PingService.Self != 0
                     ? PingService.Book.Of(PingService.Self).Count(p => p.Category == Core.PingCategory.Ping && !PingService.Book.IsExpired(p, now))
                     : 0;
+                // Phase 6 (Seb): pings go to the wingmen unless "Pings to the whole team" is on; say where they go.
+                int wingmen = Wingmen.Online().Count(e => e.Selected);
+                string to = Plugin.ShareWithTeam.Value ? "Pings go to the whole team."
+                    : wingmen > 0 ? "Pings go to your wingmen (" + wingmen + ")."
+                    : "Pings go to your wingmen; no wingman yet.";
                 statusText.text = "Your pings: " + own + "   Teammates with NO-Pings: " +
-                                  (SteamTransport.Ready ? SteamTransport.ModdedCount.ToString() : "Steam off");
+                                  (SteamTransport.Ready ? SteamTransport.ModdedCount.ToString() : "Steam off") + "\n" + to;
             }
         }
 

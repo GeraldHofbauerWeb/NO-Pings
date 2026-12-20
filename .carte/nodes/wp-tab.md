@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
     lines: [23, 483]
-    hash: sha256:8cef04d521b2acb8
+    hash: sha256:fafe22d43a837605
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-20T02:51:38Z
+updated: 2026-12-20T22:02:50Z
 author: claude
 ---
 
@@ -30,3 +30,5 @@ Plan decision 19 (Gerry, 2026-12-20): directly under MIS, built like the TGT pan
 **0.3.6:** the Wingmen page lists you (your own colour), the wingmen and the other teammates with NO-Pings (grey, with ASK for a request); every row has a colour swatch that cycles the palette ([PlayerColours](../nodes/player-colours.md)); waypoint rows are in their player's colour.
 
 **0.3.7:** a "Display wingman info" row on the Wingmen page, shown only while the switch could not be put on the game's MAP tab.
+
+**0.5.0:** on the lowest free right button (`PanelButtons.Order`, bottom right); the wingman-info row is gone, "Wingman names on the HUD" is new on the Wingmen page.

@@ -10,11 +10,11 @@ anchors:
     quote: internal static class MfdTabs
   - path: src/Game/TabUi.cs
     symbol: TabUi
-    lines: [16, 260]
-    hash: sha256:503a383536574eb2
+    lines: [16, 387]
+    hash: sha256:08dd84402fd8f6fe
     quote: internal static class TabUi
 tags: [client]
-updated: 2026-12-20T01:31:19Z
+updated: 2026-12-20T22:03:11Z
 author: claude
 ---
 
@@ -24,3 +24,5 @@ author: claude
 
 ## Why
 The PNG tab (left) and the WP tab (right) share it; 0.2.x had it inside the PNG tab.
+
+**0.4.4:** `TabUi.ScrollingList` (mouse wheel, a thin bar on the right) for the PNG ping list and the WP route and wingman lists, instead of "+n more".

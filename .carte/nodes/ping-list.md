@@ -10,11 +10,11 @@ anchors:
     quote: public static class PingList
   - path: src/Core/PingList.cs
     symbol: Stepper
-    lines: [83, 129]
-    hash: sha256:79ead347ef63f92f
+    lines: [83, 126]
+    hash: sha256:8ae7df2faf1d378e
     quote: public static class Stepper
 tags: [core]
-updated: 2026-12-20T03:39:55Z
+updated: 2026-12-20T22:03:12Z
 author: claude
 ---
 
@@ -27,3 +27,5 @@ author: claude
 **0.3.4:** `Stepper.FadeDurations` (15 s, 30 s, 1, 2, 5 min) for the stale-contact fade.
 
 **0.4.0:** server ping rows: kind label from the source (Mission target, Request, Objective), the label as sender, no time left when they have no TTL.
+
+**0.4.4:** the fade durations are gone with the fade (outdated contacts take one colour).

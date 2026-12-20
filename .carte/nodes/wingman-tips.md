@@ -1,15 +1,15 @@
 ---
 kind: component
 title: WingmanTips
-summary: "Shows each online wingman's map info all the time: one copy of the game's hover tooltip (MapToolTip) per wingman, following the MAP tab's mode."
+summary: "A wingman's map info by the game's own tooltip mode: the game's tooltip all the time for INFO and AMMO, his name only for ORDERS, nothing extra for HIDE."
 anchors:
   - path: src/Game/WingmanTips.cs
     symbol: WingmanTips
-    lines: [23, 160]
-    hash: sha256:c912e2d02eb44f2d
+    lines: [27, 208]
+    hash: sha256:5c1d2f5fe21bb302
     quote: internal static class WingmanTips
 tags: [client]
-updated: 2026-12-20T02:51:22Z
+updated: 2026-12-20T22:02:49Z
 author: claude
 ---
 
@@ -20,3 +20,5 @@ author: claude
 
 ## Why
 Seb (2026-12-20): the green buddy aircraft's hover info permanently, following the selected mode.
+
+**0.5.0 (phase 6):** no switch of the mod's (the MAP-tab row and `Map.WingmanInfo` are gone). `Core.WingmanInfo.DisplayFor(MapOptions.tooltipType)`: HIDE nothing, INFO and AMMO the copies as before, ORDERS the name only: the copy's `icon` stays null so the game's `Refresh` returns at once (it never reaches `RefreshOrderFromServer`), the mod clears it with `ResetAll`, writes the player's name into `infoText` in the icon's colour and places it every frame like `Refresh` (icon position, scale 1 / mapImage.localScale).

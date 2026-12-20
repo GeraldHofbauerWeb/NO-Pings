@@ -5,11 +5,11 @@ summary: "The \"PNG\" tab on the map's left side panel with two pages: Pings (th
 anchors:
   - path: src/Game/SettingsTab.cs
     symbol: SettingsTab
-    lines: [17, 250]
-    hash: sha256:09c0aec77d838138
+    lines: [18, 258]
+    hash: sha256:47747d46b40f7641
     quote: internal static class SettingsTab
 tags: [client]
-updated: 2026-12-20T03:19:48Z
+updated: 2026-12-20T22:02:49Z
 author: claude
 ---
 
@@ -31,3 +31,5 @@ Gerry (2026-12-20): "bindings should be in the control settings, not shown here;
 **0.3.6:** the ping rows' icons are in the sender's player colour.
 
 **0.3.11:** the footnote sits directly under the three starred rows; the fade rows follow it.
+
+**0.5.0:** on the lowest free left button (`PanelButtons.Order`); the status line says where pings go (the whole team, the wingmen, or no wingman yet).

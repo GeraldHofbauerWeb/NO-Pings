@@ -325,7 +325,7 @@ slots of their own, unless Seb wants them.
 4. Commander markers: one colour, or one per type.
 5. Label outline and map label backing: adjustable, or fixed.
 
-## Phase 6 (plan, Seb 2026-12-20): wingmen first, tidier panels
+## Phase 6 (Seb 2026-12-20): wingmen first, tidier panels (built 2026-12-20 as 0.5.0)
 
 Seb's list, with what the 0.35 IL says and how to build it. Gerry picked the wingman colour in the Lunacy document the
 same evening ("Game / Map Icon Wingman", `#00FFFF`).
@@ -358,8 +358,6 @@ same evening ("Game / Map Icon Wingman", `#00FFFF`).
      `PhysicalAllyInfo.UpdateAllyInfoOnHover`). A new switch "Wingman names on the HUD" (default OFF) draws the name
      next to each wingman's aircraft all the time, with the cockpit overlay's labels (the objective-label style, already
      in the wingman colour), whichever way one looks, while the aircraft is in view.
-   - Note: `#00FFFF` is the game's "Boscali selected" spectator colour and close to the player palette's cyan
-     `#40FFFF` (a ping colour); worth a look on the map before it is final.
 5. **Unknown targets in the TGT tab in the outdated colour.** `TargetListSelector_UnitItem.Update` writes "?" instead
    of the grid when the game's own test fails (`ShouldShowGrid`: `IsTargetPositionAccurate(unit, 100)`) and leaves the
    name in the theme's red. A postfix colours `unitName` and `unitDist` with the outdated colour while the row shows "?",
@@ -370,8 +368,33 @@ same evening ("Game / Map Icon Wingman", `#00FFFF`).
 row rule (grid shown or "?"). In the game: a ping with Team OFF reaches only wingmen; PNG/WP at the bottom; each tooltip
 mode; a wingman in cyan on map and HUD; names on the HUD with the switch; a "?" row in the outdated colour.
 
-**Open for Seb and Gerry:** the physical HUD (4b) after the research step; whether the wingman colour also goes into
-the phase 5 colour settings as a slot (yes, by the plan: "Map Icon Wingman").
+**Built as 0.5.0 (2026-12-20)**, verified in the 0.35 IL:
+
+- **1:** `Wingmen.ShareWithTeam` defaults to off; `Wingmen.TeamDefault` (2) marks a file that was reset once
+  (`Core.TeamDefault`). The PNG page's status line says where pings go ("Pings go to the whole team.", "Pings go to your
+  wingmen (n).", "Pings go to your wingmen; no wingman yet.").
+- **2:** `Core.PanelButtons.Order` `{5, 4, 3}` for PNG (left) and WP (right).
+- **3:** the MAP-tab row, `Map.WingmanInfo` and the WP fallback switch are gone. `Core.WingmanInfo.DisplayFor` maps
+  `MapOptions.tooltipType` to what a wingman shows. ORDERS: the copy's icon stays null, so the game's `Refresh` (from
+  `onMapChanged`) returns at once and never reaches `RefreshOrderFromServer`; the mod clears it with `ResetAll`, writes
+  the player's name into `infoText` in the icon's colour, and places it every frame as `Refresh` does.
+- **4 map:** the `UnitMapIcon.GetColor` postfix gives a wingman's aircraft the wingman colour unless selected; the
+  aircraft come from `Wingmen.Online()` through `UnitRegistry.playerLookupSteamId` and `Player.Aircraft`, checked
+  twice a second, and a change repaints the icons concerned (`iconLookup`, `UpdateColor`). Colour `Display.WingmanColour`
+  (`#00FFFF`) until phase 5 makes it a slot.
+- **4b legacy HUD:** postfix on `HUDUnitMarker.SetFactionColor` (constructor -> `SetNew`, theme and faction changes)
+  sets the private `color`; the game's `UpdateColor` applies it, and a selected marker keeps `HudUnitSelected`. A list
+  change calls both again for the markers concerned (`CombatHUD.markerLookup`).
+- **4b physical HUD (research):** the HUD keeps a colour per marker. `PhysicalHUDMarkerManager.SetupMarkerForUnit`
+  (called per unit from `LateUpdate`) builds a `MarkerInput` whose `color` is the selected colour, else the side's
+  (linear, from `UpdateCachedThemeColors`), at half alpha when not observed; `FindMarkersJob` copies it into
+  `MarkerData.color` for the GPU buffer (mixing in the warning colour while flashing). A postfix gives a wingman's
+  unselected marker the wingman colour (`Color.linear`, the game's alpha). Built, as safe as the legacy one.
+- **4c:** `Wingmen.NamesOnHud` ("Wingman names on the HUD", off): the wingmen's names under their aircraft in the
+  cockpit view while in view, in the objective-label style and the wingman colour.
+- **5:** postfix on `TargetListSelector_UnitItem.Update`: a hostile row whose text starts with "?" takes the outdated
+  colour on `unitName` and `unitDist`; the game's colours (from `TargetListSelector_UnitItem_OnThemeGroupChanged`)
+  come back with a grid, and a colour the game set meanwhile is not overwritten.
 
 ## Phases
 
@@ -386,8 +409,7 @@ the phase 5 colour settings as a slot (yes, by the plan: "Map Icon Wingman").
    - player-ping copies to the server;
    - PingApi, web map layer, rules text.
 5. Colours in the game's accessibility settings (plan above, Seb 2026-12-20): open decisions and Seb's defaults first.
-6. Wingmen first, tidier panels (plan above, Seb 2026-12-20): team pings off by default, PNG/WP at the bottom, wingman
-   info by the game's tooltip mode, the wingman colour on map and HUD, names on the HUD, "?" rows in the outdated colour.
+6. Wingmen first, tidier panels (Seb 2026-12-20): built 2026-12-20 as 0.5.0 (see above), in-game test open.
 
 ## Decisions
 
@@ -412,7 +434,7 @@ the phase 5 colour settings as a slot (yes, by the plan: "Map Icon Wingman").
 | 16 | PNG tab | Two pages: "Pings" (default; the active pings, centre the map, remove own) and "Settings" (what shows, lifetimes, pings per player, sounds) (Gerry, 2026-12-20) |
 | 17 | Lifetime | One lifetime per kind for every ping on a client, own ones included; a change applies to the pings already there (Gerry, 2026-12-20) |
 | 18 | Modifier defaults | Left Alt and Right Alt, as before, added once at run time; removing them on purpose sticks, "Restore defaults" brings them back; the other three keys stay unbound (Gerry, 2026-12-20) |
-| 19 | WP pane position | The waypoint pane is the 4th button on the right side panel (`rightButtons[3]`, directly under MIS), built like the TGT pane, not the bottom-right one (Gerry, 2026-12-20) |
+| 19 | Tab positions | PNG and WP take the lowest free side-panel button (`{5, 4, 3}`, phase 6; Seb 2026-12-20), so WP sits bottom right as in Seb's first spec; 0.2.4-0.4.4 put WP on the 4th right button under MIS (Gerry, 2026-12-20) |
 | 20 | Placing waypoints | Modifier + right click, on the map only; the game's right-click move order is skipped while the modifier is held (Gerry, 2026-12-20) |
 | 21 | Click actions | Every click action can be rebound in the game's controls: "Map ping (click)" (default left mouse button) and "Place waypoint (click)" (default right mouse button), acting only with the modifier on the map; the config texts stay as a fallback (Gerry, 2026-12-20) |
 | 22 | Deleting waypoints | In the WP tab, on own rows; Unping last and Clear my pings leave waypoints alone (Gerry, 2026-12-20) |
@@ -447,3 +469,9 @@ the phase 5 colour settings as a slot (yes, by the plan: "Map Icon Wingman").
 | 51 | Outdated contacts, as the game says | A contact is marked only when the game itself calls its position inaccurate: not observed and its last known position more than 20 m from the unit (`FactionHQ.IsTargetPositionAccurate(unit, 20)`, the test behind the HUD's outdated markers and the map tooltip's speed/heading), never by time since it was spotted (Seb's bug 4). It then takes one light red between grey and red, no fade (Gerry: "ein Rot zwischen Grau und Rot, light, nicht faden"; Seb's bug 3: the yellow looked like a selected contact); the duration setting is gone (2026-12-20; 0.4.4) |
 | 52 | Cockpit ping snap | A cockpit ping marks a unit only within 2 % of the screen height of the aim point (29 px at 1440p, at least 12 px), not the game's Target Select radius of 100 px; farther away it marks the ground (Seb's bug 2, 2026-12-20; 0.4.4) |
 | 53 | Scrolling lists | The PNG ping list and the WP tab's route and wingman lists scroll (mouse wheel, a thin bar on the right) instead of cutting off with "+n more"; a new current waypoint scrolls into view (Gerry and Seb's bug 1, 2026-12-20; 0.4.4) |
+| 54 | Team pings off by default | "Pings to the whole team" is off by default; a config from before 0.5.0 is set to off once (`Wingmen.TeamDefault` = 2); the PNG page says where pings go (Seb, 2026-12-20, 0.5.0) |
+| 55 | Wingman info by the game's tooltip mode | No switch of the mod's: HIDE nothing extra, INFO and AMMO the game's tooltip all the time, ORDERS the name only (the copy never runs the game's Refresh, so it never asks the server) (Seb, 2026-12-20, 0.5.0) |
+| 56 | Wingman colour | `#00FFFF` for every wingman on the server, ticked or not, on the map, the legacy HUD and the physical HUD; selected icons keep the game's colour; `Display.WingmanColour` until phase 5 (Gerry, 2026-12-20, 0.5.0) |
+| 57 | Wingman colour and palette cyan | Both stay: the wingman colour `#00FFFF` and player palette colour 2 `#40FFFF`, despite their closeness; no palette change (Gerry, 2026-12-20) |
+| 58 | Wingman names on the HUD | A switch on the WP tab's Wingmen page, off by default: names under the wingmen's aircraft in the cockpit view while in view (Seb, 2026-12-20, 0.5.0) |
+| 59 | "?" rows in the TGT tab | A hostile row showing "?" (the game's 100 m test) takes the outdated colour on name and text; the game's colours come back with a grid (Seb, 2026-12-20, 0.5.0) |

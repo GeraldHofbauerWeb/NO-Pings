@@ -1,7 +1,7 @@
 ---
 kind: test
 title: Core tests
-summary: "xunit tests of the Unity-free core: rules, distance, bindings, ping book and limits, wire (pings, waypoints, wingman lines), press tracker, roster, look, contexts, cockpit pick, ping list and steppers, wingmen, routes, heights, the WP list, the clear button, the stale fade, player colours (377 tests)."
+summary: "xunit tests of the Unity-free core: rules, distance, bindings, ping book and limits, wire (pings, waypoints, wingman lines), press tracker, roster, look, contexts, cockpit pick, ping list and steppers, wingmen, routes, heights, the WP list, the clear button, the stale fade, player colours (394 tests)."
 anchors:
   - path: tests/CoreTests.cs
   - path: tests/BindingTests.cs
@@ -16,7 +16,7 @@ anchors:
   - path: tests/RouteTests.cs
   - path: tests/ServerTests.cs
 tags: [test]
-updated: 2026-12-20T03:39:40Z
+updated: 2026-12-20T22:02:50Z
 author: claude
 ---
 

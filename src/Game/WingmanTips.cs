@@ -18,19 +18,27 @@ namespace NOPings.Game
     // So each wingman gets his own copy of the game's tooltip, shown with ShowTooltip(his icon), and the game does the
     // rest. Only aircraft: the order mode asks the server for a ground unit's command (UnitCommand.CmdTryGetCommand), the
     // air tooltip asks nothing, so the copies send no network messages. The copies take no clicks. While the game's own
-    // tooltip shows the same aircraft (hover), the copy hides, so it is not drawn twice. Switch: Map.WingmanInfo, on the
-    // MAP tab next to the game's own toggles (MapOptionsToggle), else on the WP tab.
+    // tooltip shows the same aircraft (hover), the copy hides, so it is not drawn twice.
+    // Phase 6 (Seb): no switch of the mod's; the game's own tooltip mode decides (Core.WingmanInfo.DisplayFor): HIDE shows
+    // nothing extra, INFO and AMMO the copies as above, ORDERS the wingman's name only. For that the copy never runs
+    // Refresh (its icon stays null, so the game's Refresh returns at once and never asks the server for an order); the mod
+    // clears it with the game's ResetAll, writes the name into its infoText in the icon's colour, and places it at the
+    // icon every frame the way Refresh does (position of the icon, scale 1 / mapImage.localScale).
     internal static class WingmanTips
     {
         private static readonly AccessTools.FieldRef<DynamicMap, MapToolTip> mapToolTip = AccessTools.FieldRefAccess<DynamicMap, MapToolTip>("toolTip");
         private static readonly AccessTools.FieldRef<MapToolTip, MapIcon> tipIcon = AccessTools.FieldRefAccess<MapToolTip, MapIcon>("icon");
         private static readonly AccessTools.FieldRef<DynamicMap, Dictionary<Unit, UnitMapIcon>> iconLookup =
             AccessTools.FieldRefAccess<DynamicMap, Dictionary<Unit, UnitMapIcon>>("iconLookup");
+        private static readonly AccessTools.FieldRef<MapToolTip, Text> infoText = AccessTools.FieldRefAccess<MapToolTip, Text>("infoText");
 
         private sealed class Tip
         {
             public MapToolTip ToolTip;
             public MapIcon Shown;
+            /// <summary>Shown as the name only (ORDERS), placed by the mod; else the game's tooltip.</summary>
+            public bool NameOnly;
+            public string Name;
         }
 
         private static readonly Dictionary<ulong, Tip> tips = new Dictionary<ulong, Tip>();
@@ -47,6 +55,8 @@ namespace NOPings.Game
                 boundMap = map;
             }
             if (map == null) return;
+            // The name-only labels follow their icons every frame, as the game's Refresh would.
+            foreach (Tip tip in tips.Values) if (tip.NameOnly) Place(tip, map);
             if (Time.unscaledTime < nextCheck) return;
             nextCheck = Time.unscaledTime + 0.25f;
             try
@@ -68,20 +78,22 @@ namespace NOPings.Game
         {
             MapToolTip game = mapToolTip(map);
             bool maximized = DynamicMap.mapMaximized;
-            bool enabled = Plugin.WingmanInfo.Value && game != null && GameContext.InMatch;
+            int mode = MapOptions.i != null ? (int)MapOptions.i.tooltipType : 0;
+            Core.WingmanDisplay display = game != null && GameContext.InMatch ? Core.WingmanInfo.DisplayFor(mode) : Core.WingmanDisplay.Nothing;
             MapIcon hovered = game != null && game.gameObject.activeSelf ? tipIcon(game) : null;
             Dictionary<Unit, UnitMapIcon> icons = iconLookup(map);
             var keep = new HashSet<ulong>();
-            if (enabled)
+            if (display != Core.WingmanDisplay.Nothing)
             {
                 foreach (Core.FriendEntry e in Wingmen.Online())
                 {
                     UnitMapIcon icon = IconOf(e.SteamId, icons);
-                    bool shows = Core.WingmanInfo.Shows(true, maximized, wingman: true, online: true, hasAircraftIcon: icon != null,
+                    bool shows = Core.WingmanInfo.Shows(display, maximized, online: true, hasAircraftIcon: icon != null,
                         hoveredByGame: icon != null && hovered == icon);
                     if (!shows) continue;
                     keep.Add(e.SteamId);
-                    Show(e.SteamId, icon, game);
+                    if (display == Core.WingmanDisplay.NameOnly) ShowName(e.SteamId, icon, game, map);
+                    else Show(e.SteamId, icon, game);
                 }
             }
             foreach (KeyValuePair<ulong, Tip> kv in tips)
@@ -105,16 +117,60 @@ namespace NOPings.Game
                 tips[id] = tip;
             }
             if (tip.ToolTip == null) return;
-            if (tip.Shown == icon && tip.ToolTip.gameObject.activeSelf) return;
+            if (tip.Shown == icon && tip.ToolTip.gameObject.activeSelf && !tip.NameOnly) return;
             tip.Shown = icon;
+            tip.NameOnly = false;
             // The game's own path: activates it, resets it and refreshes it for this icon; it keeps itself current.
             tip.ToolTip.ShowTooltip(icon);
+        }
+
+        /// <summary>ORDERS: the wingman's name only, in the tooltip's look; the copy never refreshes itself.</summary>
+        private static void ShowName(ulong id, UnitMapIcon icon, MapToolTip game, DynamicMap map)
+        {
+            if (!tips.TryGetValue(id, out Tip tip) || tip.ToolTip == null)
+            {
+                tip = new Tip { ToolTip = Copy(game) };
+                tips[id] = tip;
+            }
+            MapToolTip t = tip.ToolTip;
+            if (t == null) return;
+            string name = GameContext.NameOf(id);
+            if (!tip.NameOnly || tip.Shown != icon || !t.gameObject.activeSelf || tip.Name != name)
+            {
+                // Its icon null: the game's Refresh (from onMapChanged) returns at once.
+                tipIcon(t) = null;
+                if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                t.ResetAll();
+                Text text = infoText(t);
+                if (text != null)
+                {
+                    text.text = name;
+                    text.enabled = true;
+                }
+                tip.Shown = icon;
+                tip.NameOnly = true;
+                tip.Name = name;
+            }
+            Place(tip, map);
+        }
+
+        /// <summary>Where the game's Refresh puts a tooltip: at its icon, scaled against the map's zoom.</summary>
+        private static void Place(Tip tip, DynamicMap map)
+        {
+            MapToolTip t = tip.ToolTip;
+            if (t == null || tip.Shown == null || !t.gameObject.activeSelf || map.mapImage == null) return;
+            float inv = 1f / Mathf.Max(1e-6f, map.mapImage.transform.localScale.x);
+            t.transform.localScale = Vector3.one * inv;
+            t.transform.position = tip.Shown.transform.position;
+            Text text = infoText(t);
+            if (text != null && tip.Shown.iconImage != null) text.color = tip.Shown.iconImage.color;
         }
 
         private static void Hide(Tip tip)
         {
             if (tip.ToolTip == null || !tip.ToolTip.gameObject.activeSelf) return;
             tip.Shown = null;
+            tip.NameOnly = false;
             tip.ToolTip.ShowTooltip(null);
         }
 
@@ -148,14 +204,6 @@ namespace NOPings.Game
             foreach (Tip tip in tips.Values)
                 if (tip.ToolTip != null) Object.Destroy(tip.ToolTip.gameObject);
             tips.Clear();
-        }
-
-        /// <summary>The switch changed: hide or show at once.</summary>
-        internal static void Refresh()
-        {
-            nextCheck = 0;
-            if (!Plugin.WingmanInfo.Value)
-                foreach (Tip tip in tips.Values) Hide(tip);
         }
     }
 }

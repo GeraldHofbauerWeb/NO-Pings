@@ -5,8 +5,8 @@ summary: "The server half: one Mirage string message; the server says hello firs
 anchors:
   - path: src/Server/ServerHub.cs
     symbol: ServerHub
-    lines: [25, 341]
-    hash: sha256:061814d32bb5c929
+    lines: [25, 344]
+    hash: sha256:32d908431959ab6a
     quote: internal static class ServerHub
   - path: src/Server/MirageLine.cs
     symbol: MirageLine
@@ -14,7 +14,7 @@ anchors:
     hash: sha256:b899d98cda49e9ea
     quote: internal static class MirageLine
 tags: [server, network]
-updated: 2026-12-20T03:40:40Z
+updated: 2026-12-20T22:03:12Z
 author: claude
 ---
 
@@ -26,3 +26,5 @@ author: claude
 - Runs on dedicated servers (headless) and hosts; PingApi is its face.
 
 A linked client whose side changes to a known team (also his first one after spectating) gets that team's state; copies are dropped only for a known old team.
+
+**0.4.1:** accepted copies are logged (debug) with their type, counts and whether they were relayed.

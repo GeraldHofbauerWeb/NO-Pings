@@ -23,7 +23,8 @@ namespace NOPings.Game
     internal static class WaypointTab
     {
         private const string ShortName = "WP";
-        private static readonly int[] FreeButtons = { 3 };
+        // Phase 6 (Seb): the lowest free button.
+        private static readonly int[] FreeButtons = Core.PanelButtons.Order;
         /// <summary>Rows in view; longer lists scroll (Gerry and Seb, 2026-12-20: no "+n more").</summary>
         private const int VisibleWaypointRows = 7;
         private const int VisibleWingmanRows = 7;
@@ -192,19 +193,8 @@ namespace NOPings.Game
             // Wingmen page
             wingmenPage = TabUi.Column(root.transform, "Wingmen page", 4);
             TabUi.Toggle(wingmenPage.transform, "Pings to the whole team", Plugin.ShareWithTeam, refreshers, Changed);
-            // The wingman info switch lives on the game's MAP tab; here only while it could not be put there.
-            GameObject infoRow = null;
-            TabUi.Toggle(wingmenPage.transform, "Display wingman info", Plugin.WingmanInfo, refreshers, () =>
-            {
-                WingmanTips.Refresh();
-                Changed();
-            });
-            infoRow = wingmenPage.transform.GetChild(wingmenPage.transform.childCount - 1).gameObject;
-            refreshers.Add(() =>
-            {
-                bool show = !MapOptionsToggle.Installed;
-                if (infoRow.activeSelf != show) infoRow.SetActive(show);
-            });
+            // Phase 6 (Seb): the wingmen's names next to their aircraft on the HUD, all the time.
+            TabUi.Toggle(wingmenPage.transform, "Wingman names on the HUD", Plugin.WingmanNames, refreshers, Changed);
             TabUi.Label(wingmenPage.transform, "Colour swatch: click for the next colour. Box: the wingman gets your waypoints (and your " +
                                                "pings with Team off).", 13, 32).color = TabUi.OffColor;
             wingmenList = TabUi.ScrollingList(wingmenPage.transform, "Wingman list", VisibleWingmanRows, 26, 4);

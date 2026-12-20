@@ -1,16 +1,22 @@
+using System;
 using System.Collections.Generic;
+using HarmonyLib;
 using NOPings.Core;
 using Ping = NOPings.Core.Ping;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace NOPings.Game
 {
     // The active pings in the 3D view while the map is not maximized. An own screen-space overlay canvas, so it works
     // with both HUD modes (the legacy canvas HUD and the physical 3D HUD, which is GPU-instanced and cannot be extended).
-    // Positions come from CameraStateManager.mainCamera.WorldToScreenPoint(globalPosition.ToLocalPosition()); a ping
-    // off screen or behind the camera is pinned to the screen edge with an arrow (Core.ScreenEdge). Each marker shows
+    // A ping off screen or behind the camera gets the game's own off-screen target arrow (0.3.1, Gerry: "the vanilla
+    // arrow shape", colours kept): the sprite, size and pivot of CombatHUD.targetArrow, placed where the game places it,
+    // by HUDFunctions.PinToScreenEdge (on the screen edge, rotated by the angle minus 90 degrees), with the text at the
+    // arrow's tail (CombatHUD.targetArrowTail), as CombatHUD.UpdateTargetArrow and SetTargetArrow do (0.35 IL). Until
+    // the HUD is there, or if that fails, the mod's own chevron and edge pin (Core.ScreenEdge) stand in. Each marker shows
     // the sender and the horizontal distance from the own aircraft (or the camera) in the game's own distance reading
     // (UnitConverter.DistanceReading: km/m or nm/yd as the player set it; 0.3.0 dropped the double "km / nm").
     // Waypoints go to the game's own objective markers (WaypointHud); only while those do not run (no mission runner,
@@ -32,7 +38,30 @@ namespace NOPings.Game
             public CanvasGroup Group;
             public string Name;
             public int ShownMetres = -1;
+            /// <summary>The arrow is the game's sprite; its tail is where the text goes when off screen.</summary>
+            public bool Vanilla;
+            public Transform Tail;
+            public bool LabelAtTail;
         }
+
+        /// <summary>The game's off-screen target arrow, read once from the legacy HUD.</summary>
+        private sealed class ArrowLook
+        {
+            public Sprite Sprite;
+            public Vector2 Size, Pivot;
+            public Image.Type Type;
+            public bool PreserveAspect;
+            /// <summary>Pixels per unit of the arrow on screen, from its canvas.</summary>
+            public float PixelScale;
+            /// <summary>The tail (text anchor) in the arrow's own units.</summary>
+            public Vector3 Tail;
+        }
+
+        private static readonly AccessTools.FieldRef<CombatHUD, Image> hudArrow = AccessTools.FieldRefAccess<CombatHUD, Image>("targetArrow");
+        private static readonly AccessTools.FieldRef<CombatHUD, Transform> hudArrowTail = AccessTools.FieldRefAccess<CombatHUD, Transform>("targetArrowTail");
+        private static ArrowLook vanilla;
+        private static float nextLookTry;
+        private static bool pinFailed, lookFailed;
 
         private static Canvas canvas;
         private static int builtRevision = -1;
@@ -54,6 +83,17 @@ namespace NOPings.Game
             List<Ping> waypoints = WaypointHud.VanillaActive ? NoWaypoints : WaypointHud.Targets();
             int signature = 17;
             foreach (Ping w in waypoints) signature = signature * 31 + (int)w.Id * 7 + (int)w.Sender;
+            // The game's arrow comes with the HUD; markers made before it get it on the next rebuild.
+            if (vanilla == null && !lookFailed && Time.unscaledTime >= nextLookTry)
+            {
+                nextLookTry = Time.unscaledTime + 1f;
+                if (TryVanillaLook())
+                {
+                    foreach (Marker old in markers.Values) Object.Destroy(old.Go);
+                    markers.Clear();
+                    builtRevision = -1;
+                }
+            }
             if (builtRevision != PingService.Book.Revision || builtWaypoints != signature) Rebuild(now, waypoints, signature);
 
             float scale = Screen.height / 1080f;
@@ -65,12 +105,30 @@ namespace NOPings.Game
                 if (m.Go.activeSelf != visible) m.Go.SetActive(visible);
                 if (!visible) continue;
                 GlobalPosition world = PingPositions.World(p);
-                Vector3 screen = cam.WorldToScreenPoint(world.ToLocalPosition());
-                EdgePin pin = ScreenEdge.Pin(screen.x, screen.y, screen.z, Screen.width, Screen.height, EdgeMargin * scale);
-                m.Rect.anchoredPosition = new Vector2((float)pin.X, (float)pin.Y);
+                Vector3 local = world.ToLocalPosition();
                 m.Rect.localScale = Vector3.one * scale;
-                m.Arrow.enabled = !pin.OnScreen;
-                if (!pin.OnScreen) m.Arrow.rectTransform.localEulerAngles = new Vector3(0, 0, (float)pin.Angle);
+                if (m.Vanilla && VanillaPin(local, out Vector2 at, out bool off, out float angle))
+                {
+                    m.Rect.anchoredPosition = at;
+                    m.Shape.enabled = !off;
+                    m.Arrow.enabled = off;
+                    if (off)
+                    {
+                        m.Arrow.rectTransform.localEulerAngles = new Vector3(0, 0, angle - 90f);
+                        m.Arrow.rectTransform.localScale = Vector3.one * (vanilla.PixelScale / scale);
+                    }
+                    PlaceLabel(m, off, scale);
+                }
+                else
+                {
+                    Vector3 screen = cam.WorldToScreenPoint(local);
+                    EdgePin pin = ScreenEdge.Pin(screen.x, screen.y, screen.z, Screen.width, Screen.height, EdgeMargin * scale);
+                    m.Rect.anchoredPosition = new Vector2((float)pin.X, (float)pin.Y);
+                    m.Shape.enabled = true;
+                    m.Arrow.enabled = !pin.OnScreen;
+                    if (!pin.OnScreen) m.Arrow.rectTransform.localEulerAngles = new Vector3(0, 0, (float)pin.Angle);
+                    PlaceLabel(m, false, scale);
+                }
                 double age = p.Age(now);
                 m.Group.alpha = p.Category == PingCategory.Waypoint ? 1f : (float)PingLook.Alpha(age, PingService.Book.Limits.LifetimeOf(p.Kind));
                 if (haveViewer)
@@ -89,6 +147,87 @@ namespace NOPings.Game
                     m.ShownMetres = -2;
                     m.Label.text = m.Name;
                 }
+            }
+        }
+
+        /// <summary>The game's edge pin (HUDFunctions.PinToScreenEdge): the screen point, or the point on the screen edge
+        /// with the arrow's angle in degrees (0 = right, counter-clockwise) when off screen or behind.</summary>
+        private static bool VanillaPin(Vector3 local, out Vector2 at, out bool off, out float angle)
+        {
+            at = default;
+            off = false;
+            angle = 0;
+            if (pinFailed) return false;
+            try
+            {
+                off = HUDFunctions.PinToScreenEdge(local, out Vector3 ray, out float radians);
+                at = new Vector2(ray.x, ray.y);
+                angle = radians * Mathf.Rad2Deg;
+                return true;
+            }
+            catch (Exception e)
+            {
+                pinFailed = true;
+                Plugin.Log.LogWarning("Cockpit overlay: the game's edge pin failed (" + e.Message + "); the mod's own stands in.");
+                return false;
+            }
+        }
+
+        /// <summary>On screen the text sits under the icon; off screen at the arrow's tail, centred, as the game's target
+        /// text does, kept inside the screen.</summary>
+        private static void PlaceLabel(Marker m, bool atTail, float scale)
+        {
+            RectTransform lr = m.Label.rectTransform;
+            if (atTail != m.LabelAtTail)
+            {
+                m.LabelAtTail = atTail;
+                m.Label.alignment = atTail ? TextAlignmentOptions.Center : TextAlignmentOptions.Top;
+                if (!atTail) lr.anchoredPosition = new Vector2(0, -(IconSize / 2 + 22));
+            }
+            if (!atTail || m.Tail == null) return;
+            Vector3 tail = m.Tail.position;
+            float halfW = lr.sizeDelta.x * 0.5f * scale, halfH = lr.sizeDelta.y * 0.5f * scale;
+            tail.x = Mathf.Clamp(tail.x, halfW, Mathf.Max(halfW, Screen.width - halfW));
+            tail.y = Mathf.Clamp(tail.y, halfH, Mathf.Max(halfH, Screen.height - halfH));
+            lr.position = tail;
+        }
+
+        /// <summary>Reads the game's target arrow from the legacy HUD: sprite, size, pivot, scale on screen, tail.</summary>
+        private static bool TryVanillaLook()
+        {
+            try
+            {
+                CombatHUD hud = CombatHUD.i;
+                if (hud == null) return false;
+                Image arrow = hudArrow(hud);
+                if (arrow == null || arrow.sprite == null) return false;
+                RectTransform rt = arrow.rectTransform;
+                // The HUD canvas places the arrow in screen pixels (SetTargetArrow sets its position to the pinned point),
+                // so its lossy scale is pixels per unit; outside sane values the 1080p size stands in.
+                float pixelScale = Mathf.Abs(rt.lossyScale.x);
+                float pixels = rt.rect.height * pixelScale;
+                if (float.IsNaN(pixels) || pixels < 6f || pixels > 300f) pixelScale = Screen.height / 1080f;
+                Transform tail = hudArrowTail(hud);
+                Vector3 tailLocal = tail != null ? rt.InverseTransformPoint(tail.position) : new Vector3(0, -rt.rect.height, 0);
+                vanilla = new ArrowLook
+                {
+                    Sprite = arrow.sprite,
+                    Size = rt.rect.size,
+                    Pivot = rt.pivot,
+                    Type = arrow.type,
+                    PreserveAspect = arrow.preserveAspect,
+                    PixelScale = pixelScale,
+                    Tail = tailLocal,
+                };
+                Plugin.Log.LogInfo("Cockpit overlay: the game's target arrow for pings off screen (sprite " + arrow.sprite.name + ", " +
+                                   rt.rect.size + " units, pivot " + rt.pivot + ", " + pixelScale.ToString("0.###") + " px/unit, tail " + tailLocal + ").");
+                return true;
+            }
+            catch (Exception e)
+            {
+                lookFailed = true;
+                Plugin.Log.LogWarning("Cockpit overlay: the game's target arrow is not reachable (" + e.Message + "); the mod's chevron stands in.");
+                return false;
             }
         }
 
@@ -146,17 +285,38 @@ namespace NOPings.Game
             Color color = !waypoint ? Ui.ColorFor(p.Kind) : p.Sender == PingService.Self ? Ui.GroundColor : Wingmen.ColourOf(p.Sender);
             Image shape = Ui.Image(go.transform, "Shape", waypoint ? Ui.Diamond : Ui.ShapeFor(p.Kind), new Vector2(IconSize, IconSize));
             shape.color = color;
-            Image arrow = Ui.Image(go.transform, "Arrow", Ui.Arrow, new Vector2(IconSize * 2.4f, IconSize * 2.4f));
+            Image arrow;
+            Transform tail = null;
+            if (vanilla != null)
+            {
+                arrow = Ui.Image(go.transform, "Arrow", vanilla.Sprite, vanilla.Size);
+                arrow.type = vanilla.Type;
+                arrow.preserveAspect = vanilla.PreserveAspect;
+                arrow.rectTransform.pivot = vanilla.Pivot;
+                arrow.rectTransform.anchoredPosition = Vector2.zero;
+                var t = new GameObject("Tail", typeof(RectTransform));
+                t.transform.SetParent(arrow.transform, false);
+                t.transform.localPosition = vanilla.Tail;
+                tail = t.transform;
+            }
+            else
+            {
+                // The mod's chevron sits on its right half, so it points outward from the icon.
+                arrow = Ui.Image(go.transform, "Arrow", Ui.Arrow, new Vector2(IconSize * 2.4f, IconSize * 2.4f));
+            }
             arrow.color = color;
             arrow.enabled = false;
-            // The arrow's chevron sits on its right half, so it points outward from the icon.
             TextMeshProUGUI label = Ui.Text(go.transform, "Label", LabelSize, TextAlignmentOptions.Top);
             label.color = color;
             label.rectTransform.sizeDelta = new Vector2(220, 40);
             label.rectTransform.anchoredPosition = new Vector2(0, -(IconSize / 2 + 22));
             string name = waypoint ? Waypoints.Title(p) : PingService.IsOwn(p) ? "You" : GameContext.NameOf(p.Sender);
             label.text = name;
-            return new Marker { Ping = p, Go = go, Rect = rect, Shape = shape, Arrow = arrow, Label = label, Group = group, Name = name };
+            return new Marker
+            {
+                Ping = p, Go = go, Rect = rect, Shape = shape, Arrow = arrow, Label = label, Group = group, Name = name,
+                Vanilla = vanilla != null, Tail = tail,
+            };
         }
     }
 }

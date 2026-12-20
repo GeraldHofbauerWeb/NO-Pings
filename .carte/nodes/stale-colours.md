@@ -5,11 +5,11 @@ summary: Enemy map icons whose contact is no longer observed take their faction'
 anchors:
   - path: src/Game/StaleColours.cs
     symbol: StaleColours
-    lines: [15, 94]
-    hash: sha256:b5c98ae82e1b5dc4
+    lines: [15, 101]
+    hash: sha256:3ae7922636c7befc
     quote: internal static class StaleColours
 tags: [client]
-updated: 2026-12-20T01:31:19Z
+updated: 2026-12-20T01:53:10Z
 author: claude
 ---
 
@@ -23,3 +23,5 @@ Boscali `#A76BFF` (violet), Primeva `#FFB800` (orange); the normal hostile icon 
 
 ## Why
 The vanilla map does not style stale contacts at all; the icon only stops rotating. Client only, so it works on any server (Gerry, 2026-12-20).
+
+Both postfixes log once and leave the game's colour when anything fails, so a game update cannot break the map's icons every frame.

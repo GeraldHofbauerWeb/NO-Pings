@@ -5,11 +5,11 @@ summary: Shows each route's current waypoint (and wingmen's follow waypoints) th
 anchors:
   - path: src/Game/WaypointHud.cs
     symbol: WaypointHud
-    lines: [21, 161]
-    hash: sha256:6d1b86d9ad1c24cb
+    lines: [21, 188]
+    hash: sha256:d460407096a89238
     quote: internal static class WaypointHud
 tags: [client]
-updated: 2026-12-20T01:31:19Z
+updated: 2026-12-20T01:53:10Z
 author: claude
 ---
 
@@ -21,3 +21,5 @@ author: claude
 
 ## Missions with their own waypoints
 Only the HUD's local result lists grow; the mission's objectives, their order and completion are untouched. With the HUD limited to one objective, the mod's current waypoints come on top of it.
+
+The text patches log once and leave the game's text when anything fails.

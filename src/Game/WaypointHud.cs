@@ -37,6 +37,9 @@ namespace NOPings.Game
         private static float lastVanilla = -10f;
         private static readonly HashSet<PhysicalObjectiveOverlayItem> ownedItems = new HashSet<PhysicalObjectiveOverlayItem>();
         private static readonly Dictionary<(ulong, uint), (int bucket, string text)> labels = new Dictionary<(ulong, uint), (int, string)>();
+        /// <summary>The game's own colour of a marker the mod tinted, to give back when it shows an objective again.</summary>
+        private static readonly Dictionary<ObjectiveOverlay, Color> legacyColours = new Dictionary<ObjectiveOverlay, Color>();
+        private static readonly Dictionary<PhysicalObjectiveOverlayItem, Color> physicalColours = new Dictionary<PhysicalObjectiveOverlayItem, Color>();
         private static bool warned;
 
         /// <summary>Whether the game's objective overlay took the waypoints in the last moment.</summary>
@@ -137,9 +140,23 @@ namespace NOPings.Game
                 try
                 {
                     Ping p = Match(result);
-                    if (p == null) return;
                     TextMeshProUGUI text = legacyText(__instance);
-                    if (text != null) text.text = Label(p, result.Distance);
+                    if (p == null)
+                    {
+                        // Showing an objective again: the game's colour back.
+                        if (legacyColours.TryGetValue(__instance, out Color original))
+                        {
+                            legacyColours.Remove(__instance);
+                            __instance.SetColor(original);
+                        }
+                        return;
+                    }
+                    if (text == null) return;
+                    text.text = Label(p, result.Distance);
+                    // The player's colour (0.3.6), through the game's own ObjectiveOverlay.SetColor.
+                    if (!legacyColours.ContainsKey(__instance)) legacyColours[__instance] = text.color;
+                    Color c = Wingmen.ColourOf(p.Sender);
+                    if (text.color != c) __instance.SetColor(c);
                 }
                 catch (Exception e)
                 {
@@ -169,13 +186,22 @@ namespace NOPings.Game
             private static bool Rename(PhysicalObjectiveOverlayItem __instance, MissionPosition.PositionResult result)
             {
                 Ping p = Match(result);
+                TextMeshPro text = physicalText(__instance);
                 if (p == null)
                 {
                     if (ownedItems.Remove(__instance)) physicalBucket(__instance) = -1f;
+                    if (text != null && physicalColours.TryGetValue(__instance, out Color original))
+                    {
+                        physicalColours.Remove(__instance);
+                        text.color = original;
+                    }
                     return true;
                 }
-                TextMeshPro text = physicalText(__instance);
                 if (text == null) return true;
+                // The physical HUD's marker is a mesh; its text takes the player's colour (0.3.6).
+                if (!physicalColours.ContainsKey(__instance)) physicalColours[__instance] = text.color;
+                Color c = Wingmen.ColourOf(p.Sender);
+                if (text.color != c) text.color = c;
                 text.enabled = true;
                 if (!PhysicalHUDRoot.CanUpdateText) return false;
                 ownedItems.Add(__instance);

@@ -35,6 +35,7 @@ namespace NOPings
         internal static ConfigEntry<float> StaleFadeSeconds;
         internal static ConfigEntry<bool> RouteLines;
         internal static ConfigEntry<string> FriendList;
+        internal static ConfigEntry<string> PlayerColours;
         internal static ConfigEntry<bool> ShareWithTeam;
         internal static ConfigEntry<int> WaypointHeight;
         internal static ConfigEntry<float> ArrivalRadius;
@@ -129,6 +130,9 @@ namespace NOPings
 
             FriendList = Config.Bind("Wingmen", "List", "",
                 "Your wingmen, kept by the mod: Steam ID, sharing on (1) or off (0), colour (empty: from the Steam ID). Edit in the WP tab.");
+            PlayerColours = Config.Bind("Colours", "Players", "",
+                "The colours you picked for players (yourself included): Steam ID and a palette colour. Players not listed get the " +
+                "colour from their Steam ID. Set with the swatches on the WP tab's Wingmen page.");
             ShareWithTeam = Config.Bind("Wingmen", "ShareWithTeam", true,
                 "Pings go to the whole team (on) or only to the selected wingmen (off). Waypoints always go only to the selected wingmen.");
             WaypointHeight = Config.Bind("Waypoints", "Height", Core.WaypointHeights.DefaultIndex,

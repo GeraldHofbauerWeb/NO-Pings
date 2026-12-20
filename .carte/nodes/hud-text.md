@@ -1,23 +1,23 @@
 ---
 kind: class
 title: HudText
-summary: "The game's HUD text style for the cockpit overlay's labels: font, a copy of the material and the size on screen of the legacy HUD's target text."
+summary: "The game's HUD text style for the cockpit overlay's labels, modelled on the objective label: font, style, weight, a copy of the material and the size of ObjectiveOverlay.objectiveInfo."
 anchors:
   - path: src/Game/HudText.cs
     symbol: HudText
-    lines: [15, 104]
-    hash: sha256:648c152e29317e5c
+    lines: [19, 180]
+    hash: sha256:4ba1a3d817243a78
     quote: internal static class HudText
 tags: [client]
-updated: 2026-12-20T02:07:20Z
+updated: 2026-12-20T02:46:47Z
 author: claude
 ---
 
-## What (0.3.3)
-- Source: `CombatHUD.targetText` (the text the game shows at the off-screen target arrow's tail), else `Climbrate.climbRate` (the climb-rate readout). The physical HUD's texts are 3D `TextMeshPro` with HUD shaders and do not fit a screen canvas.
-- Copies the material, so the game's texts stay untouched; sets its face colour to white so a label's own colour shows; if the game's material has no outline, underlay or glow, the copy gets a dark outline.
-- `Apply(label, parentScale)`: font, material and the HUD text's pixel size. Without a HUD text: bold, white face, a strong black outline (only on an active text, as `Ui.Text` does).
-- Logs once which text it took and the material's outline, underlay and glow.
+## What (0.3.6)
+- Source: the objective overlay prefab's `objectiveInfo` (`CombatHUD.objectiveOverlay.overlayPrefab`), the label the game shows as "Capture Airstrip 9.1nm"; else `CombatHUD.targetText`, else `Climbrate.climbRate` (then bold).
+- Copies font, `fontStyle`, `fontWeight` and the material (a copy, so the game's texts stay untouched) with a white face and black outline, glow and underlay colours, so a label shows its player's colour at full brightness.
+- Size: `(int) PlayerSettings.overlayTextSize` (what `ObjectiveOverlay.UpdateOverlay` sets) in the objective overlays' icon layer scale, read live.
+- Logs the source object, fontStyle, fontWeight, font, material, shader, the game's face/dilate/outline/glow/underlay and the size.
 
 ## Why
-Gerry (2026-12-20): "the labels are barely visible"; the HUD's own text reads well over any ground. The 0.3.0 labels used the side panel's font material, whose face colour may dim the label colour.
+Gerry (2026-12-20): the labels were "barely visible" (0.3.3), then still smaller and dimmer than the objective label (0.3.6); he asked whether bold, so the style is copied rather than guessed.

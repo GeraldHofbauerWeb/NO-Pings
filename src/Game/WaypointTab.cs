@@ -25,7 +25,7 @@ namespace NOPings.Game
         private const string ShortName = "WP";
         private static readonly int[] FreeButtons = { 3 };
         private const int MaxWaypointRows = 7;
-        private const int MaxWingmanRows = 6;
+        private const int MaxWingmanRows = 7;
         private const int MaxRequestRows = 3;
 
         private static MFDScreen screen;
@@ -53,12 +53,22 @@ namespace NOPings.Game
             public Ping Waypoint;
         }
 
+        /// <summary>A row of the Wingmen page: you (your own colour), a wingman, or a modded teammate who is not one yet.</summary>
+        private enum PlayerRowKind
+        {
+            You,
+            Wingman,
+            Teammate,
+        }
+
         private sealed class WingmanRowUi
         {
             public GameObject Go;
-            public Image Box, Swatch;
+            public Image Box, Swatch, Remove;
             public TextMeshProUGUI Name;
+            public GameObject Ask;
             public ulong Id;
+            public PlayerRowKind Kind;
         }
 
         private sealed class RequestRowUi
@@ -179,9 +189,10 @@ namespace NOPings.Game
             // Wingmen page
             wingmenPage = TabUi.Column(root.transform, "Wingmen page", 4);
             TabUi.Toggle(wingmenPage.transform, "Pings to the whole team", Plugin.ShareWithTeam, refreshers, Changed);
-            TabUi.Label(wingmenPage.transform, "Wingmen online (checked: gets your waypoints, and your pings with Team off)", 13, 32).color = TabUi.OffColor;
+            TabUi.Label(wingmenPage.transform, "Colour swatch: click for the next colour. Box: the wingman gets your waypoints (and your " +
+                                               "pings with Team off).", 13, 32).color = TabUi.OffColor;
             for (int i = 0; i < MaxWingmanRows; i++) wingmanRows.Add(WingmanRowFor(wingmenPage.transform, i));
-            wingmenEmpty = TabUi.Label(wingmenPage.transform, "No wingman online.", 14, 20);
+            wingmenEmpty = TabUi.Label(wingmenPage.transform, "No other player with NO-Pings on your side.", 14, 20);
             wingmenEmpty.color = TabUi.OffColor;
             wingmenMore = TabUi.Label(wingmenPage.transform, "", 13, 18);
             wingmenMore.color = TabUi.OffColor;
@@ -236,7 +247,7 @@ namespace NOPings.Game
             var r = new WingmanRowUi { Go = go };
             Action toggle = () =>
             {
-                if (r.Id == 0) return;
+                if (r.Id == 0 || r.Kind != PlayerRowKind.Wingman) return;
                 FriendEntry e = Wingmen.Book.Get(r.Id);
                 if (e != null) Wingmen.SetSelected(r.Id, !e.Selected);
                 Changed();
@@ -256,13 +267,25 @@ namespace NOPings.Game
             TabUi.Place(r.Name.rectTransform, 0, 1, 54, -30);
             Image remove = TabUi.IconButton(go.transform, "Remove", Ui.Cross, 0, () =>
             {
-                if (r.Id == 0) return;
+                if (r.Id == 0 || r.Kind != PlayerRowKind.Wingman) return;
                 string name = GameContext.NameOf(r.Id);
                 Wingmen.Remove(r.Id);
                 Wingmen.Message(name + " is no longer your wingman.");
                 Changed();
             });
             TabUi.Place(remove.rectTransform, 1, 1, -24, -4);
+            r.Remove = remove;
+            // A teammate with the mod who is not a wingman yet: ask him from here, as Mod+Select on him does.
+            GameObject askBar = TabUi.ButtonBar(go.transform, "Ask", 20);
+            Destroy<LayoutElement>(askBar);
+            TabUi.Place((RectTransform)askBar.transform, 1, 1, -54, -4);
+            (Image bg, TextMeshProUGUI text) ask = TabUi.BarButton(askBar.transform, "ASK", 20, 12, () =>
+            {
+                if (r.Id != 0 && r.Kind == PlayerRowKind.Teammate) Wingmen.Ask(r.Id);
+                Changed();
+            });
+            TabUi.Highlight(ask, false);
+            r.Ask = askBar;
             go.SetActive(false);
             return r;
         }
@@ -363,7 +386,7 @@ namespace NOPings.Game
                 }
                 WaypointRow row = rows[i];
                 r.Waypoint = row.Waypoint;
-                Color owner = row.Own ? Color.white : Wingmen.ColourOf(row.Waypoint.Sender);
+                Color owner = Wingmen.ColourOf(row.Waypoint.Sender);
                 Color text = row.Done || row.Hidden ? TabUi.OffColor : owner;
                 r.Name.text = row.Title;
                 r.Name.color = text;
@@ -387,27 +410,38 @@ namespace NOPings.Game
         private static void RefreshWingmen()
         {
             List<FriendEntry> online = Wingmen.Online();
+            // You first (your own colour), then the wingmen on the server, then the other teammates with the mod.
+            var players = new List<(ulong id, PlayerRowKind kind)>();
+            if (PingService.Self != 0) players.Add((PingService.Self, PlayerRowKind.You));
+            players.AddRange(online.Select(e => (e.SteamId, PlayerRowKind.Wingman)));
+            players.AddRange(Wingmen.OtherModdedTeammates().Select(id => (id, PlayerRowKind.Teammate)));
             for (int i = 0; i < wingmanRows.Count; i++)
             {
                 WingmanRowUi r = wingmanRows[i];
-                bool used = i < online.Count;
+                bool used = i < players.Count;
                 if (r.Go.activeSelf != used) r.Go.SetActive(used);
                 if (!used)
                 {
                     r.Id = 0;
                     continue;
                 }
-                FriendEntry e = online[i];
-                r.Id = e.SteamId;
-                r.Name.text = GameContext.NameOf(e.SteamId);
-                r.Name.color = e.Selected ? Color.white : TabUi.OffColor;
-                r.Box.sprite = e.Selected ? Ui.BoxChecked : Ui.Box;
-                r.Box.color = e.Selected ? TabUi.OnColor : TabUi.OffColor;
-                r.Swatch.color = Wingmen.ColourOf(e.SteamId);
+                (ulong id, PlayerRowKind kind) = players[i];
+                r.Id = id;
+                r.Kind = kind;
+                FriendEntry e = kind == PlayerRowKind.Wingman ? Wingmen.Book.Get(id) : null;
+                bool selected = e != null && e.Selected;
+                r.Name.text = kind == PlayerRowKind.You ? "You" : GameContext.NameOf(id) + (kind == PlayerRowKind.Teammate ? "  (not a wingman)" : "");
+                r.Name.color = kind == PlayerRowKind.Wingman && !selected || kind == PlayerRowKind.Teammate ? TabUi.OffColor : Color.white;
+                r.Box.enabled = kind == PlayerRowKind.Wingman;
+                r.Box.sprite = selected ? Ui.BoxChecked : Ui.Box;
+                r.Box.color = selected ? TabUi.OnColor : TabUi.OffColor;
+                r.Swatch.color = Wingmen.ColourOf(id);
+                if (r.Remove.gameObject.activeSelf != (kind == PlayerRowKind.Wingman)) r.Remove.gameObject.SetActive(kind == PlayerRowKind.Wingman);
+                if (r.Ask.activeSelf != (kind == PlayerRowKind.Teammate)) r.Ask.SetActive(kind == PlayerRowKind.Teammate);
             }
             int offline = Wingmen.Book.Friends.Count() - online.Count;
-            wingmenEmpty.gameObject.SetActive(online.Count == 0);
-            int more = online.Count - wingmanRows.Count;
+            wingmenEmpty.gameObject.SetActive(players.Count <= 1);
+            int more = players.Count - wingmanRows.Count;
             wingmenMore.gameObject.SetActive(more > 0 || offline > 0);
             wingmenMore.text = (more > 0 ? "+" + more + " more" : "") + (more > 0 && offline > 0 ? ", " : "") +
                                (offline > 0 ? offline + " not on this server" : "");

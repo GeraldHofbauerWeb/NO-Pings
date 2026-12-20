@@ -5,11 +5,11 @@ summary: "Draws the waypoints on the maximized map with the game's own pieces: c
 anchors:
   - path: src/Game/WaypointMap.cs
     symbol: WaypointMap
-    lines: [27, 333]
-    hash: sha256:db5075a13f215633
+    lines: [30, 352]
+    hash: sha256:4eaadc17eb63df4c
     quote: internal static class WaypointMap
 tags: [client]
-updated: 2026-12-20T02:17:59Z
+updated: 2026-12-20T02:46:47Z
 author: claude
 ---
 
@@ -22,3 +22,5 @@ author: claude
 Gerry and Seb (2026-12-20): reuse the vanilla waypoint system, client-side only. The copies are made under an inactive holder and lose every game script; nothing goes into `DynamicMap.waypoints` (the unit move orders) or the objective marker manager's list, so mission objectives, move orders and server state stay untouched. `ObjectiveMarker.SetObjective/UpdateMarker` would dereference `Objective.SavedObjective` without a check, so the copies are never handed to the manager.
 
 **0.3.4:** the route lines follow the WP tab's "Route lines" switch; the markers always show.
+
+**0.3.6:** on the minimap too (no labels there); markers upright, the line's angle set in the map's own frame because `PlaceMarker` sets a world angle; each route in its player's colour, the own one too.

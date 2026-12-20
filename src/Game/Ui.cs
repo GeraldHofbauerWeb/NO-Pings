@@ -9,10 +9,6 @@ namespace NOPings.Game
     // icons), the colours, and text in the game's own font.
     internal static class Ui
     {
-        /// <summary>The map's friendly icon colour (theme "Vanilla", phase 0 dump).</summary>
-        internal static readonly Color GroundColor = Hex(0x2A, 0xA3, 0xFF);
-        /// <summary>The map's selected-hostile yellow (MapIconNeutralSelected #FFEE2F), distinct from every icon colour.</summary>
-        internal static readonly Color TargetColor = Hex(0xFF, 0xEE, 0x2F);
 
         private static Sprite ring, diamond, dot, arrow, cross, box, boxChecked, swatch;
         private static TMP_FontAsset font;
@@ -48,7 +44,6 @@ namespace NOPings.Game
 
         internal static Sprite ShapeFor(NOPings.Core.PingKind kind) => kind == NOPings.Core.PingKind.Target ? Diamond : Ring;
 
-        internal static Color ColorFor(NOPings.Core.PingKind kind) => kind == NOPings.Core.PingKind.Target ? TargetColor : GroundColor;
 
         /// <summary>A text in the game's font (taken from one of its TMP texts), not a raycast target.</summary>
         internal static TextMeshProUGUI Text(Transform parent, string name, float size, TextAlignmentOptions align, bool outline = true)
@@ -110,8 +105,6 @@ namespace NOPings.Game
             m = font != null ? fontMaterial : null;
             return f != null;
         }
-
-        private static Color Hex(int r, int g, int b) => new Color(r / 255f, g / 255f, b / 255f, 1f);
 
         /// <summary>Coverage of a band between two distances, with a one-pixel soft edge.</summary>
         private static float Band(float d, float inner, float outer) => Mathf.Clamp01(Mathf.Min(d - inner + 0.5f, outer - d + 0.5f));

@@ -5,11 +5,11 @@ summary: "Draws the active pings on the maximized map: markers under DynamicMap.
 anchors:
   - path: src/Game/MapLayer.cs
     symbol: MapLayer
-    lines: [15, 140]
-    hash: sha256:56a8f372bdb99490
+    lines: [24, 185]
+    hash: sha256:1c7b1017ce801aba
     quote: internal static class MapLayer
 tags: [client]
-updated: 2026-12-20T01:31:38Z
+updated: 2026-12-20T02:46:47Z
 author: claude
 ---
 
@@ -25,3 +25,5 @@ One container under `DynamicMap.iconLayer` with a marker per ping, placed like t
 `DynamicMap.ClearMap` only removes MapIcons (0.35 IL), so the container survives a side change; a new map is noticed each frame and the container rebuilt. The game's `MapControls` stays untouched (it changed in 0.35). The measuring line (phase 3) will live here too.
 
 **0.3.0:** pings only; waypoints are drawn by [WaypointMap](../nodes/waypoint-map.md).
+
+**0.3.6:** on the minimap too: in the same icon layer (the game moves the map into the HUD's anchor and turns it heading-up), upright, sized relative to the maximized map by the map's scale without the zoom (`MapBase`: iconLayer's lossy scale / mapImage.localScale), 0.6 until the maximized map was measured; no labels there. Colour = the sender's player colour; markers are rebuilt when a colour changes.

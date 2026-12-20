@@ -5,11 +5,11 @@ summary: "The WP tab on the 4th button of the map's right side panel (under MIS)
 anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
-    lines: [23, 436]
-    hash: sha256:8f74e51c958d8ae6
+    lines: [23, 470]
+    hash: sha256:93064bbccb130a23
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-20T02:17:59Z
+updated: 2026-12-20T02:46:47Z
 author: claude
 ---
 
@@ -26,3 +26,5 @@ Plan decision 19 (Gerry, 2026-12-20): directly under MIS, built like the TGT pan
 **0.3.2:** a clear button under the waypoint rows ([ClearButton](../nodes/clear-button.md)): own done waypoints with one click (deselect sound), else all own waypoints after a second click within 3 s (deselect-all sound); greyed without own waypoints. The follow waypoint and the wingmen's waypoints stay.
 
 **0.3.4:** a "Route lines" switch on the Route page (`Waypoints.RouteLines`, on by default, Seb): off hides the lines between waypoints on the map; the hint below is one line now.
+
+**0.3.6:** the Wingmen page lists you (your own colour), the wingmen and the other teammates with NO-Pings (grey, with ASK for a request); every row has a colour swatch that cycles the palette ([PlayerColours](../nodes/player-colours.md)); waypoint rows are in their player's colour.

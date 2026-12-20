@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NOPings.Core;
@@ -106,17 +107,17 @@ public class FriendBookTests
         book.Ask(Third, 0);
         book.OnAnswer(Third, true);
         book.SetSelected(Third, false);
-        book.SetColour(Seb, "#4fd1c5");
+        book.SetColour(Seb, "#40ffff");
         book.OnRequest(Gerry, 0);
         string line = book.Serialize();
-        Assert.Equal("76561190000000001:0:;76561198127254055:1:#4FD1C5", line);
+        Assert.Equal("76561190000000001:0:;76561198127254055:1:#40FFFF", line);
 
         var again = new FriendBook();
         Assert.Equal(2, again.Load(line));
         Assert.True(again.IsSelectedFriend(Seb));
         Assert.True(again.IsFriend(Third));
         Assert.False(again.IsSelectedFriend(Third));
-        Assert.Equal("#4FD1C5", again.Get(Seb).Colour);
+        Assert.Equal("#40FFFF", again.Get(Seb).Colour);
         Assert.Equal(FriendStatus.None, again.StatusOf(Gerry));
     }
 
@@ -147,51 +148,135 @@ public class FriendBookTests
     }
 }
 
-public class FriendColourTests
+public class PlayerColourTests
 {
-    [Fact]
-    public void TheColour_IsStablePerSteamId()
+    private const ulong Gerry = 76561198103969658, Seb = 76561198127254055;
+
+    // CIE Lab (D65) and the CIE76 difference, enough to check the palette keeps apart what must not be confused.
+    private static (double l, double a, double b) Lab(string hex)
     {
-        Assert.Equal(FriendColours.FromSteamId(76561198127254055), FriendColours.FromSteamId(76561198127254055));
-        Assert.NotEqual(FriendColours.FromSteamId(76561198127254055), FriendColours.FromSteamId(76561198127254056));
+        Assert.True(PlayerColours.TryParse(hex, out (byte r, byte g, byte b) c), hex);
+        double Lin(byte v) { double x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
+        double r = Lin(c.r), g = Lin(c.g), b = Lin(c.b);
+        double X = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, Y = r * 0.2126 + g * 0.7152 + b * 0.0722, Z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+        double F(double t) => t > 0.008856 ? Math.Pow(t, 1 / 3.0) : 7.787 * t + 16 / 116.0;
+        return (116 * F(Y) - 16, 500 * (F(X) - F(Y)), 200 * (F(Y) - F(Z)));
+    }
+
+    private static double DeltaE(string a, string b)
+    {
+        var x = Lab(a);
+        var y = Lab(b);
+        return Math.Sqrt((x.l - y.l) * (x.l - y.l) + (x.a - y.a) * (x.a - y.a) + (x.b - y.b) * (x.b - y.b));
+    }
+
+    private static string Hex((double r, double g, double b) c) =>
+        PlayerColours.Hex((byte)Math.Round(c.r * 255), (byte)Math.Round(c.g * 255), (byte)Math.Round(c.b * 255));
+
+    [Fact]
+    public void ThePalette_HasEightValidColours()
+    {
+        Assert.Equal(8, PlayerColours.Palette.Length);
+        Assert.All(PlayerColours.Palette, c => Assert.True(PlayerColours.TryParse(c, out _), c));
+        Assert.Equal(PlayerColours.Palette.Length, PlayerColours.Palette.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
     [Fact]
-    public void Colours_AreValidHexAndAvoidHostileRed()
+    public void ThePalette_KeepsAwayFromTheGamesMeaningColours()
     {
-        for (ulong id = 76561198000000000; id < 76561198000000400; id++)
+        foreach (string c in PlayerColours.Palette)
+        foreach (string r in PlayerColours.Reserved)
+            Assert.True(DeltaE(c, r) >= 30, c + " vs " + r + ": " + DeltaE(c, r));
+    }
+
+    [Fact]
+    public void ThePalette_KeepsAwayFromTheStaleFade()
+    {
+        var red = (1.0, 0x40 / 255.0, 0x35 / 255.0);
+        for (int i = 0; i <= 20; i++)
         {
-            string c = FriendColours.FromSteamId(id);
-            Assert.True(FriendColours.TryParse(c, out (byte r, byte g, byte b) rgb), c);
-            bool reddish = rgb.r > 200 && rgb.g < 120 && rgb.b < 120;
-            Assert.False(reddish, c);
+            string fade = Hex(StaleFade.Colour(red, StaleFade.LongLost, i / 20.0));
+            foreach (string c in PlayerColours.Palette) Assert.True(DeltaE(c, fade) >= 50, c + " vs fade " + fade);
         }
     }
 
     [Fact]
-    public void Hsv_HitsThePrimaries()
+    public void ThePaletteColours_AreApartAndBright()
     {
-        Assert.Equal("#FF0000", FriendColours.FromHsv(0, 1, 1));
-        Assert.Equal("#00FF00", FriendColours.FromHsv(120, 1, 1));
-        Assert.Equal("#0000FF", FriendColours.FromHsv(240, 1, 1));
+        string[] p = PlayerColours.Palette;
+        for (int i = 0; i < p.Length; i++)
+        {
+            Assert.True(Lab(p[i]).l >= 60, p[i] + " is too dark for terrain");
+            for (int j = i + 1; j < p.Length; j++) Assert.True(DeltaE(p[i], p[j]) >= 30, p[i] + " vs " + p[j]);
+        }
     }
 
     [Fact]
-    public void Next_CyclesThroughThePaletteAndBackToAutomatic()
+    public void TheDefault_IsStablePerSteamIdAndSpreads()
     {
-        string c = FriendColours.Next(null);
-        Assert.Equal(FriendColours.Palette[0], c);
-        for (int i = 1; i < FriendColours.Palette.Length; i++) c = FriendColours.Next(c);
-        Assert.Equal(FriendColours.Palette.Last(), c);
-        Assert.Null(FriendColours.Next(c));
+        Assert.Equal(PlayerColours.DefaultIndex(Seb), PlayerColours.DefaultIndex(Seb));
+        Assert.Equal(new PlayerColourBook().Of(Seb), new PlayerColourBook().Of(Seb));
+        var used = new HashSet<int>();
+        for (ulong id = 76561198000000000; id < 76561198000000200; id++) used.Add(PlayerColours.DefaultIndex(id));
+        Assert.Equal(PlayerColours.Palette.Length, used.Count);
+    }
+
+    [Fact]
+    public void Cycling_GoesThroughThePaletteAndBackToTheDefault()
+    {
+        var book = new PlayerColourBook();
+        string start = book.Of(Gerry);
+        var seen = new List<string> { start };
+        for (int i = 1; i < PlayerColours.Palette.Length; i++)
+        {
+            seen.Add(book.Next(Gerry));
+            Assert.True(book.IsChosen(Gerry));
+        }
+        Assert.Equal(PlayerColours.Palette.Length, seen.Distinct().Count());
+        Assert.Equal(start, book.Next(Gerry));
+        Assert.False(book.IsChosen(Gerry));
+    }
+
+    [Fact]
+    public void Choices_AreSavedAndLoadedPerSteamId()
+    {
+        var book = new PlayerColourBook();
+        book.Next(Gerry);
+        book.Next(Seb);
+        book.Next(Seb);
+        var again = new PlayerColourBook();
+        Assert.Equal(2, again.Load(book.Serialize()));
+        Assert.Equal(book.Of(Gerry), again.Of(Gerry));
+        Assert.Equal(book.Of(Seb), again.Of(Seb));
+    }
+
+    [Fact]
+    public void BrokenOrForeignColours_AreSkipped()
+    {
+        var book = new PlayerColourBook();
+        Assert.Equal(0, book.Load("12:#123456;x:#FFFFFF;0:#FFFFFF;13;14:#FF40FF:1"));
+        Assert.Equal(PlayerColours.Palette[PlayerColours.DefaultIndex(12)], book.Of(12));
+    }
+
+    [Fact]
+    public void OldWingmanColours_AreTakenOverWhenInThePalette()
+    {
+        var book = new PlayerColourBook();
+        string other = PlayerColours.Palette[(PlayerColours.DefaultIndex(Seb) + 3) % PlayerColours.Palette.Length];
+        Assert.True(book.Migrate(Seb, other.ToLowerInvariant()));
+        Assert.Equal(other, book.Of(Seb));
+        Assert.False(book.Migrate(Gerry, "#4FD1C5"));
+        Assert.False(book.IsChosen(Gerry));
+        // A choice made since wins.
+        Assert.False(book.Migrate(Seb, PlayerColours.Palette[PlayerColours.DefaultIndex(Seb)]));
     }
 
     [Theory]
+    [InlineData("")]
     [InlineData("#12345")]
-    [InlineData("123456")]
-    [InlineData("#GG0000")]
-    [InlineData(null)]
-    public void BadHex_FailsToParse(string text) => Assert.False(FriendColours.TryParse(text, out _));
+    [InlineData("123456#")]
+    [InlineData("#GGGGGG")]
+    public void BadHex_FailsToParse(string text) => Assert.False(PlayerColours.TryParse(text, out _));
 }
 
 public class ShareRuleTests

@@ -23,7 +23,10 @@ namespace NOPings.Game
     // (the unit move orders) or the objective marker manager's list, and the copies lose every game script, so the
     // mission's objectives, the move orders and the server's state stay untouched.
     // Current waypoint: bigger and full colour. Done: the game's masked look (half colour, half alpha). Deselected in
-    // the WP pane: not drawn. Own route in the ping blue, a wingman's in his colour.
+    // the WP pane: not drawn. Each route in its player's colour (0.3.6), the own one too.
+    // On the minimap too (0.3.6): the game's own geometry scales with 1 / mapImage.localScale as its icons do; the
+    // minimap turns heading-up, so the markers are kept upright and the line's angle is set in the map's own frame
+    // (MapWaypoint.PlaceMarker sets it as a world angle, which only matches an unturned map); no labels there.
     internal static class WaypointMap
     {
         private const float CurrentScale = 1.35f;
@@ -48,13 +51,16 @@ namespace NOPings.Game
         private static readonly Dictionary<(ulong, uint), Marker> markers = new Dictionary<(ulong, uint), Marker>();
         private static GameObject markerPrefab, linePrefab;
         private static Sprite waypointSprite;
+
+        /// <summary>The game's waypoint sprite (the objective marker's), once the map has been bound; null before.</summary>
+        internal static Sprite WaypointSprite => waypointSprite;
         private static bool loggedSource;
         private static float nextOrder;
 
         internal static void LateTick(double now)
         {
             DynamicMap map = DynamicMap.i;
-            bool show = map != null && DynamicMap.mapMaximized && map.iconLayer != null && map.mapImage != null && GameContext.InMatch;
+            bool show = map != null && map.iconLayer != null && map.mapImage != null && GameContext.InMatch;
             if (!show)
             {
                 if (root != null && root.activeSelf) root.SetActive(false);
@@ -64,6 +70,7 @@ namespace NOPings.Game
             if (!root.activeSelf) root.SetActive(true);
             List<Ping> listed = Waypoints.Listed();
             if (builtRevision != PingService.Book.Revision) Rebuild(listed);
+            bool maximized = DynamicMap.mapMaximized;
             if (Time.unscaledTime >= nextOrder)
             {
                 nextOrder = Time.unscaledTime + 0.5f;
@@ -96,7 +103,7 @@ namespace NOPings.Game
                 // Seb (2026-12-20): the lines can be switched off on the WP tab; the markers stay.
                 bool line = hasPrevious && Plugin.RouteLines.Value;
                 if (m.Line != null && m.Line.activeSelf != line) m.Line.SetActive(line);
-                Style(m, p, currents.Contains((p.Sender, p.Id)), Waypoints.Route.IsDone(p));
+                Style(m, p, currents.Contains((p.Sender, p.Id)), Waypoints.Route.IsDone(p), maximized);
             }
         }
 
@@ -108,6 +115,13 @@ namespace NOPings.Game
                 m.Geometry.waypointPosition = world;
                 m.Geometry.previousWaypoint = previousLocal;
                 m.Geometry.PlaceMarker();
+                // PlaceMarker gives the line a world angle worked out from local positions: right on the unturned
+                // maximized map, off by the heading on the minimap. Use it as the local angle.
+                if (m.Line != null)
+                {
+                    float z = m.Line.transform.eulerAngles.z;
+                    m.Line.transform.localEulerAngles = new Vector3(0, 0, z);
+                }
             }
             else
             {
@@ -115,11 +129,13 @@ namespace NOPings.Game
                 float inv = 1f / Mathf.Max(1e-6f, boundMap.mapImage.transform.localScale.x);
                 m.Go.transform.localScale = Vector3.one * inv;
             }
+            // Upright like the game's objective markers (ObjectiveMarker.UpdateMarker resets its rotation).
+            m.Go.transform.rotation = Quaternion.identity;
         }
 
-        private static void Style(Marker m, Ping p, bool current, bool done)
+        private static void Style(Marker m, Ping p, bool current, bool done, bool maximized)
         {
-            Color c = p.Sender == PingService.Self ? Ui.GroundColor : Wingmen.ColourOf(p.Sender);
+            Color c = Wingmen.ColourOf(p.Sender);
             if (done)
             {
                 // ObjectiveMarker.Mask's look for a finished objective: half colour, half alpha.
@@ -142,6 +158,9 @@ namespace NOPings.Game
                 if (m.Label != null) m.Label.text = text;
                 if (m.TmpLabel != null) m.TmpLabel.text = text;
             }
+            // No labels on the minimap, which shows none for the game's icons either.
+            if (m.Label != null && m.Label.enabled != maximized) m.Label.enabled = maximized;
+            if (m.TmpLabel != null && m.TmpLabel.enabled != maximized) m.TmpLabel.enabled = maximized;
             if (m.Label != null)
             {
                 m.Label.color = c;

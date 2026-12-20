@@ -39,6 +39,8 @@ namespace NOPings.Game
             public CanvasGroup Group;
             public string Name;
             public int ShownMetres = -1;
+            /// <summary>The player's colour (0.3.6); the age fades the icon and the arrow, the label stays full bright.</summary>
+            public Color Colour;
             /// <summary>The arrow is the game's sprite; its tail is where the text goes when off screen.</summary>
             public bool Vanilla;
             public Transform Tail;
@@ -67,6 +69,7 @@ namespace NOPings.Game
         private static Canvas canvas;
         private static int builtRevision = -1;
         private static int builtWaypoints;
+        private static int builtColours = -1;
         private static readonly List<Ping> NoWaypoints = new List<Ping>();
         private static readonly Dictionary<(ulong, uint), Marker> markers = new Dictionary<(ulong, uint), Marker>();
 
@@ -97,9 +100,19 @@ namespace NOPings.Game
                     builtRevision = -1;
                 }
             }
+            if (builtColours != Wingmen.Colours.Revision)
+            {
+                // A player colour was changed on the WP tab: every marker again.
+                builtColours = Wingmen.Colours.Revision;
+                foreach (Marker old in markers.Values) Object.Destroy(old.Go);
+                markers.Clear();
+                builtRevision = -1;
+            }
             if (builtRevision != PingService.Book.Revision || builtWaypoints != signature) Rebuild(now, waypoints, signature);
 
             float scale = Screen.height / 1080f;
+            // The objective label's size, read live, so the game's text-size setting applies at once.
+            float fontSize = HudText.PixelSize / scale;
             bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
             foreach (Marker m in markers.Values)
             {
@@ -110,6 +123,7 @@ namespace NOPings.Game
                 GlobalPosition world = PingPositions.World(p);
                 Vector3 local = world.ToLocalPosition();
                 m.Rect.localScale = Vector3.one * scale;
+                if (Mathf.Abs(m.Label.fontSize - fontSize) > 0.05f) SizeLabel(m, fontSize, scale);
                 if (m.Vanilla && VanillaPin(local, out Vector2 at, out bool off, out float angle))
                 {
                     m.Rect.anchoredPosition = at;
@@ -133,7 +147,19 @@ namespace NOPings.Game
                     PlaceLabel(m, false, scale);
                 }
                 double age = p.Age(now);
-                m.Group.alpha = p.Category == PingCategory.Waypoint ? 1f : (float)PingLook.Alpha(age, PingService.Book.Limits.LifetimeOf(p.Kind));
+                // Over its life a ping's icon and arrow fade (PingLook); the label stays at full brightness like the
+                // game's objective label (0.3.6, Gerry: ours looked dim) until the last fade-out.
+                float alpha = 1f, labelAlpha = 1f;
+                if (p.Category != PingCategory.Waypoint)
+                {
+                    double life = PingService.Book.Limits.LifetimeOf(p.Kind);
+                    alpha = (float)PingLook.Alpha(age, life);
+                    labelAlpha = Mathf.Clamp01((float)((life - age) / PingLook.FadeOutSeconds));
+                }
+                m.Group.alpha = 1f;
+                m.Shape.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, alpha);
+                m.Arrow.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, Mathf.Max(alpha, 0.6f) * labelAlpha);
+                m.Label.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, labelAlpha);
                 if (haveViewer)
                 {
                     double metres = Distance.Metres(viewer.x, viewer.z, world.x, world.z);
@@ -142,7 +168,8 @@ namespace NOPings.Game
                     if (shown != m.ShownMetres)
                     {
                         m.ShownMetres = shown;
-                        m.Label.text = p.Category == PingCategory.Waypoint ? m.Name + " - " + TabUi.DistanceText(metres) : m.Name + "\n" + TabUi.DistanceText(metres);
+                        // One line like the game's objective label ("Capture Airstrip 9.1nm"): "You 7.3nm", "WP1 - 2.1nm".
+                        m.Label.text = m.Name + (p.Category == PingCategory.Waypoint ? " - " : " ") + TabUi.DistanceText(metres);
                     }
                 }
                 else if (m.ShownMetres != -2)
@@ -153,8 +180,20 @@ namespace NOPings.Game
             }
         }
 
-        /// <summary>The label's centre, so its top sits just under the icon (with Top alignment).</summary>
-        private static Vector2 UnderIcon(RectTransform label) => new Vector2(0, -(IconSize / 2 + 2 + label.sizeDelta.y / 2));
+        /// <summary>
+        /// The label's centre under the icon, as the game puts its objective label (centred 25 px below the marker's dot,
+        /// ObjectiveOverlay.UpdateOverlay), or lower if the text is too tall to clear the icon.
+        /// </summary>
+        private static Vector2 UnderIcon(RectTransform label, float scale) =>
+            new Vector2(0, -Mathf.Max(25f / Mathf.Max(0.01f, scale), IconSize / 2 + 2 + label.sizeDelta.y / 2));
+
+        /// <summary>One line at the objective label's size; the box follows the font.</summary>
+        private static void SizeLabel(Marker m, float fontSize, float scale)
+        {
+            m.Label.fontSize = fontSize;
+            m.Label.rectTransform.sizeDelta = new Vector2(Mathf.Max(360f, fontSize * 18f), fontSize * 1.5f);
+            if (!m.LabelAtTail) m.Label.rectTransform.anchoredPosition = UnderIcon(m.Label.rectTransform, scale);
+        }
 
         /// <summary>The game's edge pin (HUDFunctions.PinToScreenEdge): the screen point, or the point on the screen edge
         /// with the arrow's angle in degrees (0 = right, counter-clockwise) when off screen or behind.</summary>
@@ -187,8 +226,7 @@ namespace NOPings.Game
             if (atTail != m.LabelAtTail)
             {
                 m.LabelAtTail = atTail;
-                m.Label.alignment = atTail ? TextAlignmentOptions.Center : TextAlignmentOptions.Top;
-                if (!atTail) lr.anchoredPosition = UnderIcon(lr);
+                if (!atTail) lr.anchoredPosition = UnderIcon(lr, scale);
             }
             if (!atTail || m.Tail == null) return;
             Vector3 tail = m.Tail.position;
@@ -288,8 +326,12 @@ namespace NOPings.Game
             group.blocksRaycasts = false;
             group.interactable = false;
             bool waypoint = p.Category == PingCategory.Waypoint;
-            Color color = !waypoint ? Ui.ColorFor(p.Kind) : p.Sender == PingService.Self ? Ui.GroundColor : Wingmen.ColourOf(p.Sender);
-            Image shape = Ui.Image(go.transform, "Shape", waypoint ? Ui.Diamond : Ui.ShapeFor(p.Kind), new Vector2(IconSize, IconSize));
+            // The player's colour (0.3.6); the kind is the shape: ring ground, diamond target and waypoint.
+            Color color = Wingmen.ColourOf(p.Sender);
+            // A waypoint has the game's waypoint sprite (the diamond is a target designation now), else a square.
+            Sprite shapeSprite = !waypoint ? Ui.ShapeFor(p.Kind) : WaypointMap.WaypointSprite != null ? WaypointMap.WaypointSprite : Ui.Box;
+            Image shape = Ui.Image(go.transform, "Shape", shapeSprite, new Vector2(IconSize, IconSize));
+            shape.preserveAspect = true;
             shape.color = color;
             Image arrow;
             Transform tail = null;
@@ -312,18 +354,19 @@ namespace NOPings.Game
             }
             arrow.color = color;
             arrow.enabled = false;
-            TextMeshProUGUI label = Ui.Text(go.transform, "Label", LabelSize, TextAlignmentOptions.Top, outline: false);
-            // The HUD's own text style (0.3.3), in the marker's colour.
-            HudText.Apply(label, Screen.height / 1080f);
+            TextMeshProUGUI label = Ui.Text(go.transform, "Label", LabelSize, TextAlignmentOptions.Center, outline: false);
+            // The HUD's own text style, modelled on the objective label (0.3.6), in the player's colour.
+            float scale = Screen.height / 1080f;
+            HudText.Apply(label, scale);
             label.color = color;
-            label.rectTransform.sizeDelta = new Vector2(260, Mathf.Max(40f, label.fontSize * 2.6f));
-            label.rectTransform.anchoredPosition = UnderIcon(label.rectTransform);
+            label.rectTransform.sizeDelta = new Vector2(Mathf.Max(360f, label.fontSize * 18f), label.fontSize * 1.5f);
+            label.rectTransform.anchoredPosition = UnderIcon(label.rectTransform, scale);
             string name = waypoint ? Waypoints.Title(p) : PingService.IsOwn(p) ? "You" : GameContext.NameOf(p.Sender);
             label.text = name;
             return new Marker
             {
                 Ping = p, Go = go, Rect = rect, Shape = shape, Arrow = arrow, Label = label, Group = group, Name = name,
-                Vanilla = vanilla != null, Tail = tail,
+                Vanilla = vanilla != null, Tail = tail, Colour = color,
             };
         }
     }

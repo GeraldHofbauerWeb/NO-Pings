@@ -6,21 +6,35 @@ using Object = UnityEngine.Object;
 
 namespace NOPings.Game
 {
-    // The game's HUD text style for the cockpit overlay's labels (0.3.3, Gerry: "the labels are barely visible"; the HUD's
-    // own texts read well over any ground). Taken from the legacy HUD's target text (CombatHUD.targetText, the text the
-    // game puts at the off-screen target arrow's tail), else its climb-rate readout (Climbrate.climbRate, the "fpm"
-    // line): the TMP font, a copy of its material (outline or glow as the game set them, face colour white so the
-    // label's own colour shows) and its size on screen. The physical HUD's texts are 3D TextMeshPro with HUD shaders,
-    // not usable on a screen canvas. Without a HUD text the labels keep the mod's font with a strong dark outline.
+    // The game's HUD text style for the cockpit overlay's labels. The model is the objective marker's label (0.3.6, Gerry:
+    // ours must match "Capture Airstrip 9.1nm" in size and brightness): ObjectiveOverlay.objectiveInfo, a TMP text that
+    // ObjectiveOverlay.Initialize moves into the HUD's icon layer and UpdateOverlay sizes to (int)
+    // PlayerSettings.overlayTextSize (0.35 IL; CombatHUD.RefreshSettings gives the target text the same size).
+    // - Font and material: from the objective overlay prefab (CombatHUD.objectiveOverlay.overlayPrefab), else the target
+    //   text (CombatHUD.targetText), else the climb-rate readout (Climbrate.climbRate). The material is copied, so the
+    //   game's texts stay untouched; the copy gets a white face and a dark outline, glow and underlay, so the label shows
+    //   its marker's colour at full brightness and keeps its edge over any ground.
+    // - Size: overlayTextSize in the HUD icon layer's units, read live, so the game's text-size setting applies.
+    // The physical HUD's texts are 3D TextMeshPro with HUD shaders, not usable on a screen canvas.
     internal static class HudText
     {
+        private static readonly AccessTools.FieldRef<CombatHUD, ObjectiveOverlayManager> objectiveOverlay =
+            AccessTools.FieldRefAccess<CombatHUD, ObjectiveOverlayManager>("objectiveOverlay");
+        private static readonly AccessTools.FieldRef<ObjectiveOverlayManager, ObjectiveOverlay> overlayPrefab =
+            AccessTools.FieldRefAccess<ObjectiveOverlayManager, ObjectiveOverlay>("overlayPrefab");
+        private static readonly AccessTools.FieldRef<ObjectiveOverlayManager, Transform> overlayLayer =
+            AccessTools.FieldRefAccess<ObjectiveOverlayManager, Transform>("iconLayer");
+        private static readonly AccessTools.FieldRef<ObjectiveOverlay, TMPro.TextMeshProUGUI> objectiveInfo =
+            AccessTools.FieldRefAccess<ObjectiveOverlay, TextMeshProUGUI>("objectiveInfo");
         private static readonly AccessTools.FieldRef<CombatHUD, TextMeshProUGUI> targetText = AccessTools.FieldRefAccess<CombatHUD, TextMeshProUGUI>("targetText");
         private static readonly AccessTools.FieldRef<Climbrate, TextMeshProUGUI> climbRate = AccessTools.FieldRefAccess<Climbrate, TextMeshProUGUI>("climbRate");
 
         private static TMP_FontAsset font;
         private static Material material;
-        /// <summary>The HUD text's font size in screen pixels.</summary>
-        private static float pixelSize;
+        private static FontStyles style;
+        private static FontWeight weight;
+        /// <summary>Whether the style comes from the objective label itself (else a stand-in, shown bold).</summary>
+        private static bool fromObjective;
         private static bool failed;
 
         internal static bool Ready => font != null && material != null;
@@ -34,40 +48,53 @@ namespace NOPings.Game
             {
                 TextMeshProUGUI sample = null;
                 string from = null;
-                if (CombatHUD.i != null)
+                CombatHUD hud = CombatHUD.i;
+                if (hud != null)
                 {
-                    sample = targetText(CombatHUD.i);
-                    from = "CombatHUD.targetText";
+                    ObjectiveOverlayManager manager = objectiveOverlay(hud);
+                    ObjectiveOverlay prefab = manager != null ? overlayPrefab(manager) : null;
+                    sample = prefab != null ? objectiveInfo(prefab) : null;
+                    from = "ObjectiveOverlay.objectiveInfo";
+                    if (!Usable(sample))
+                    {
+                        sample = targetText(hud);
+                        from = "CombatHUD.targetText";
+                    }
                 }
-                if (Usable(sample) == false)
+                if (!Usable(sample))
                 {
                     Climbrate climb = Object.FindObjectOfType<Climbrate>(true);
                     sample = climb != null ? climbRate(climb) : null;
                     from = "Climbrate.climbRate";
                 }
                 if (!Usable(sample)) return false;
+                Material source = sample.fontSharedMaterial;
                 font = sample.font;
-                material = new Material(sample.fontSharedMaterial) { name = "NO-Pings HUD text (" + sample.fontSharedMaterial.name + ")" };
-                material.hideFlags = HideFlags.HideAndDontSave;
-                Color face = material.HasProperty(ShaderUtilities.ID_FaceColor) ? material.GetColor(ShaderUtilities.ID_FaceColor) : Color.white;
-                if (material.HasProperty(ShaderUtilities.ID_FaceColor)) material.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
+                // Gerry (2026-12-20): the objective labels look bold; copy what the game set rather than guess.
+                fromObjective = from == "ObjectiveOverlay.objectiveInfo";
+                style = fromObjective ? sample.fontStyle : sample.fontStyle | FontStyles.Bold;
+                weight = sample.fontWeight;
+                material = new Material(source) { name = "NO-Pings HUD text (" + source.name + ")", hideFlags = HideFlags.HideAndDontSave };
+                string before = Describe(material);
+                // Full brightness in the label's own colour: a white face, and only dark edges (an edge tinted HUD green
+                // would show around a yellow label).
+                SetColour(ShaderUtilities.ID_FaceColor, Color.white);
+                SetColour(ShaderUtilities.ID_OutlineColor, new Color(0, 0, 0, 1));
+                SetColour(ShaderUtilities.ID_GlowColor, new Color(0, 0, 0, 0.6f));
+                SetColour(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, 0.8f));
                 float outline = material.HasProperty(ShaderUtilities.ID_OutlineWidth) ? material.GetFloat(ShaderUtilities.ID_OutlineWidth) : 0f;
                 bool underlay = material.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay);
                 bool glow = material.IsKeywordEnabled(ShaderUtilities.Keyword_Glow);
-                // Readable over any ground needs an edge: if the game's material has none, the copy gets the mod's.
-                if (outline <= 0.01f && !underlay && !glow && material.HasProperty(ShaderUtilities.ID_OutlineWidth))
+                if (outline < 0.15f && !underlay && !glow && material.HasProperty(ShaderUtilities.ID_OutlineWidth))
                 {
-                    material.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.25f);
-                    material.SetColor(ShaderUtilities.ID_OutlineColor, new Color(0, 0, 0, 0.9f));
+                    material.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.2f);
                     material.EnableKeyword(ShaderUtilities.Keyword_Outline);
                 }
-                float lossy = Mathf.Abs(sample.rectTransform.lossyScale.y);
-                pixelSize = sample.fontSize * lossy;
-                if (float.IsNaN(pixelSize) || pixelSize < 9f || pixelSize > 60f) pixelSize = 18f * Screen.height / 1080f;
-                Plugin.Log.LogInfo("Cockpit overlay: labels in the HUD's text style from " + from + " (font " + font.name + ", material " +
-                                   sample.fontSharedMaterial.name + ", shader " + material.shader.name + ", face " + face + ", outline " +
-                                   outline.ToString("0.###") + (underlay ? ", underlay" : "") + (glow ? ", glow" : "") + ", " +
-                                   pixelSize.ToString("0.#") + " px).");
+                Plugin.Log.LogInfo("Cockpit overlay: labels in the HUD's text style from " + from + " (object " + sample.name + ", fontStyle " +
+                                   sample.fontStyle + ", fontWeight " + sample.fontWeight + ", font " + font.name + ", material " + source.name +
+                                   ", shader " + material.shader.name + "; game's " + before + "; overlayTextSize " +
+                                   PlayerSettings.overlayTextSize.ToString("0.#") + ", " + PixelSize.ToString("0.#") + " px on screen" +
+                                   (fromObjective ? "" : "; bold, as the objective label is not reachable") + ").");
                 return true;
             }
             catch (Exception e)
@@ -78,11 +105,58 @@ namespace NOPings.Game
             }
         }
 
+        private static void SetColour(int id, Color c)
+        {
+            if (material.HasProperty(id)) material.SetColor(id, c);
+        }
+
+        private static string Describe(Material m)
+        {
+            string Col(int id) => m.HasProperty(id) ? "#" + ColorUtility.ToHtmlStringRGBA(m.GetColor(id)) : "-";
+            string Num(int id) => m.HasProperty(id) ? m.GetFloat(id).ToString("0.###") : "-";
+            return "face " + Col(ShaderUtilities.ID_FaceColor) + ", dilate " + Num(ShaderUtilities.ID_FaceDilate) + ", outline " +
+                   Num(ShaderUtilities.ID_OutlineWidth) + " " + Col(ShaderUtilities.ID_OutlineColor) +
+                   (m.IsKeywordEnabled(ShaderUtilities.Keyword_Glow) ? ", glow " + Col(ShaderUtilities.ID_GlowColor) : "") +
+                   (m.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay) ? ", underlay " + Col(ShaderUtilities.ID_UnderlayColor) : "");
+        }
+
         private static bool Usable(TextMeshProUGUI t) => t != null && t.font != null && t.fontSharedMaterial != null;
 
+        /// <summary>Screen pixels per HUD layer unit: the objective overlays' icon layer, else the 1080p factor.</summary>
+        private static float HudScale
+        {
+            get
+            {
+                try
+                {
+                    CombatHUD hud = CombatHUD.i;
+                    ObjectiveOverlayManager manager = hud != null ? objectiveOverlay(hud) : null;
+                    Transform layer = manager != null ? overlayLayer(manager) : null;
+                    float s = layer != null ? Mathf.Abs(layer.lossyScale.y) : 0f;
+                    if (s > 0.05f && s < 20f) return s;
+                }
+                catch
+                {
+                    // The fallback below.
+                }
+                return Screen.height / 1080f;
+            }
+        }
+
+        /// <summary>The objective label's size on screen: (int) PlayerSettings.overlayTextSize in HUD layer units.</summary>
+        internal static float PixelSize
+        {
+            get
+            {
+                float size = (int)PlayerSettings.overlayTextSize;
+                if (size < 6f) size = 18f;
+                return Mathf.Clamp(size * HudScale, 9f, 90f);
+            }
+        }
+
         /// <summary>
-        /// Gives a label the HUD style, at the HUD text's size for a parent scaled by <paramref name="parentScale"/>; else
-        /// the mod's fallback: bold with a strong dark outline and a white face, so its own colour shows.
+        /// Gives a label the HUD style at the objective label's size for a parent scaled by <paramref name="parentScale"/>;
+        /// else the mod's fallback: bold, a white face and a strong black outline, so its own colour shows.
         /// </summary>
         internal static void Apply(TextMeshProUGUI label, float parentScale)
         {
@@ -90,13 +164,15 @@ namespace NOPings.Game
             {
                 label.font = font;
                 label.fontSharedMaterial = material;
-                label.fontSize = pixelSize / Mathf.Max(0.01f, parentScale);
+                label.fontStyle = style;
+                label.fontWeight = weight;
+                label.fontSize = PixelSize / Mathf.Max(0.01f, parentScale);
                 return;
             }
             label.fontStyle = FontStyles.Bold;
-            if (label.fontSharedMaterial == null) return;
-            // Setting these makes the text's own material instance; it works on an active text only (Ui.Text).
-            if (!label.gameObject.activeInHierarchy) return;
+            label.fontSize = PixelSize / Mathf.Max(0.01f, parentScale);
+            if (label.fontSharedMaterial == null || !label.gameObject.activeInHierarchy) return;
+            // These make the text's own material instance; that works on an active text only (Ui.Text).
             label.faceColor = Color.white;
             label.outlineWidth = 0.3f;
             label.outlineColor = new Color32(0, 0, 0, 255);

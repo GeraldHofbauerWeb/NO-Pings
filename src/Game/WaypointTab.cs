@@ -1,0 +1,396 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NOPings.Core;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+using Ping = NOPings.Core.Ping;
+
+namespace NOPings.Game
+{
+    // The "WP" tab on the map's right side panel, the 4th button directly under MIS (plan decision 19), built like the
+    // target tab next to it (a copy of MFD_SelectOptions' frame, see MfdTabs; lists with a check box per row).
+    // Two pages:
+    //  - Route: the height for new waypoints (GRD | 10k ... 50k ft, or 3k ... 15k m under metric units; 30k ft
+    //    default), the waypoints ("[x] WP1  30k ft  12.4km  [delete]": the check box shows or hides it on map and HUD,
+    //    a click on the row makes it current and centres the map on it, delete on own rows; the current one
+    //    highlighted, done ones grey), and the arrival radius.
+    //  - Wingmen: "Team" (pings to the whole team, or only to the selected wingmen), the wingmen on the server with
+    //    their colour (click: next colour) and check box (whether waypoints and pings go to him, like the target tab's
+    //    selection), remove, and open requests with accept and decline.
+    internal static class WaypointTab
+    {
+        private const string ShortName = "WP";
+        private static readonly int[] FreeButtons = { 3 };
+        private const int MaxWaypointRows = 7;
+        private const int MaxWingmanRows = 6;
+        private const int MaxRequestRows = 3;
+
+        private static MFDScreen screen;
+        private static VirtualMFD installedOn;
+        private static bool failed;
+        private static float nextCheck, nextRefresh;
+        private static bool wasActive;
+        private static bool showingRoute = true;
+        private static readonly List<Action> refreshers = new List<Action>();
+        private static GameObject routePage, wingmenPage;
+        private static (Image bg, TextMeshProUGUI text) routeTab, wingmenTab;
+        private static readonly List<(Image bg, TextMeshProUGUI text)> heightButtons = new List<(Image, TextMeshProUGUI)>();
+        private static TextMeshProUGUI heightCaption, routeEmpty, routeMore, wingmenEmpty, wingmenMore, requestsCaption;
+        private static readonly List<WaypointRowUi> waypointRows = new List<WaypointRowUi>();
+        private static readonly List<WingmanRowUi> wingmanRows = new List<WingmanRowUi>();
+        private static readonly List<RequestRowUi> requestRows = new List<RequestRowUi>();
+
+        private sealed class WaypointRowUi
+        {
+            public GameObject Go;
+            public Image Bg, Box, Remove;
+            public TextMeshProUGUI Name, Height, Range;
+            public Ping Waypoint;
+        }
+
+        private sealed class WingmanRowUi
+        {
+            public GameObject Go;
+            public Image Box, Swatch;
+            public TextMeshProUGUI Name;
+            public ulong Id;
+        }
+
+        private sealed class RequestRowUi
+        {
+            public GameObject Go;
+            public TextMeshProUGUI Text;
+            public GameObject Accept, Decline;
+            public ulong Id;
+        }
+
+        internal static void TryInstall(VirtualMFD mfd)
+        {
+            if (mfd == null || (installedOn == mfd && screen != null)) return;
+            try
+            {
+                screen = MfdTabs.Install(mfd, right: true, FreeButtons, ShortName, s => MfdTabs.Find(s, "MFD_SelectOptions", "TGT"), Build, "Waypoint tab");
+                if (screen == null) failed = true;
+                else
+                {
+                    installedOn = mfd;
+                    Refresh();
+                }
+            }
+            catch (Exception e)
+            {
+                failed = true;
+                Plugin.Log.LogError("Waypoint tab not installed: " + e);
+            }
+        }
+
+        internal static void Tick()
+        {
+            bool active = screen != null && screen.isActive;
+            if (active && !wasActive) nextRefresh = 0;
+            wasActive = active;
+            if (active && Time.unscaledTime >= nextRefresh)
+            {
+                nextRefresh = Time.unscaledTime + 0.4f;
+                Refresh();
+            }
+            if (Time.unscaledTime < nextCheck) return;
+            nextCheck = Time.unscaledTime + 1f;
+            if (screen == null && !failed && DynamicMap.mapMaximized)
+            {
+                VirtualMFD mfd = Object.FindObjectOfType<VirtualMFD>();
+                if (mfd != null) TryInstall(mfd);
+            }
+        }
+
+        /// <summary>Something changed by a click: show it now.</summary>
+        private static void Changed()
+        {
+            nextRefresh = 0;
+            Refresh();
+        }
+
+        private static void Refresh()
+        {
+            if (routePage == null) return;
+            foreach (Action a in refreshers) a();
+            TabUi.Highlight(routeTab, showingRoute);
+            TabUi.Highlight(wingmenTab, !showingRoute);
+            int incoming = Wingmen.Book.IncomingRequests.Count();
+            wingmenTab.text.text = incoming > 0 ? "WINGMEN (" + incoming + ")" : "WINGMEN";
+            if (showingRoute) RefreshRoute();
+            else RefreshWingmen();
+        }
+
+        private static void ShowPage(bool route)
+        {
+            showingRoute = route;
+            routePage.SetActive(route);
+            wingmenPage.SetActive(!route);
+            Changed();
+        }
+
+        private static void Build(Transform content)
+        {
+            refreshers.Clear();
+            heightButtons.Clear();
+            waypointRows.Clear();
+            wingmanRows.Clear();
+            requestRows.Clear();
+            GameObject root = TabUi.Root(content, "NO-Pings waypoint screen");
+            TabUi.Label(root.transform, "WAYPOINTS", 20, 26);
+            GameObject bar = TabUi.ButtonBar(root.transform, "Pages", 30);
+            routeTab = TabUi.BarButton(bar.transform, "ROUTE", 30, 15, () => ShowPage(route: true));
+            wingmenTab = TabUi.BarButton(bar.transform, "WINGMEN", 30, 15, () => ShowPage(route: false));
+
+            // Route page
+            routePage = TabUi.Column(root.transform, "Route page", 4);
+            heightCaption = TabUi.Label(routePage.transform, "", 14, 18);
+            heightCaption.color = TabUi.OffColor;
+            GameObject heights = TabUi.ButtonBar(routePage.transform, "Heights", 28);
+            for (int i = 0; i < WaypointHeights.Count; i++)
+            {
+                int index = i;
+                heightButtons.Add(TabUi.BarButton(heights.transform, WaypointHeights.Labels[i], 28, 14, () =>
+                {
+                    Plugin.WaypointHeight.Value = index;
+                    Changed();
+                }));
+            }
+            for (int i = 0; i < MaxWaypointRows; i++) waypointRows.Add(WaypointRowFor(routePage.transform, i));
+            routeEmpty = TabUi.Label(routePage.transform, "No waypoints. Hold the Ping modifier and right-click the map.", 14, 34);
+            routeEmpty.color = TabUi.OffColor;
+            routeMore = TabUi.Label(routePage.transform, "", 13, 18);
+            routeMore.color = TabUi.OffColor;
+            TabUi.Stepper(routePage.transform, "Reached within", Stepper.ArrivalRadii, () => Plugin.ArrivalRadius.Value,
+                v => Plugin.ArrivalRadius.Value = (float)v, v => TabUi.DistanceText(v), refreshers, Changed);
+            TabUi.Label(routePage.transform, "Ping modifier + right click on the map: waypoint at the height above. Ping modifier + " +
+                                             "Select on your own aircraft: follow me (wingmen only).", 12, 32).color = TabUi.OffColor;
+
+            // Wingmen page
+            wingmenPage = TabUi.Column(root.transform, "Wingmen page", 4);
+            TabUi.Toggle(wingmenPage.transform, "Pings to the whole team", Plugin.ShareWithTeam, refreshers, Changed);
+            TabUi.Label(wingmenPage.transform, "Wingmen online (checked: gets your waypoints, and your pings with Team off)", 13, 32).color = TabUi.OffColor;
+            for (int i = 0; i < MaxWingmanRows; i++) wingmanRows.Add(WingmanRowFor(wingmenPage.transform, i));
+            wingmenEmpty = TabUi.Label(wingmenPage.transform, "No wingman online.", 14, 20);
+            wingmenEmpty.color = TabUi.OffColor;
+            wingmenMore = TabUi.Label(wingmenPage.transform, "", 13, 18);
+            wingmenMore.color = TabUi.OffColor;
+            requestsCaption = TabUi.Label(wingmenPage.transform, "Requests", 14, 18);
+            requestsCaption.color = TabUi.OffColor;
+            for (int i = 0; i < MaxRequestRows; i++) requestRows.Add(RequestRowFor(wingmenPage.transform, i));
+            TabUi.Label(wingmenPage.transform, "Ping modifier + Select (or left click) on a friendly player who runs NO-Pings asks him " +
+                                               "to be your wingman.", 12, 32).color = TabUi.OffColor;
+
+            showingRoute = true;
+            wingmenPage.SetActive(false);
+        }
+
+        private static WaypointRowUi WaypointRowFor(Transform parent, int index)
+        {
+            GameObject go = TabUi.Bar(parent, "Waypoint row " + index, 26);
+            var r = new WaypointRowUi { Go = go, Bg = go.GetComponent<Image>() };
+            go.AddComponent<TabUi.ClickRow>().OnClick = () =>
+            {
+                if (r.Waypoint == null) return;
+                if (r.Waypoint.Kind == PingKind.Waypoint) Waypoints.Route.MakeCurrent(r.Waypoint);
+                SettingsTab.CentreMapOn(r.Waypoint);
+                Changed();
+            };
+            r.Box = TabUi.IconButton(go.transform, "Box", Ui.BoxChecked, 0, () =>
+            {
+                if (r.Waypoint == null) return;
+                Waypoints.Route.SetVisible(r.Waypoint, Waypoints.Route.IsHidden(r.Waypoint));
+                Changed();
+            });
+            TabUi.Place(r.Box.rectTransform, 0, 0, 4, 24);
+            r.Name = Ui.Text(go.transform, "Name", 14, TextAlignmentOptions.MidlineLeft, outline: false);
+            r.Name.overflowMode = TextOverflowModes.Ellipsis;
+            TabUi.Place(r.Name.rectTransform, 0, 0.45f, 28, 0);
+            r.Height = Ui.Text(go.transform, "Height", 14, TextAlignmentOptions.MidlineRight, outline: false);
+            TabUi.Place(r.Height.rectTransform, 0.45f, 0.66f, 0, 0);
+            r.Range = Ui.Text(go.transform, "Range", 14, TextAlignmentOptions.MidlineRight, outline: false);
+            TabUi.Place(r.Range.rectTransform, 0.66f, 1, 0, -28);
+            r.Remove = TabUi.IconButton(go.transform, "Delete", Ui.Cross, 0, () =>
+            {
+                if (r.Waypoint != null && Waypoints.Delete(r.Waypoint)) Sounds.Play(PingSound.UnpingLast);
+                Changed();
+            });
+            TabUi.Place(r.Remove.rectTransform, 1, 1, -24, -4);
+            go.SetActive(false);
+            return r;
+        }
+
+        private static WingmanRowUi WingmanRowFor(Transform parent, int index)
+        {
+            GameObject go = TabUi.Bar(parent, "Wingman row " + index, 26);
+            var r = new WingmanRowUi { Go = go };
+            Action toggle = () =>
+            {
+                if (r.Id == 0) return;
+                FriendEntry e = Wingmen.Book.Get(r.Id);
+                if (e != null) Wingmen.SetSelected(r.Id, !e.Selected);
+                Changed();
+            };
+            go.AddComponent<TabUi.ClickRow>().OnClick = toggle;
+            r.Box = TabUi.IconButton(go.transform, "Box", Ui.BoxChecked, 0, toggle);
+            TabUi.Place(r.Box.rectTransform, 0, 0, 4, 24);
+            r.Swatch = TabUi.IconButton(go.transform, "Colour", Ui.Swatch, 0, () =>
+            {
+                if (r.Id == 0) return;
+                Wingmen.NextColour(r.Id);
+                Changed();
+            });
+            TabUi.Place(r.Swatch.rectTransform, 0, 0, 28, 48);
+            r.Name = Ui.Text(go.transform, "Name", 14, TextAlignmentOptions.MidlineLeft, outline: false);
+            r.Name.overflowMode = TextOverflowModes.Ellipsis;
+            TabUi.Place(r.Name.rectTransform, 0, 1, 54, -30);
+            Image remove = TabUi.IconButton(go.transform, "Remove", Ui.Cross, 0, () =>
+            {
+                if (r.Id == 0) return;
+                string name = GameContext.NameOf(r.Id);
+                Wingmen.Remove(r.Id);
+                Wingmen.Message(name + " is no longer your wingman.");
+                Changed();
+            });
+            TabUi.Place(remove.rectTransform, 1, 1, -24, -4);
+            go.SetActive(false);
+            return r;
+        }
+
+        private static RequestRowUi RequestRowFor(Transform parent, int index)
+        {
+            GameObject go = TabUi.Bar(parent, "Request row " + index, 26);
+            var r = new RequestRowUi { Go = go };
+            r.Text = Ui.Text(go.transform, "Text", 14, TextAlignmentOptions.MidlineLeft, outline: false);
+            r.Text.overflowMode = TextOverflowModes.Ellipsis;
+            TabUi.Place(r.Text.rectTransform, 0, 0.56f, 8, 0);
+            GameObject buttons = TabUi.ButtonBar(go.transform, "Answer", 22);
+            Destroy<LayoutElement>(buttons);
+            TabUi.Place((RectTransform)buttons.transform, 0.56f, 1, 2, -2);
+            (Image bg, TextMeshProUGUI text) accept = TabUi.BarButton(buttons.transform, "ACCEPT", 20, 12, () =>
+            {
+                if (r.Id != 0) Wingmen.Accept(r.Id);
+                Changed();
+            });
+            (Image bg, TextMeshProUGUI text) decline = TabUi.BarButton(buttons.transform, "DECLINE", 20, 12, () =>
+            {
+                if (r.Id != 0) Wingmen.Decline(r.Id);
+                Changed();
+            });
+            TabUi.Highlight(accept, true);
+            TabUi.Highlight(decline, false);
+            r.Accept = accept.bg.gameObject;
+            r.Decline = decline.bg.gameObject;
+            go.SetActive(false);
+            return r;
+        }
+
+        private static void Destroy<T>(GameObject go) where T : Component
+        {
+            T c = go.GetComponent<T>();
+            if (c != null) Object.DestroyImmediate(c);
+        }
+
+        private static void RefreshRoute()
+        {
+            bool imperial = TabUi.Imperial;
+            heightCaption.text = "Height of new waypoints (" + (imperial ? "ft" : "m") + ", GRD = ground)";
+            int chosen = WaypointHeights.Clamp(Plugin.WaypointHeight.Value);
+            for (int i = 0; i < heightButtons.Count; i++)
+            {
+                heightButtons[i].text.text = WaypointHeights.Label(i, imperial);
+                TabUi.Highlight(heightButtons[i], i == chosen);
+            }
+
+            bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
+            List<WaypointRow> rows = WaypointList.Rows(Waypoints.Listed(), Waypoints.Route, PingService.Self, GameContext.NameOf,
+                haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, TabUi.DistanceText,
+                a => WaypointHeights.ShortLabel(a, imperial) ?? TabUi.AltitudeText(a ?? 0),
+                p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); });
+            for (int i = 0; i < waypointRows.Count; i++)
+            {
+                WaypointRowUi r = waypointRows[i];
+                bool used = i < rows.Count;
+                if (r.Go.activeSelf != used) r.Go.SetActive(used);
+                if (!used)
+                {
+                    r.Waypoint = null;
+                    continue;
+                }
+                WaypointRow row = rows[i];
+                r.Waypoint = row.Waypoint;
+                Color owner = row.Own ? Color.white : Wingmen.ColourOf(row.Waypoint.Sender);
+                Color text = row.Done || row.Hidden ? TabUi.OffColor : owner;
+                r.Name.text = row.Title;
+                r.Name.color = text;
+                r.Name.fontStyle = row.Current ? FontStyles.Bold : FontStyles.Normal;
+                r.Height.text = row.Height;
+                r.Height.color = text;
+                r.Range.text = row.Done ? "done" : row.Range;
+                r.Range.color = text;
+                r.Box.sprite = row.Hidden ? Ui.Box : Ui.BoxChecked;
+                r.Box.color = row.Hidden ? TabUi.OffColor : TabUi.OnColor;
+                r.Bg.color = row.Current ? new Color(TabUi.OnColor.r, TabUi.OnColor.g, TabUi.OnColor.b, 0.22f) : TabUi.BarColor;
+                if (r.Remove.gameObject.activeSelf != row.Own) r.Remove.gameObject.SetActive(row.Own);
+            }
+            routeEmpty.gameObject.SetActive(rows.Count == 0);
+            int more = rows.Count - waypointRows.Count;
+            routeMore.gameObject.SetActive(more > 0);
+            if (more > 0) routeMore.text = "+" + more + " more";
+        }
+
+        private static void RefreshWingmen()
+        {
+            List<FriendEntry> online = Wingmen.Online();
+            for (int i = 0; i < wingmanRows.Count; i++)
+            {
+                WingmanRowUi r = wingmanRows[i];
+                bool used = i < online.Count;
+                if (r.Go.activeSelf != used) r.Go.SetActive(used);
+                if (!used)
+                {
+                    r.Id = 0;
+                    continue;
+                }
+                FriendEntry e = online[i];
+                r.Id = e.SteamId;
+                r.Name.text = GameContext.NameOf(e.SteamId);
+                r.Name.color = e.Selected ? Color.white : TabUi.OffColor;
+                r.Box.sprite = e.Selected ? Ui.BoxChecked : Ui.Box;
+                r.Box.color = e.Selected ? TabUi.OnColor : TabUi.OffColor;
+                r.Swatch.color = Wingmen.ColourOf(e.SteamId);
+            }
+            int offline = Wingmen.Book.Friends.Count() - online.Count;
+            wingmenEmpty.gameObject.SetActive(online.Count == 0);
+            int more = online.Count - wingmanRows.Count;
+            wingmenMore.gameObject.SetActive(more > 0 || offline > 0);
+            wingmenMore.text = (more > 0 ? "+" + more + " more" : "") + (more > 0 && offline > 0 ? ", " : "") +
+                               (offline > 0 ? offline + " not on this server" : "");
+
+            var requests = Wingmen.Book.IncomingRequests.Select(e => (e.SteamId, incoming: true))
+                .Concat(Wingmen.Book.OutgoingRequests.Select(e => (e.SteamId, incoming: false))).ToList();
+            requestsCaption.gameObject.SetActive(requests.Count > 0);
+            for (int i = 0; i < requestRows.Count; i++)
+            {
+                RequestRowUi r = requestRows[i];
+                bool used = i < requests.Count;
+                if (r.Go.activeSelf != used) r.Go.SetActive(used);
+                if (!used)
+                {
+                    r.Id = 0;
+                    continue;
+                }
+                (ulong id, bool incoming) = requests[i];
+                r.Id = id;
+                r.Text.text = incoming ? GameContext.NameOf(id) + " asks" : "Waiting for " + GameContext.NameOf(id);
+                r.Text.color = incoming ? Color.white : TabUi.OffColor;
+                if (r.Accept.activeSelf != incoming) r.Accept.SetActive(incoming);
+                if (r.Decline.activeSelf != incoming) r.Decline.SetActive(incoming);
+            }
+        }
+    }
+}

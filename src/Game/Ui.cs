@@ -14,7 +14,7 @@ namespace NOPings.Game
         /// <summary>The map's selected-hostile yellow (MapIconNeutralSelected #FFEE2F), distinct from every icon colour.</summary>
         internal static readonly Color TargetColor = Hex(0xFF, 0xEE, 0x2F);
 
-        private static Sprite ring, diamond, dot, arrow, cross;
+        private static Sprite ring, diamond, dot, arrow, cross, box, boxChecked, swatch;
         private static TMP_FontAsset font;
         private static Material fontMaterial;
 
@@ -32,6 +32,19 @@ namespace NOPings.Game
         /// <summary>A cross of two strokes, for "remove".</summary>
         internal static Sprite Cross => cross ? cross : cross = Make("NOPings.Cross", 32, (x, y) =>
             Fill(Mathf.Min(Segment(x, y, -9, -9, 9, 9), Segment(x, y, -9, 9, 9, -9)), 1.75f));
+
+        /// <summary>An empty check box (a square outline), for the WP tab's lists like the target tab's.</summary>
+        internal static Sprite Box => box ? box : box = Make("NOPings.Box", 32, (x, y) => Band(Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)), 10f, 12.5f));
+
+        /// <summary>A ticked check box: the outline with a filled square inside.</summary>
+        internal static Sprite BoxChecked => boxChecked ? boxChecked : boxChecked = Make("NOPings.BoxChecked", 32, (x, y) =>
+        {
+            float d = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y));
+            return Mathf.Max(Band(d, 10f, 12.5f), Fill(d, 6.5f));
+        });
+
+        /// <summary>A filled square, a wingman's colour.</summary>
+        internal static Sprite Swatch => swatch ? swatch : swatch = Make("NOPings.Swatch", 32, (x, y) => Fill(Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)), 11f));
 
         internal static Sprite ShapeFor(NOPings.Core.PingKind kind) => kind == NOPings.Core.PingKind.Target ? Diamond : Ring;
 

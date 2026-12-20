@@ -93,7 +93,7 @@ namespace NOPings.Game
             builtRevision = PingService.Book.Revision;
             PingPositions.Prune();
             var alive = new HashSet<(ulong, uint)>();
-            foreach (Ping p in PingService.Book.Snapshot(now))
+            foreach (Ping p in PingService.Book.Snapshot(now, PingCategory.Ping))
             {
                 var key = (p.Sender, p.Id);
                 alive.Add(key);

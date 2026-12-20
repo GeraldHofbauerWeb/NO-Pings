@@ -29,8 +29,18 @@ namespace NOPings
         internal static ConfigEntry<bool> InGameControls;
         internal static ConfigEntry<bool> DefaultKeysApplied;
         internal static ConfigEntry<int> ConfigVersion;
+        internal static ConfigEntry<string> WaypointBinding;
+        internal static ConfigEntry<bool> DefaultClicksApplied;
+        internal static ConfigEntry<bool> StaleContacts;
+        internal static ConfigEntry<string> FriendList;
+        internal static ConfigEntry<bool> ShareWithTeam;
+        internal static ConfigEntry<int> WaypointHeight;
+        internal static ConfigEntry<float> ArrivalRadius;
 
-        private const string DefaultPing = "Mod+Select, Mod+Mouse0";
+        // The click triggers are the mod's own actions in the game's controls ("Map ping (click)", "Place waypoint
+        // (click)", defaults left and right mouse button), so they can be rebound there (Gerry, 2026-12-20).
+        private const string DefaultPing = "Mod+Select, Mod+" + Core.ClickActions.MapPing;
+        private const string DefaultWaypoint = "Mod+" + Core.ClickActions.Waypoint;
         private const string DefaultUnpingLast = "Mod+Cancel";
         private const string DefaultClearAll = "Mod+Cancel:hold";
         internal static ConfigEntry<bool> DebugOutput;
@@ -41,6 +51,7 @@ namespace NOPings
             Log = Logger;
             BindConfig();
             Game.PingService.ApplyConfig();
+            Game.Wingmen.Load();
             Game.PingInput.Rebuild();
             ApplyPatches();
             var host = new GameObject("NO-Pings");
@@ -75,6 +86,9 @@ namespace NOPings
                 "aircraft (follow waypoint) come in phase 2." + format);
             UnpingLastBinding = Config.Bind("Bindings", "UnpingLast", DefaultUnpingLast, "Removes your last ping." + format);
             ClearAllBinding = Config.Bind("Bindings", "ClearAll", DefaultClearAll, "Removes all your pings." + format);
+            WaypointBinding = Config.Bind("Bindings", "Waypoint", DefaultWaypoint,
+                "Places a waypoint at the cursor, on the map only (default: the Ping modifier with the \"Place waypoint (click)\" action, " +
+                "a right click)." + format);
             ConfigVersion = Config.Bind("General", "ConfigVersion", 1, "Lets the mod update old defaults once; leave it alone.");
             if (ConfigVersion.Value < 3)
             {
@@ -84,6 +98,12 @@ namespace NOPings
                 if (UnpingLastBinding.Value.Trim() == "Alt+Cancel") UnpingLastBinding.Value = DefaultUnpingLast;
                 if (ClearAllBinding.Value.Trim() == "Alt+Cancel:hold") ClearAllBinding.Value = DefaultClearAll;
                 ConfigVersion.Value = 3;
+            }
+            if (ConfigVersion.Value < 4)
+            {
+                // 0.2.x: the map click was the fixed left mouse button; it is the rebindable "Map ping (click)" action now.
+                if (PingBinding.Value.Replace(" ", "") == "Mod+Select,Mod+Mouse0") PingBinding.Value = DefaultPing;
+                ConfigVersion.Value = 4;
             }
 
             // Assumed defaults (2026-12-19), to be confirmed by Gerry and Seb.
@@ -99,10 +119,24 @@ namespace NOPings
             ShowMissionTargets = Config.Bind("Display", "MissionTargets", true, "Show mission targets from the server (needs a server with NO-Pings).");
             ShowAcceptedRequests = Config.Bind("Display", "AcceptedRequests", true, "Show accepted requests from the server (needs a server with NO-Pings).");
             ShowObjectives = Config.Bind("Display", "Objectives", true, "Show objectives from the server (needs a server with NO-Pings).");
+            StaleContacts = Config.Bind("Display", "StaleContacts", true,
+                "Enemy contacts on the map that are no longer observed (more than 4 s unseen) take their faction's colour, as in the " +
+                "spectator view: Boscali violet, Primeva orange.");
+
+            FriendList = Config.Bind("Wingmen", "List", "",
+                "Your wingmen, kept by the mod: Steam ID, sharing on (1) or off (0), colour (empty: from the Steam ID). Edit in the WP tab.");
+            ShareWithTeam = Config.Bind("Wingmen", "ShareWithTeam", true,
+                "Pings go to the whole team (on) or only to the selected wingmen (off). Waypoints always go only to the selected wingmen.");
+            WaypointHeight = Config.Bind("Waypoints", "Height", Core.WaypointHeights.DefaultIndex,
+                "The height new waypoints get: 0 ground, 1-5 = 10k-50k ft (imperial) or 3k-15k m (metric). Set in the WP tab.");
+            ArrivalRadius = Config.Bind("Waypoints", "ArrivalRadius", (float)Core.RouteState.DefaultArrivalRadius,
+                "Metres (horizontal, height ignored) within which the current waypoint counts as reached and the next becomes current.");
 
             InGameControls = Config.Bind("Controls", "InGameControls", true,
                 "Adds the NO-Pings keys (Ping modifier, Ping, Unping last, Clear all pings) to the game's own controls settings. " +
                 "Set to false if the game's controls ever misbehave with them; the bindings below then work as they are.");
+            DefaultClicksApplied = Config.Bind("Controls", "DefaultClicksApplied", false,
+                "Set by the mod once it has given \"Map ping (click)\" and \"Place waypoint (click)\" their default mouse buttons.");
             DefaultKeysApplied = Config.Bind("Controls", "DefaultKeysApplied", false,
                 "Set by the mod once it has given the Ping modifier its default keys (Left Alt, Right Alt), so a player who removes " +
                 "them in the controls settings does not get them back at every start. \"Restore defaults\" there adds them again.");
@@ -114,7 +148,7 @@ namespace NOPings
                 "Once per game start, when the map is first maximized: writes the map's UI layout, its side panels, the faction " +
                 "colours and the mouse bindings to BepInEx/NO-Pings-dump.txt, plus a screenshot NO-Pings-map.png (phase 0).");
 
-            foreach (ConfigEntry<string> b in new[] { PingBinding, UnpingLastBinding, ClearAllBinding })
+            foreach (ConfigEntry<string> b in new[] { PingBinding, UnpingLastBinding, ClearAllBinding, WaypointBinding })
                 b.SettingChanged += (_, __) =>
                 {
                     Game.PingInput.Rebuild();
@@ -130,6 +164,7 @@ namespace NOPings
             MaxPerPlayer.SettingChanged += apply;
             foreach (ConfigEntry<bool> d in new[] { ShowPlayerPings, ShowMissionTargets, ShowAcceptedRequests, ShowObjectives })
                 d.SettingChanged += apply;
+            StaleContacts.SettingChanged += (_, __) => Game.StaleColours.RepaintAll();
         }
 
         // Each patch class on its own, so one that no longer finds its target after a game update costs only itself.

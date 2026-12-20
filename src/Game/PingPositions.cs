@@ -37,14 +37,16 @@ namespace NOPings.Game
         /// <summary>The ping's current position; y is only meaningful for <see cref="World"/>.</summary>
         internal static GlobalPosition Map(Ping ping)
         {
-            if (ping.Kind == PingKind.Target && TryTargetPosition(ping, out GlobalPosition known)) return known;
+            if (Tracks(ping) && TryTargetPosition(ping, out GlobalPosition known)) return known;
             return new GlobalPosition((float)ping.X, 0, (float)ping.Z);
         }
 
         /// <summary>The ping in 3D: a tracked target where the side knows it, a ground ping just above the terrain.</summary>
         internal static GlobalPosition World(Ping ping)
         {
-            if (ping.Kind == PingKind.Target && TryTargetPosition(ping, out GlobalPosition known)) return known;
+            if (Tracks(ping) && TryTargetPosition(ping, out GlobalPosition known)) return known;
+            // A waypoint with a height sits there (the WP pane's GRD means the ground, below).
+            if (ping.Kind == PingKind.Waypoint && ping.Altitude.HasValue) return new GlobalPosition((float)ping.X, (float)ping.Altitude.Value, (float)ping.Z);
             Entry e = EntryOf(ping);
             double now = PingService.Now;
             if (!e.GroundY.HasValue && now >= e.NextGroundTry)
@@ -71,6 +73,9 @@ namespace NOPings.Game
             }
             foreach ((ulong, uint) key in dead) entries.Remove(key);
         }
+
+        /// <summary>A target designation and a follow waypoint move with their unit.</summary>
+        private static bool Tracks(Ping ping) => ping.Kind == PingKind.Target || ping.Kind == PingKind.Follow;
 
         private static bool TryTargetPosition(Ping ping, out GlobalPosition position)
         {

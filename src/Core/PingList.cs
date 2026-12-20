@@ -72,6 +72,9 @@ namespace NOPings.Core
         /// <summary>Ping lifetimes the settings page offers, from 30 s to 10 min.</summary>
         public static readonly double[] Lifetimes = { 30, 45, 60, 90, 120, 180, 240, 300, 420, 600 };
 
+        /// <summary>Arrival radii the WP tab offers, in metres (horizontal): from 300 m to 5 km, 1.5 km by default.</summary>
+        public static readonly double[] ArrivalRadii = { 300, 500, 1000, 1500, 2000, 3000, 5000 };
+
         /// <summary>Pings per player the settings page offers.</summary>
         public static readonly double[] PingsPerPlayer = { 1, 2, 3, 4, 5, 6, 8, 10, 15, 20 };
 

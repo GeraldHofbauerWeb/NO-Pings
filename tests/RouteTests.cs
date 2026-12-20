@@ -299,3 +299,113 @@ public class ClickActionTests
         Assert.Equal(-1, ClickActions.FallbackMouseButton("Select"));
     }
 }
+
+public class ClickFallbackTests
+{
+    [Fact]
+    public void AClickAction_FallsBackToItsMouseButtonWithTheSameModifiers()
+    {
+        Binding action = Binding.Parse("Mod+" + ClickActions.Waypoint, k => false);
+        Binding mouse = action.OnMouse(ClickActions.FallbackMouseButton(action.Trigger));
+        Assert.Equal(TriggerKind.Mouse, mouse.Kind);
+        Assert.Equal(1, mouse.MouseButton);
+        Assert.Equal(Modifiers.Mod, mouse.Modifiers);
+        // Mouse0 and Mouse1 act on the map only, like the actions they stand in for.
+        Assert.True(mouse.WorksIn(InputContext.Map));
+        Assert.False(mouse.WorksIn(InputContext.Cockpit));
+    }
+
+    [Fact]
+    public void ABadButton_IsRefused() =>
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => Binding.Parse("Mod+Select", k => false).OnMouse(-1));
+
+    [Fact]
+    public void TheArrivalRadii_StartAtTheDefault()
+    {
+        Assert.Contains(RouteState.DefaultArrivalRadius, Stepper.ArrivalRadii);
+        Assert.Equal(2000, Stepper.Step(Stepper.ArrivalRadii, RouteState.DefaultArrivalRadius, 1));
+        Assert.Equal(1000, Stepper.Step(Stepper.ArrivalRadii, RouteState.DefaultArrivalRadius, -1));
+    }
+}
+
+public class WaypointListTests
+{
+    private const ulong Me = 1, Seb = 2, Ann = 3;
+
+    private static string NameOf(ulong id) => id == Seb ? "Seb" : id == Ann ? "Ann" : "Player";
+
+    private static Ping Wp(ulong owner, uint id, int number, double x, double? alt = 9144) =>
+        new Ping(owner, id, PingKind.Waypoint, x, 0, 0, number, PingSource.Player, number, alt);
+
+    private static Ping Follow(ulong owner, uint id, double x) => new Ping(owner, id, PingKind.Follow, x, 0, 77, 0);
+
+    private static List<WaypointRow> Rows(IEnumerable<Ping> list, RouteState route, (double, double)? viewer = null) =>
+        WaypointList.Rows(list, route, Me, NameOf, viewer ?? (0, 0), m => ((int)m) + "m", a => a.HasValue ? ((int)a.Value) + "m" : "GRD");
+
+    [Fact]
+    public void Titles_NameTheWingman()
+    {
+        Assert.Equal("WP2", WaypointList.Title(Wp(Me, 1, 2, 0), Me, NameOf));
+        Assert.Equal("WP2 Seb", WaypointList.Title(Wp(Seb, 1, 2, 0), Me, NameOf));
+        Assert.Equal("Follow Seb", WaypointList.Title(Follow(Seb, 4, 0), Me, NameOf));
+        Assert.Equal("Follow you", WaypointList.Title(Follow(Me, 4, 0), Me, NameOf));
+    }
+
+    [Fact]
+    public void OwnRouteFirst_ThenFollows_ThenWingmenByName()
+    {
+        var list = new List<Ping> { Wp(Seb, 20, 1, 0), Wp(Me, 11, 2, 0), Follow(Seb, 30, 0), Wp(Ann, 40, 1, 0), Wp(Me, 10, 1, 0) };
+        List<WaypointRow> rows = Rows(list, new RouteState());
+        Assert.Equal(new[] { "WP1", "WP2", "Follow Seb", "WP1 Ann", "WP1 Seb" }, rows.Select(r => r.Title));
+        Assert.Equal(new[] { true, true, false, false, false }, rows.Select(r => r.Own));
+    }
+
+    [Fact]
+    public void TheCurrentOfEachRoute_IsMarked()
+    {
+        var route = new RouteState();
+        var list = new List<Ping> { Wp(Me, 10, 1, 0), Wp(Me, 11, 2, 5000), Wp(Seb, 20, 1, 0), Wp(Seb, 21, 2, 9000) };
+        route.Advance(list, Me, 0, 0, 1500);
+        List<WaypointRow> rows = Rows(list, route);
+        Assert.Equal(new[] { false, true, true, false }, rows.Select(r => r.Current));
+        Assert.Equal(new[] { true, false, false, false }, rows.Select(r => r.Done));
+    }
+
+    [Fact]
+    public void HiddenRows_StayInTheList()
+    {
+        var route = new RouteState();
+        var list = new List<Ping> { Wp(Me, 10, 1, 0), Wp(Me, 11, 2, 5000) };
+        route.SetVisible(list[0], false);
+        List<WaypointRow> rows = Rows(list, route);
+        Assert.Equal(2, rows.Count);
+        Assert.True(rows[0].Hidden);
+        Assert.False(rows[0].Current);
+        Assert.True(rows[1].Current);
+    }
+
+    [Fact]
+    public void RangeAndHeight_UseTheGivenReadings()
+    {
+        var list = new List<Ping> { Wp(Me, 10, 1, 3000), Wp(Me, 11, 2, 0, null), Follow(Seb, 30, 0) };
+        List<WaypointRow> rows = WaypointList.Rows(list, new RouteState(), Me, NameOf, (0, 4000), m => ((int)m) + "m",
+            a => a.HasValue ? "30k ft" : "GRD", p => p.Kind == PingKind.Follow ? (0, 1000) : (p.X, p.Z));
+        Assert.Equal("5000m", rows[0].Range);
+        Assert.Equal("30k ft", rows[0].Height);
+        Assert.Equal("GRD", rows[1].Height);
+        // A follow waypoint has no height and its range goes to where its aircraft is now.
+        Assert.Equal("", rows[2].Height);
+        Assert.Equal("3000m", rows[2].Range);
+    }
+
+    [Fact]
+    public void WithoutAViewer_TheRangeIsEmpty()
+    {
+        List<WaypointRow> rows = WaypointList.Rows(new[] { Wp(Me, 10, 1, 3000) }, new RouteState(), Me, NameOf, null, m => "x", a => "h");
+        Assert.Equal("", rows[0].Range);
+    }
+
+    [Fact]
+    public void PingsAreLeftOut() =>
+        Assert.Empty(Rows(new[] { new Ping(Me, 1, PingKind.Ground, 0, 0, 0, 0) }, new RouteState()));
+}

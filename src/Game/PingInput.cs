@@ -37,6 +37,7 @@ namespace NOPings.Game
             Add(bindings, PingAction.Ping, Plugin.PingBinding.Value);
             Add(bindings, PingAction.UnpingLast, Plugin.UnpingLastBinding.Value);
             Add(bindings, PingAction.ClearAll, Plugin.ClearAllBinding.Value);
+            Add(bindings, PingAction.PlaceWaypoint, Plugin.WaypointBinding.Value);
             // The mod's own actions in the game's controls settings, each a binding of its own.
             if (RewiredActions.Available)
             {
@@ -58,8 +59,18 @@ namespace NOPings.Game
             var invalid = new List<string>();
             List<Binding> list = Binding.ParseList(text, IsKeyName, invalid);
             foreach (string bad in invalid) Plugin.Log.LogWarning($"Bindings: \"{bad}\" for {action} is not a valid binding; ignored.");
-            foreach (Binding b in list)
+            foreach (Binding listed in list)
             {
+                Binding b = listed;
+                // The click actions ("Map ping (click)", "Place waypoint (click)") stand in for the left and right mouse
+                // button; without them in the game's controls, or without their default buttons, the buttons themselves.
+                int fallback = b.Kind == TriggerKind.GameAction ? ClickActions.FallbackMouseButton(b.Trigger) : -1;
+                if (fallback >= 0 && (!RewiredActions.Available || RewiredActions.ClickState == ModifierState.Fallback ||
+                                      (Rewired.ReInput.isReady && Rewired.ReInput.mapping.GetAction(b.Trigger) == null)))
+                {
+                    b = b.OnMouse(fallback);
+                    Plugin.Log.LogInfo($"Bindings: \"{listed}\" for {action} uses Mouse{fallback} (the click action is not in the game's controls).");
+                }
                 if (b.Kind == TriggerKind.GameAction && Rewired.ReInput.isReady && Rewired.ReInput.mapping.GetAction(b.Trigger) == null)
                 {
                     Plugin.Log.LogWarning($"Bindings: the game has no action \"{b.Trigger}\" ({action}); \"{b}\" ignored.");
@@ -167,6 +178,10 @@ namespace NOPings.Game
                 case PingAction.ClearAll:
                     if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
                     break;
+                case PingAction.PlaceWaypoint:
+                    // On the map only (Gerry, 2026-12-20); WorksIn keeps the click actions out of the cockpit already.
+                    if (context == InputContext.Map && WaypointOnMap()) Sounds.Play(PingSound.Ping);
+                    break;
             }
         }
 
@@ -177,6 +192,15 @@ namespace NOPings.Game
             if (map == null) return false;
             HoverTarget hover = HoverPick.Pick(map, out Unit unit, out GlobalPosition ground);
             return Place(hover, unit, ground, "map");
+        }
+
+        /// <summary>Places a waypoint on the map at the cursor, on the ground position under it.</summary>
+        private static bool WaypointOnMap()
+        {
+            DynamicMap map = DynamicMap.i;
+            if (map == null) return false;
+            HoverPick.Pick(map, out _, out GlobalPosition ground);
+            return Waypoints.PlaceAt(ground);
         }
 
         /// <summary>Pings what the game's target select would pick in the cockpit, else the ground in view.</summary>
@@ -199,9 +223,12 @@ namespace NOPings.Game
                     GlobalPosition at = hq != null && hq.TryGetKnownPosition(unit, out GlobalPosition known) ? known : unit.GlobalPosition();
                     return PingService.PlaceOwn(PingKind.Target, at, unit.persistentID.Id);
                 case PingKind.Wingman:
+                    // Mod+Select on a friendly player: a wingman request (or the answer to his).
+                    ulong id = unit is Aircraft a && a.Player != null ? a.Player.SteamID : 0;
+                    return id != 0 && Wingmen.Ask(id);
                 case PingKind.Follow:
-                    Plugin.Debug("ping: " + kind + " comes with friends in phase 2; nothing sent");
-                    return false;
+                    // Mod+Select on the own aircraft: the follow waypoint for the selected wingmen, on or off.
+                    return Waypoints.ToggleFollow();
                 default:
                     return false;
             }

@@ -1,8 +1,8 @@
 # NO-Pings: plan
 
-Status 2026-12-20: phase 1 is built (branch `feat/phase-1`, 0.2.0) and waits for the in-game test. Spec by Seb and
-Gerry (Discord, 2026-12-19),
-research against game 0.35 (build 7890779edb9c).
+Status 2026-12-20: phase 1 is built (0.2.0 to 0.2.4). Phases 2 and 3 are built as 0.3.0 (wingmen, waypoints, the WP
+tab, stale contacts; the measuring line is deferred) and wait for the in-game test. Spec by Seb and Gerry (Discord,
+2026-12-19 and 2026-12-20), research against game 0.35 (build 7890779edb9c).
 
 ## What the mod does
 
@@ -18,12 +18,17 @@ map and in the cockpit.
   - both sides confirm;
   - several at once;
   - kept by Steam ID across rounds and independent of the server (Gerry, 2026-12-19).
-- **Waypoints:** only you and your wingmen see them, with the distance to the latest.
-- **WP tab on the map:**
-  - a waypoint list with select and deselect, like the target tab;
-  - a button that cancels all your pings;
-  - which key pings.
-- **Measuring line:** click, draw, click; shows km and nm.
+- **Waypoints** (Gerry, 2026-12-20): modifier + right click on the map places WP1, WP2 ... at the height chosen in the
+  WP tab. Only you and the wingmen you selected see them. Each route has one current waypoint, the only one on the HUD
+  ("WP1 - 2.1nm"); flying within the arrival radius completes it and the next becomes current. The map shows all of
+  them, done ones dimmed.
+- **WP tab on the map** (4th button of the right side panel, decision 19), built like the target tab:
+  - page "Route": the height group (GRD, 10k to 50k ft), the waypoint list (`[x] WP1  30k ft  12.4km`, check box =
+    shown on map and HUD, a click makes it current, delete on own rows), the arrival radius;
+  - page "Wingmen": "Team" (pings to the whole team or only to the selected wingmen), the wingmen on the server with
+    colour and check box (who gets your waypoints, and your pings with Team off), remove, open requests with accept
+    and decline.
+- **Measuring line:** click, draw, click; shows km and nm. Deferred, low priority (decision 26).
 - **Stale contacts:** contacts that are no longer observed get the spectator (faction) colours on the map.
 - **Bindings** (Gerry, 2026-12-19 and 2026-12-20), set in the game's own controls settings (Controls > Edit bindings >
   NO-Pings): a "Ping modifier" (default Left or Right Alt) held with the game's own actions, plus optional direct keys
@@ -32,8 +37,12 @@ map and in the cockpit.
   - unping your last ping: modifier + `Cancel`, a short press;
   - clear all your pings: modifier + `Cancel`, held.
 
-  The BepInEx config still holds the combinations (`Mod+Select, Mod+Mouse0`, `Mod+Cancel`, `Mod+Cancel:hold`, `Mod` being
-  the modifier), for players who want fixed keys instead.
+  - place a waypoint: modifier + right click on the map (0.3.0).
+
+  The clicks are actions of their own in the same category, "Map ping (click)" (default left mouse button) and "Place
+  waypoint (click)" (default right mouse button), so they can be rebound too (decision 21). The BepInEx config still
+  holds the combinations (`Mod+Select, Mod+NOPingsMapClick`, `Mod+NOPingsWaypointClick`, `Mod+Cancel`,
+  `Mod+Cancel:hold`, `Mod` being the modifier), for players who want fixed keys instead.
 
   A press counts on the open map (cursor on the map) or in the cockpit (flying, map closed). On the map a ping marks what
   is under the cursor; in the cockpit what the game's own Target Select would pick near the target designator, else the
@@ -50,9 +59,9 @@ map and in the cockpit.
   - "Pings", the page it opens on: the active pings (kind, sender, distance, time left), a click centres the map, own
     pings can be removed one by one, "Clear my pings";
   - "Settings": which ping types show (on by default: mission targets, accepted requests, objectives, player pings), the
-    lifetimes of ground pings and target designations, the pings per player, the sounds;
-  - the friends list and friend requests;
-  - each friend's colour: a default made from the Steam ID, adjustable.
+    stale-contact colours, the lifetimes of ground pings and target designations, the pings per player, the sounds.
+
+  The wingmen, their colours (a default made from the Steam ID, adjustable) and the requests are on the WP tab.
 
 ## Transport: two kinds of pings (Gerry, 2026-12-19)
 
@@ -89,7 +98,8 @@ are not affected.
   - `DynamicMap`: `iconLayer`, `mapDisplayFactor`, `TryGetCursorCoordinates`, `IsCursorInMapRectangle`. The hover pick
     copies the nearest-icon search of `SelectFromMap`.
   - The tabs are `VirtualMFD` and `MFDScreen`; the target tab is `TargetListSelector`.
-  - Do not replace `MapControls`; it changed in 0.35.
+  - Do not replace `MapControls`; it changed in 0.35. 0.3.0 only swaps its one `Input.GetMouseButtonDown` call (the
+    right click that gives move orders) for a wrapper (transpiler, `InputPatches.MapControlsPatch`).
 - **Stale contacts:** postfix `UnitMapIcon.GetColor` (enemy and not `TrackingInfo.Observed()`, so use the faction
   colour) and `UpdateIcon`.
 - **Cockpit:** a screen-space overlay via `mainCamera.WorldToScreenPoint`, so it works in both HUD modes.
@@ -154,13 +164,52 @@ are not affected.
   5 per player; own pings always show, even with player pings switched off; a designation goes when its target is
   destroyed; a binding without a hold partner fires on the press, one with a hold partner on the release.
 
+## Phases 2 and 3 as built (0.3.0, 2026-12-20)
+
+- **Core** (tested): `FriendBook` (request, accept, decline, remove, 120 s timeout, saved as one config line),
+  `FriendColours` (a colour from the Steam ID, kept away from the hostile red and the target yellow; ten picks),
+  `ShareRules` (who gets what), `RouteState` (current, done, hidden, arrival), `WaypointHeights`, `WaypointList` (the
+  WP tab's rows), `StaleContacts`, `ClickActions`. `PingWire` has five new lines: `W` waypoint (number, height in
+  metres or `G`), `F` request, `K` answer, `U` unfriend, `X` take back my waypoints. Decoding stays strict.
+- **Sharing:** pings go to every modded teammate while "Team" is on, else to the selected wingmen; waypoints and the
+  follow waypoint only to the selected wingmen. A wingman's waypoints are taken only from a wingman and shown only
+  while he is selected. Deselecting one sends him `X`, selecting him or a new pairing sends him the own waypoints, and
+  so does the hello after he rejoins. Requests and answers are only accepted from teammates who run the mod.
+- **Vanilla reuse** (Gerry and Seb, 2026-12-20). The waypoints are drawn with the game's own pieces, client-side:
+  - map marker: a copy of the objective marker a mission's "reach waypoint" objective uses
+    (`ObjectiveMarkerManager.markerPrefab` with its `waypointObjective` sprite and `objName` label);
+  - route line: the move-order line (`DynamicMap.mapWaypointVector`), placed by the game's `MapWaypoint.PlaceMarker`
+    (angle, length, zoom compensation);
+  - HUD: the game's objective markers in both HUD modes (`ObjectiveOverlayManager`, `PhysicalObjectiveOverlay`). A
+    postfix on `GetAllPositions` appends each route's current waypoint as a `MissionPosition.PositionResult` without
+    an objective (`MissionPosition.ResultForPosition`); the game draws it with its own off-screen pointer, and the text
+    postfixes rename "Waypoint 2.1nm" to "WP1 - 2.1nm". When the game's markers do not run (no mission runner), the
+    mod's own cockpit overlay draws the current waypoints instead.
+
+  Not reused: the mission-editor waypoint itself (`ReachWaypointsObjective`, `MissionManager` objectives). Objectives
+  live in server-owned lists (`activeObjectiveNames`, `activeObjectiveData`), their completion runs on the server and
+  counts for the score, so a client-made one would change mission state. The copies made here go into no game list,
+  `DynamicMap.waypoints` and the objective marker manager's list included, and lose every game script. A mission with
+  waypoints of its own shows them as before; the mod's waypoints come on top, labelled "WP1" and coloured. With the
+  HUD set to show one objective, the mod's current waypoints are shown as well. The arrival test copies the idea of
+  `ReachWaypointsObjective.CheckComplete` (the aircraft within the waypoint's range, 50 m by default there, 3D, on the
+  server) but runs on the client, horizontally, with 1.5 km by default.
+- **Stale contacts:** the postfix on `UnitMapIcon.GetColor` uses `Faction.color` for enemy icons whose
+  `TrackingInfo.Observed()` is false; a postfix on `UpdateIcon` repaints an icon when that flips, since the game sets
+  colours only on events. Switch on the PNG tab's settings page, on by default.
+- **Rewired:** two more actions (4101, 4102). Their mouse buttons are added at run time to the player's mouse map, as
+  with the modifier's keys (`Controls.DefaultClicksApplied`, "Restore defaults" adds them again). Without them the
+  config falls back to Mouse0 and Mouse1. Rewired allows the game's Fire on the same button; the mod's actions act
+  only with the modifier held on the map.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
 1. Player pings over Steam: map, cockpit, bindings, cancel, the settings on the map. These work on any server
    (decision 3). Built 2026-12-20, in-game test open.
-2. Friends: requests, colours from the Steam ID, waypoints and the follow waypoint for friends.
-3. Client-only tools: the measuring line and stale colours.
+2. Friends: requests, colours from the Steam ID, waypoints and the follow waypoint for friends. Built 2026-12-20 as
+   0.3.0, in-game test open.
+3. Client-only tools: stale colours built in 0.3.0; the measuring line deferred (decision 26).
 4. Server path and NO-Commander:
    - server pings from the commander;
    - player-ping copies to the server;
@@ -190,3 +239,17 @@ are not affected.
 | 17 | Lifetime | One lifetime per kind for every ping on a client, own ones included; a change applies to the pings already there (Gerry, 2026-12-20) |
 | 18 | Modifier defaults | Left Alt and Right Alt, as before, added once at run time; removing them on purpose sticks, "Restore defaults" brings them back; the other three keys stay unbound (Gerry, 2026-12-20) |
 | 19 | WP pane position | The waypoint pane is the 4th button on the right side panel (`rightButtons[3]`, directly under MIS), built like the TGT pane, not the bottom-right one (Gerry, 2026-12-20) |
+| 20 | Placing waypoints | Modifier + right click, on the map only; the game's right-click move order is skipped while the modifier is held (Gerry, 2026-12-20) |
+| 21 | Click actions | Every click action can be rebound in the game's controls: "Map ping (click)" (default left mouse button) and "Place waypoint (click)" (default right mouse button), acting only with the modifier on the map; the config texts stay as a fallback (Gerry, 2026-12-20) |
+| 22 | Deleting waypoints | In the WP tab, on own rows; Unping last and Clear my pings leave waypoints alone (Gerry, 2026-12-20) |
+| 23 | Height group | GRD, 10k, 20k, 30k, 40k, 50k ft, 30k default (9,144 m above sea level); under metric units GRD, 3k, 6k, 9k, 12k, 15k m; GRD is the ground at the spot; stored and sent in metres (Gerry, 2026-12-20; metric steps and MSL: assumption) |
+| 24 | Wingman list | The share selection, like the target tab's: checked wingmen get your waypoints, and your pings while "Team" is off; "Team" is on by default (assumption); waypoints never go to the whole team (Gerry, 2026-12-20) |
+| 25 | Disconnect and rejoin | A wingman who leaves drops out of the list and comes back with his check box as it was (kept per Steam ID in `Wingmen.List`) (Gerry, 2026-12-20) |
+| 26 | Measuring line | Deferred, low priority (Gerry, 2026-12-20) |
+| 27 | Waypoint names | WP1, WP2 ... per owner in placement order; a new one gets the highest number plus one, so numbering starts again at WP1 once all are deleted (Gerry asked for simple; this is the choice) |
+| 28 | Route | One current waypoint per route, the only one on the HUD; the map shows all. Reached within 1.5 km horizontally, height ignored (assumption; "Reached within" on the WP tab), the next becomes current; done ones stay, grey in the list, dimmed on the map; deleting the current one or clicking another moves the current; for a wingman's route the own aircraft decides (Gerry, 2026-12-20) |
+| 29 | Units | All distances and heights in the player's unit setting with the game's own readings (`UnitConverter.DistanceReading`, `AltitudeReading`); one unit instead of "km / nm"; HUD label "WP1 - 2.1nm" (Gerry, 2026-12-20) |
+| 30 | Vanilla reuse | Map marker, route line and HUD markers are the game's own (copies and its objective markers), client-side only; the mission's objectives and the server are not touched (Gerry and Seb, 2026-12-20; see "Phases 2 and 3 as built") |
+| 31 | Stale contacts | Unobserved enemy contacts in their faction's colour (Boscali violet, Primeva orange), on by default, switch on the PNG settings page (Gerry, 2026-12-20) |
+| 32 | Follow waypoint | Modifier + Select on the own aircraft switches it on and off; it moves with the aircraft and goes to the selected wingmen; it is not part of the route and never completes (assumption) |
+| 33 | Requests | Only between teammates who run the mod; they expire after 2 minutes; notices in the game's own message line (`GameplayUI.GameMessage`) and on the WP tab (assumption for the timeout) |

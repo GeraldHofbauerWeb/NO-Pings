@@ -1,4 +1,9 @@
+using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
+using NOPings.Core;
+using UnityEngine;
 
 namespace NOPings.Game
 {
@@ -13,6 +18,10 @@ namespace NOPings.Game
     //   CombatHUD.DeselectAll(true), DynamicMap.DeselectAllIcons and TargetCam.CancelTarget. These methods have other
     //   callers (aircraft removal, the target tab, spectator switch), so they are skipped only while
     //   ExtraUiInput.Update runs. ExtraUiInput reacts to Cancel in the cockpit and on the map alike, and so does this.
+    // - The right click on the map: DynamicMap.MapControls reads Input.GetMouseButtonDown(1) and, with friendly units
+    //   selected, gives them move orders (DynamicMap.waypoints, UnitCommand.SetDestination). Its only call of
+    //   GetMouseButtonDown is swapped for MapButtonDown, which says "not pressed" for the right button while the Ping
+    //   modifier is held or a NO-Pings binding owns the press (Mod + right click places a waypoint, Gerry 2026-12-20).
     internal static class InputPatches
     {
         /// <summary>True while ExtraUiInput.Update runs.</summary>
@@ -71,7 +80,8 @@ namespace NOPings.Game
 
         private static bool SkipClick(MapIcon.ClickSource source)
         {
-            bool skip = PingInput.OwnsAction("Select") || (source == MapIcon.ClickSource.Mouse && PingInput.OwnsMouse(0));
+            bool skip = PingInput.OwnsAction("Select") ||
+                        (source == MapIcon.ClickSource.Mouse && (PingInput.OwnsMouse(0) || PingInput.OwnsAction(ClickActions.MapPing)));
             if (skip) Plugin.Debug("game's map click skipped (" + source + ", NO-Pings owns it)");
             return skip;
         }
@@ -86,6 +96,41 @@ namespace NOPings.Game
         internal static class AirbaseClickPatch
         {
             private static bool Prefix(MapIcon.ClickSource clickSource) => !SkipClick(clickSource);
+        }
+
+        /// <summary>Input.GetMouseButtonDown for DynamicMap.MapControls: the right button counts as not pressed while the
+        /// mod takes it (Ping modifier held, or a waypoint binding owns the press).</summary>
+        public static bool MapButtonDown(int button)
+        {
+            bool down = Input.GetMouseButtonDown(button);
+            if (!down || button != 1) return down;
+            bool mod = (PingInput.HeldModifiers() & Modifiers.Mod) != 0;
+            if (!mod && !PingInput.OwnsMouse(1) && !PingInput.OwnsAction(ClickActions.Waypoint)) return true;
+            Plugin.Debug("game's map right click skipped (NO-Pings: Ping modifier held)");
+            return false;
+        }
+
+        [HarmonyPatch(typeof(DynamicMap), "MapControls")]
+        internal static class MapControlsPatch
+        {
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            {
+                MethodInfo original = AccessTools.Method(typeof(Input), nameof(Input.GetMouseButtonDown), new[] { typeof(int) });
+                MethodInfo replacement = AccessTools.Method(typeof(InputPatches), nameof(MapButtonDown));
+                int swapped = 0;
+                foreach (CodeInstruction ins in instructions)
+                {
+                    if (ins.Calls(original))
+                    {
+                        ins.opcode = OpCodes.Call;
+                        ins.operand = replacement;
+                        swapped++;
+                    }
+                    yield return ins;
+                }
+                if (swapped != 1) Plugin.Log.LogWarning("Map right click: expected one Input.GetMouseButtonDown in DynamicMap.MapControls, swapped " + swapped +
+                                                        " (game update?); Mod + right click may also move selected units.");
+            }
         }
     }
 }

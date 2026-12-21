@@ -31,6 +31,8 @@ namespace NOPings.Game
             internal RectTransform Rect;
             internal Image Square;
             internal Text Name, Range;
+            /// <summary>Phase 17: the ping's top line ("TGT" / "PNG") above the code, a copy of the name text one line up.</summary>
+            internal Text Top;
         }
 
         private static GameObject root;
@@ -94,10 +96,17 @@ namespace NOPings.Game
                 square.enabled = true;
                 nameText.text = "";
                 rangeText.text = "";
+                // Phase 17: the top line, the name text's copy one of its lines higher (same font, size and alignment).
+                GameObject topGo = Object.Instantiate(nameText.gameObject, nameText.transform.parent, false);
+                topGo.name = "Top line";
+                Text top = topGo.GetComponent<Text>();
+                var tr = (RectTransform)topGo.transform;
+                tr.anchoredPosition = nameText.rectTransform.anchoredPosition + new Vector2(0, LineHeight(nameText));
+                top.text = "";
                 GameLook.Logged("ping boxes", "copies of the game's lock box " + t.name + ": square " + Size(square.rectTransform) + " (" +
                                               (square.sprite != null ? square.sprite.name : "no sprite") + ", " + square.type + "), name " +
                                               Describe(nameText) + ", range " + Describe(rangeText));
-                return new Box { Go = copy, Rect = (RectTransform)copy.transform, Square = square, Name = nameText, Range = rangeText };
+                return new Box { Go = copy, Rect = (RectTransform)copy.transform, Square = square, Name = nameText, Range = rangeText, Top = top };
             }
             catch (Exception e)
             {
@@ -105,6 +114,15 @@ namespace NOPings.Game
                 Plugin.Log.LogWarning("Ping boxes: copying the game's lock box failed (" + e.Message + "); the map keeps the 0.11 frames.");
                 return null;
             }
+        }
+
+        /// <summary>One line of a UI text: the font's line height at the text's size and line spacing.</summary>
+        private static float LineHeight(Text t)
+        {
+            float h = t.fontSize * 1.15f;
+            Font f = t.font;
+            if (f != null && f.fontSize > 0 && f.lineHeight > 0) h = f.lineHeight * t.fontSize / f.fontSize;
+            return h * (t.lineSpacing > 0 ? t.lineSpacing : 1);
         }
 
         private static string Size(RectTransform rt) => rt.rect.width.ToString("0.#") + "x" + rt.rect.height.ToString("0.#");

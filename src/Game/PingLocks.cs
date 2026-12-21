@@ -15,8 +15,7 @@ namespace NOPings.Game
     // wingman > an outdated enemy > the side colour.
     // - A ping recolours the unit's own icon, as a lock turns it green: the "Enemy unit ping" orange or the "Friendly unit
     //   ping" teal, at the lock's full size; no sprite swap (never the lock's X, GameAssets.targetUnitSpriteFriendly, on a
-    //   friendly), no frame. A fresh ping flashes twice between the unit's normal colour and the ping colour
-    //   (Core.PingFlash; every ping, one's own too).
+    //   friendly), no frame. Since phase 17 straight from the game's colour, without the 0.11.0 fresh-ping flash.
     // - An enemy contact the game calls outdated takes the outdated colour (the map's and the TGT row's), keeping the
     //   game's alpha.
     // Phase 15 (Seb, 2026-12-21): an unlocked outdated enemy air contact (aircraft and helicopters) at full size shows the
@@ -181,10 +180,6 @@ namespace NOPings.Game
         internal static Color PingColour(bool friendly) =>
             ColourStore.ToColor(friendly ? PingColours.Current.FriendlyFrame : PingColours.Current.EnemyFrame);
 
-        /// <summary>The unit's normal HUD colour without NO-Pings' ping: the wingman colour or the side's.</summary>
-        internal static Color NormalHudColour(Unit unit, bool friendly) =>
-            WingmanUnits.Contains(unit) ? WingmanUnits.Colour : friendly ? GameLook.HudFriendly : GameLook.HudHostile;
-
         private static bool Friendly(Unit unit)
         {
             FactionHQ local = GameContext.LocalHQ;
@@ -260,7 +255,7 @@ namespace NOPings.Game
             Ping ping = sized.Contains(m) && pinged.TryGetValue(unit, out Ping p) ? p : null;
             bool enemy = !friendly && unit.NetworkHQ != null && DynamicMap.GetFactionMode(unit.NetworkHQ, false) == FactionMode.Enemy;
             bool wingman = WingmanUnits.Contains(unit);
-            HudTint tint = HudColours.PickAt(flashing(m), m.selected || LockedByPlayer(unit), ping != null, PingService.FlashAge(ping), wingman,
+            HudTint tint = HudColours.Pick(flashing(m), m.selected || LockedByPlayer(unit), ping != null, wingman,
                 Plugin.StaleContacts.Value && m.outdated && enemy);
             Color c;
             switch (tint)
@@ -272,12 +267,6 @@ namespace NOPings.Game
                     // The game's new-contact fade runs first.
                     if (m.fresh) return;
                     c = StaleColours.OutdatedColour();
-                    break;
-                case HudTint.Wingman:
-                case HudTint.Side:
-                    // A pinged marker between its flashes: the game's own colour (the side's or the wingman's).
-                    if (ping == null || m.fresh) return;
-                    c = markerColour(m);
                     break;
                 default:
                     // The missile warning and the player's lock: the game's own.
@@ -375,7 +364,7 @@ namespace NOPings.Game
 
         /// <summary>
         /// The physical HUD's marker by the same order (from WingmanHud's SetupMarkerForUnit postfix): a pinged unit at full
-        /// size with its own icon in the ping colour (flashing when fresh), a wingman in the wingman colour, an outdated
+        /// size with its own icon in the ping colour, a wingman in the wingman colour, an outdated
         /// enemy in the outdated colour; the game's alpha kept; the missile warning and the lock left to the game.
         /// </summary>
         internal static void Physical(Unit unit, FactionMode mode, ref PhysicalHUDMarkerManager.MarkerInput r)
@@ -387,7 +376,7 @@ namespace NOPings.Game
             bool friendly = mode == FactionMode.Friendly;
             bool wingman = WingmanUnits.Contains(unit);
             bool outdatedEnemy = Plugin.StaleContacts.Value && mode == FactionMode.Enemy && !Accurate(unit);
-            HudTint tint = HudColours.PickAt(warning, locked, ping != null, PingService.FlashAge(ping), wingman, outdatedEnemy);
+            HudTint tint = HudColours.Pick(warning, locked, ping != null, wingman, outdatedEnemy);
             if (ping != null && !locked)
             {
                 // The lock's size, the unit's own icon (the game's unselected one, unminimized).

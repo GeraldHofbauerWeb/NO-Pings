@@ -96,13 +96,12 @@ public class MapBoxRuleTests
     }
 
     [Theory]
-    // selected (the game's lock), pinged, flash age, wingman, outdated -> tint
-    [InlineData(true, true, 5.0, false, false, HudTint.GameLock)]
-    [InlineData(false, true, 5.0, true, true, HudTint.Ping)]
-    [InlineData(false, true, 0.1, true, false, HudTint.Wingman)]
-    [InlineData(false, true, 0.1, false, true, HudTint.Outdated)]
-    [InlineData(false, false, 5.0, false, true, HudTint.Outdated)]
-    [InlineData(false, false, 5.0, false, false, HudTint.Side)]
-    public void TheMapIcon_TakesTheHudsOrder(bool selected, bool pinged, double age, bool wingman, bool outdated, HudTint expected) =>
-        Assert.Equal(expected, HudColours.PickAt(false, selected, pinged, age, wingman, outdated));
+    // selected (the game's lock), pinged, wingman, outdated -> tint
+    [InlineData(true, true, false, false, HudTint.GameLock)]
+    [InlineData(false, true, true, true, HudTint.Wingman)]
+    [InlineData(false, true, false, true, HudTint.Outdated)]
+    [InlineData(false, true, false, false, HudTint.Side)]
+    [InlineData(false, false, false, true, HudTint.Outdated)]
+    public void TheMapIcon_NeverTakesThePingColour(bool selected, bool pinged, bool wingman, bool outdated, HudTint expected) =>
+        Assert.Equal(expected, MapIconTint.Pick(selected, pinged, wingman, outdated));
 }

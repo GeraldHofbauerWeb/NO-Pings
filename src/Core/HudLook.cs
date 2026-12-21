@@ -34,69 +34,66 @@ namespace NOPings.Core
             : wingman ? HudTint.Wingman
             : outdatedEnemy ? HudTint.Outdated
             : HudTint.Side;
+    }
+
+    /// <summary>
+    /// The map's unit icon (phase 17, Seb: box-only map pings): the game's selected colour > wingman > outdated > side; a
+    /// ping never recolours it (the ping box and its texts carry the ping colour), so a locked or outdated unit stays
+    /// recognisable while pinged.
+    /// </summary>
+    public static class MapIconTint
+    {
+        public static HudTint Pick(bool selected, bool pinged, bool wingman, bool outdatedEnemy) =>
+            HudColours.Pick(false, selected, false, wingman, outdatedEnemy);
+    }
+
+    /// <summary>
+    /// The ping's own lines (phase 17, Seb 2026-12-21; the fresh-ping flash of 0.11.0 is gone): a unit ping gets a top line
+    /// above its code, "TGT" on an enemy, "PNG" on a friendly ("TGT" on a friendly could read as "shoot this"); a ground
+    /// ping none. Lock wins: while the player has the unit locked the game's look shows alone, without the line.
+    /// </summary>
+    public static class PingLines
+    {
+        public const string Enemy = "TGT", Friendly = "PNG";
+
+        public static string TopLine(PingLookKind kind, bool locked) =>
+            locked ? null : kind == PingLookKind.EnemyUnit ? Enemy : kind == PingLookKind.FriendlyUnit ? Friendly : null;
 
         /// <summary>
-        /// The same at a moment of the ping's flash (<see cref="PingFlash"/>): while it shows the unit's normal colour, the
-        /// ping is left out of the order (the wingman, outdated or side colour shows).
+        /// The HUD label as the game's lock text (CombatHUD.ShowTargetInfo: "[player]\ncode\n\n\nrange"), with the top line
+        /// one line above the code and one blank line added at the bottom to balance it, so the code, the gap for the icon
+        /// and the range stay where the game puts them; an empty range keeps its line (a space), so nothing moves when an
+        /// outdated contact loses its range.
         /// </summary>
-        public static HudTint PickAt(bool missileWarning, bool locked, bool pinged, double flashAge, bool wingman, bool outdatedEnemy) =>
-            Pick(missileWarning, locked, pinged && PingFlash.ShowsPingColour(flashAge), wingman, outdatedEnemy);
+        public static string HudText(string top, string player, string code, string range)
+        {
+            string game = PingLock.LabelText(player, code, string.IsNullOrEmpty(range) ? " " : range);
+            return string.IsNullOrEmpty(top) ? game : top + "\n" + game + "\n ";
+        }
+
+        /// <summary>The one-line label at an edge arrow: the top line, then the code and the range.</summary>
+        public static string EdgeText(string top, string code, string range)
+        {
+            string line = (code ?? "") + (string.IsNullOrEmpty(range) ? "" : " " + range);
+            return string.IsNullOrEmpty(top) ? line : top + "\n" + line;
+        }
     }
 
     /// <summary>
-    /// A fresh unit ping flashes twice between the unit's normal colour and the ping colour, then stays in the ping colour
-    /// (Seb, 2026-12-21: red, orange, red, orange; blue, teal, blue, teal). Every ping flashes, one's own too (it confirms
-    /// the ping landed). Never the game's warning colour, and only twice, so it cannot pass for a missile warning.
+    /// An outdated contact's ping shows no range (phase 17, Seb): the game's 20 m test (FactionHQ.IsTargetPositionAccurate,
+    /// as the outdated colour and the "?" icon), checked at every label update, so the range is back as soon as the game
+    /// calls the contact accurate again.
     /// </summary>
-    public static class PingFlash
+    public static class PingRange
     {
-        /// <summary>One step of the flash, in seconds.</summary>
-        public const double Segment = 0.25;
-        public const int Flashes = 2;
+        /// <summary>The map box's line, as TargetMarker.Update writes infoRange: "RNG -" while outdated.</summary>
+        public static string Map(bool accurate, string reading) => accurate ? MapBoxRules.RangeText(reading) : "RNG -";
 
-        /// <summary>From then on the ping colour stays: normal, ping, normal, ping (0.75 s).</summary>
-        public static double Duration => Segment * (2 * Flashes - 1);
+        /// <summary>The HUD label's range: none while outdated (the line stays, empty).</summary>
+        public static string Hud(bool accurate, string reading) => accurate && !string.IsNullOrEmpty(reading) ? reading : null;
 
-        /// <summary>Whether the ping colour shows <paramref name="flashAge"/> seconds after the ping was first seen here.</summary>
-        public static bool ShowsPingColour(double flashAge)
-        {
-            if (double.IsNaN(flashAge) || flashAge < 0 || flashAge >= Duration) return true;
-            return (int)Math.Floor(flashAge / Segment) % 2 == 1;
-        }
-
-        /// <summary>Still flashing (a view repaints every frame until then).</summary>
-        public static bool Flashing(double flashAge) => !double.IsNaN(flashAge) && flashAge >= 0 && flashAge < Duration;
-    }
-
-    /// <summary>
-    /// When this client first saw each ping, so the HUD and the map flash in step and from the moment it arrived. A ping
-    /// first seen when already older than <see cref="FreshWithin"/> (joining late, a view opened later) does not flash.
-    /// </summary>
-    public sealed class FlashClock
-    {
-        public const double FreshWithin = 2;
-
-        private readonly Dictionary<(ulong, uint), double> start = new Dictionary<(ulong, uint), double>();
-
-        /// <summary>Seconds since the ping was first seen here; infinite for one that came in old.</summary>
-        public double FlashAge(ulong sender, uint id, double pingAge, double now)
-        {
-            var key = (sender, id);
-            if (!start.TryGetValue(key, out double s))
-            {
-                s = pingAge <= FreshWithin ? now : double.NegativeInfinity;
-                start[key] = s;
-            }
-            return double.IsNegativeInfinity(s) ? double.PositiveInfinity : now - s;
-        }
-
-        /// <summary>Forgets pings that are gone.</summary>
-        public void Prune(ICollection<(ulong, uint)> alive)
-        {
-            foreach ((ulong, uint) key in start.Keys.Where(k => !alive.Contains(k)).ToList()) start.Remove(key);
-        }
-
-        public int Count => start.Count;
+        /// <summary>The PNG row's range column: "-" while outdated (Seb).</summary>
+        public static string List(bool accurate, string reading) => accurate ? reading ?? "" : "-";
     }
 
     /// <summary>A label's place on screen and how new its ping is.</summary>

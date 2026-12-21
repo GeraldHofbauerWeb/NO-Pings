@@ -93,20 +93,12 @@ namespace NOPings.Game
             {
                 try
                 {
-                    // Phase 16 (Seb): the unit's map icon in the ping colour like the HUD's, by the same order: the game's
-                    // selected colour (a lock) > ping (with its fresh flash) > wingman > outdated > side.
+                    // Phase 17 (Seb: box-only map pings): the icon keeps the map's own colours, a ping never recolours it
+                    // (0.12.0 did); the game's selected colour > wingman > outdated > side (Core.MapIconTint).
                     Unit unit = __instance.unit;
                     bool selected = isSelected(__instance);
-                    NOPings.Core.Ping ping = !selected ? PingLocks.PingOn(unit) : null;
                     bool wingman = Core.WingmanColour.Applies(WingmanUnits.Contains(unit), selected);
-                    Core.HudTint tint = Core.HudColours.PickAt(false, selected, ping != null, PingService.FlashAge(ping), wingman, false);
-                    if (tint == Core.HudTint.Ping)
-                    {
-                        FactionHQ local = GameContext.LocalHQ;
-                        Color c = PingLocks.PingColour(local != null && unit != null && unit.NetworkHQ == local);
-                        __result = new Color(c.r, c.g, c.b, __result.a);
-                        return;
-                    }
+                    Core.HudTint tint = Core.MapIconTint.Pick(selected, PingLocks.IsPinged(unit), wingman, false);
                     if (tint == Core.HudTint.Wingman)
                     {
                         Color w = WingmanUnits.Colour;

@@ -5,11 +5,11 @@ summary: "Draws the active pings on the maximized map: markers under DynamicMap.
 anchors:
   - path: src/Game/MapLayer.cs
     symbol: MapLayer
-    lines: [35, 479]
-    hash: sha256:7e33a1222b25c30e
+    lines: [36, 451]
+    hash: sha256:fc8cbff19c21c489
     quote: internal static class MapLayer
 tags: [client]
-updated: 2026-12-21T03:43:33Z
+updated: 2026-12-21T04:32:21Z
 author: claude
 ---
 
@@ -46,3 +46,6 @@ The range label through `GameRange` (3D from the own aircraft, empty without one
 
 ## 0.12.0 (phase 16)
 A unit ping gets a `PingBoxes` copy of the game's lock box (hidden while the game's own lock box is there), placed and scaled like `TargetMarker.Update`, in the ping colour with its flash; the box's `infoName` and "RNG " `infoRange` only with "show target info" on the maximized map. `Mask` (the game's 80-unit rule, `MapBoxRules.Masked`) replaces the 2e `Spread`: half strength, name dimmed, no RNG (a ground ping: no range). The unit's map icon is repainted (`UpdateColor`) when its ping comes or goes and during the flash; `Destroy` removes a marker with its box.
+
+## 0.13.0 (phase 17)
+No flash and no map icon repaint (the icon keeps the game's colours). The box's top line (`PingBoxes.Box.Top`) "TGT" / "PNG", shown, dimmed and masked with the name; its range `PingRange.Map` ("RNG -" while outdated); the fallback label "-".

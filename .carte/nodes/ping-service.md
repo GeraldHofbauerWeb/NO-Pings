@@ -5,11 +5,11 @@ summary: "The client's pings: the book, own ping ids, placing and removing own p
 anchors:
   - path: src/Game/PingService.cs
     symbol: PingService
-    lines: [11, 247]
-    hash: sha256:0a0648eba16a9a4b
+    lines: [11, 238]
+    hash: sha256:3778660892f0780e
     quote: internal static class PingService
 tags: [client]
-updated: 2026-12-21T02:33:47Z
+updated: 2026-12-21T04:32:21Z
 author: claude
 ---
 
@@ -39,3 +39,6 @@ author: claude
 
 ## 0.11.0
 `Flash` (a `FlashClock`) and `FlashAge(p)`; pruned with the book's revision.
+
+## 0.13.0
+`Flash` / `FlashAge` removed with the fresh-ping flash.

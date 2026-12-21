@@ -151,6 +151,9 @@ namespace NOPings.Game
                 () => edit.HeightIndex, ChooseHeight, refreshers, Changed, editable: () => edit.Editable);
             GameLook.Choice(box.transform, "Reached within", PanelChoices.ArrivalRadii.Length, i => PanelChoices.ArrivalRadiusLabel(i, TabUi.Imperial),
                 () => edit.RadiusIndex, ChooseRadius, refreshers, Changed, editable: () => edit.Editable);
+            // Seb (2026-12-20): the lines between waypoints can be switched off; the markers stay. Phase 17: right under
+            // "Reached within".
+            GameLook.Switches(box.transform, "Map", new[] { ("ROUTE LINES", Plugin.RouteLines) }, refreshers, Changed);
             float buttonHeight = m != null && m.ClearSize.y > 10 ? m.ClearSize.y : 34;
             GameObject buttons = GameLook.HRow(box.transform, "Buttons", buttonHeight);
             // CLEAR in the TGT clear button's place and size, two lines (0.10.0), then SET CURRENT and NEXT.
@@ -159,13 +162,7 @@ namespace NOPings.Game
             setCurrentButton = GameLook.Button(buttons.transform, "SET CURRENT", buttonHeight, SetCurrentClicked);
             // Seb (2026-12-21): DELETE became NEXT; deleting is unticking a row or CLEAR.
             nextButton = GameLook.Button(buttons.transform, "NEXT", buttonHeight, NextClicked);
-            // Seb (2026-12-20): the lines between waypoints can be switched off; the markers stay.
-            GameLook.Switches(box.transform, "Map", new[] { ("ROUTE LINES", Plugin.RouteLines) }, refreshers, Changed);
-            // The hint inside the box (0.10.0), so the list box runs to the bottom like the TGT list.
-            TextMeshProUGUI hint = TabUi.Label(box.transform, "", 12, 30);
-            hint.color = TabUi.OffColor;
-            refreshers.Add(() => hint.text = "Heights in " + (TabUi.Imperial ? "ft" : "m") + ", GRD = on the ground. Ping modifier + right click on " +
-                                             "the map: a waypoint. Click a row to change it; untick it to delete it.");
+            // Phase 17 (Seb): the grey hint is gone; the box hugs its controls.
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
 
             routeList = GameLook.List(root.transform, "Waypoint list", MinRows, rowHeight, 4, fill: true);

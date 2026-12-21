@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [33, 548]
-    hash: sha256:d403c82e918bbfd6
+    lines: [33, 558]
+    hash: sha256:29255a7c0bcd3599
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-21T03:39:54Z
+updated: 2026-12-21T04:32:21Z
 author: claude
 ---
 
@@ -48,3 +48,6 @@ Labels go through `HudLabels` (copies of the game's lock text) while it is there
 
 ## 0.11.1
 Label ranges through `GameRange` (3D from the own aircraft, none without one), rewritten when the metre changes.
+
+## 0.13.0 (phase 17)
+No flash: the label in the ping colour at once. A unit ping's label `PingLines.HudText` with "TGT" / "PNG" above the code (the game's layout kept), at an arrow `PingLines.EdgeText`; no range while the contact is outdated (`GameRange.Accurate`, asked every update; the fallback's text key holds it too).

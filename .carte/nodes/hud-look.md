@@ -1,36 +1,41 @@
 ---
 kind: class
-title: HudColours, PingFlash, FlashClock, LabelSpread, PingHudSprite, ColourDistance
-summary: "Core rules of 0.11.0: the HUD colour order, the fresh-ping flash and its clock, no stacked labels, the never-the-X sprite rule, CIEDE2000."
+title: HudColours, MapIconTint, PingLines, PingRange, LabelSpread, PingHudSprite, ColourDistance
+summary: "Core rules of 0.11.0-0.13.0: the HUD colour order, the map icon tint, the TGT/PNG top line, the outdated range, no stacked labels, the never-the-X rule, CIEDE2000."
 anchors:
   - path: src/Core/HudLook.cs
     symbol: HudColours
-    lines: [27, 44]
-    hash: sha256:fa3876c9089bf23c
+    lines: [27, 37]
+    hash: sha256:0330d6ce018e3f90
     quote: public static class HudColours
   - path: src/Core/HudLook.cs
-    symbol: PingFlash
-    lines: [51, 69]
-    hash: sha256:2bf90dec61e031be
-    quote: public static class PingFlash
+    symbol: PingLines
+    lines: [55, 80]
+    hash: sha256:5b96a1247440439e
+    quote: public static class PingLines
+  - path: src/Core/HudLook.cs
+    symbol: PingRange
+    lines: [87, 97]
+    hash: sha256:4cd21ba6dcac9e22
+    quote: public static class PingRange
   - path: src/Core/HudLook.cs
     symbol: LabelSpread
-    lines: [121, 141]
+    lines: [118, 138]
     hash: sha256:530aa08b1cdb1181
     quote: public static class LabelSpread
   - path: src/Core/HudLook.cs
     symbol: ColourDistance
-    lines: [159, 219]
+    lines: [156, 216]
     hash: sha256:4411ea24402add79
     quote: public static class ColourDistance
-tags: [core, phase-14]
-updated: 2026-12-21T02:33:47Z
+tags: [core, phase-14, phase-17]
+updated: 2026-12-21T04:32:21Z
 author: claude
 ---
 
-## What (0.11.0, Seb 2026-12-21)
-- `HudColours.Pick/PickAt`: missile warning (game) > lock (game) > ping > wingman > outdated > side; `PickAt` leaves the ping out while its flash shows the normal colour.
-- `PingFlash`: 0.25 s steps, normal, ping, normal, ping, then steady from 0.75 s (`ShowsPingColour`, `Flashing`).
-- `FlashClock.FlashAge(sender, id, pingAge, now)`: seconds since first seen here; infinite for a ping first seen older than 2 s; `Prune`.
-- `LabelSpread.Shown(spots, labelSize)`: newest first, a label hides when a shown one is within 4 x 5 label sizes.
-- `PingHudSprite.Of(friendly)`: always the own icon. `ColourDistance.DeltaE2000` (hex or Lab).
+## What
+- `HudColours.Pick`: missile warning (game) > lock (game) > ping > wingman > outdated > side (0.11.0; the fresh-ping flash `PingFlash`/`FlashClock` was removed in 0.13.0).
+- `MapIconTint.Pick(selected, pinged, wingman, outdated)` (0.13.0): the map icon never takes the ping colour.
+- `PingLines` (0.13.0): `TopLine(kind, locked)` "TGT" / "PNG" / none; `HudText(top, player, code, range)` = top + the game's lock text + a balancing line; `EdgeText`.
+- `PingRange` (0.13.0): `Map` ("RNG -" while outdated), `Hud` (none), `List` ("-").
+- `LabelSpread.Shown` (2e on the HUD), `PingHudSprite.Of` (always the own icon), `ColourDistance.DeltaE2000`.

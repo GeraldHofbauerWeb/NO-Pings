@@ -221,9 +221,8 @@ namespace NOPings.Game
                     m.Frame.color = new Color(m.FrameColour.r, m.FrameColour.g, m.FrameColour.b, Mathf.Max(alpha, 0.6f));
                 }
                 m.Arrow.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, Mathf.Max(alpha, 0.6f) * labelAlpha);
-                // Phase 14: a unit ping's label flashes with its marker (its normal colour, then the ping colour, twice).
+                // Phase 17: the ping colour straight away (the 0.11.0 flash is gone).
                 Color labelColour = m.Colour;
-                if (m.LockLabel && !PingFlash.ShowsPingColour(PingService.FlashAge(p))) labelColour = PingLocks.NormalHudColour(PingPositions.UnitOf(p), m.Friendly);
                 if (gameText)
                 {
                     if (m.Label.enabled) m.Label.enabled = false;
@@ -250,7 +249,9 @@ namespace NOPings.Game
                         m.Top.rectTransform.anchoredPosition = new Vector2(0, m.IconHalf + 2 + m.Top.rectTransform.sizeDelta.y / 2);
                     }
                 }
-                float? gameMetres = GameRange.Metres(p);
+                // Phase 17: no range while the pinged contact is outdated; the key holds the test's result, so the range is
+                // back at the next update when the game calls it accurate again.
+                float? gameMetres = GameRange.Accurate(p) ? GameRange.Metres(p) : null;
                 if (gameMetres.HasValue)
                 {
                     // Phase 15: the game's 3D range; the text rewritten when the metre changes or the label moves.
@@ -260,16 +261,19 @@ namespace NOPings.Game
                         m.ShownMetres = shown;
                         string range = TabUi.DistanceText(gameMetres.Value);
                         // One line like the game's objective label ("WP1 - 2.1nm", off screen "MBT 7.3nm"), else the range;
-                        // a known unit on screen as the game's target label (code, three line breaks, range).
+                        // a known unit on screen as the game's target label (the top line, code, three line breaks, range).
                         m.Label.text = waypointMarker ? m.Name + " - " + range
-                            : m.LockLabel && !offScreen ? PingLock.LabelText(m.PlayerName, m.Name, range)
+                            : m.LockLabel && !offScreen ? PingLines.HudText(TopLine(m), m.PlayerName, m.Name, range)
+                            : m.LockLabel ? PingLines.EdgeText(TopLine(m), m.Name, range)
                             : split ? range : m.Name + " " + range;
                     }
                 }
                 else if (m.ShownMetres != -2)
                 {
                     m.ShownMetres = -2;
-                    m.Label.text = split ? "" : m.Name;
+                    m.Label.text = m.LockLabel && !offScreen ? PingLines.HudText(TopLine(m), m.PlayerName, m.Name, null)
+                        : m.LockLabel ? PingLines.EdgeText(TopLine(m), m.Name, null)
+                        : split ? "" : m.Name;
                 }
             }
             if (gameText) HudLabels.End(cam);
@@ -287,6 +291,8 @@ namespace NOPings.Game
         /// </summary>
         private static string RangeText(Marker m)
         {
+            // Phase 17: none while the pinged contact is outdated (the game's 20 m test, asked every update).
+            if (!GameRange.Accurate(m.Ping)) return null;
             float? metres = GameRange.Metres(m.Ping);
             if (!metres.HasValue) return null;
             int bucket = (int)metres.Value;
@@ -305,10 +311,14 @@ namespace NOPings.Game
         /// </summary>
         private static string GameLabel(Marker m, bool waypoint, bool offScreen, string range)
         {
-            if (offScreen) return m.Name + (range != null ? " " + range : "");
+            if (offScreen) return m.LockLabel ? PingLines.EdgeText(TopLine(m), m.Name, range) : m.Name + (range != null ? " " + range : "");
             if (waypoint) return "\n\n\n" + m.Name + (range != null ? " - " + range : "");
-            return PingLock.LabelText(m.LockLabel ? m.PlayerName : null, m.Name, range);
+            // Phase 17: a unit ping's "TGT" / "PNG" line above the code, the game's lock text layout kept (Core.PingLines).
+            return m.LockLabel ? PingLines.HudText(TopLine(m), m.PlayerName, m.Name, range) : PingLock.LabelText(null, m.Name, range);
         }
+
+        /// <summary>A unit ping's top line: "TGT" on an enemy, "PNG" on a friendly (a locked one shows no label at all).</summary>
+        private static string TopLine(Marker m) => m.LockLabel ? PingLines.TopLine(m.Kind, locked: false) : null;
 
         /// <summary>Where the game-text label goes, in screen pixels: the game's marker, our icon, or the arrow's tail.</summary>
         private static Vector2 LabelAnchor(Marker m, bool offScreen, float size)

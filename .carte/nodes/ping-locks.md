@@ -5,11 +5,11 @@ summary: "Phase 12: a pinged unit on both HUDs in the game's own lock look, in i
 anchors:
   - path: src/Game/PingLocks.cs
     symbol: PingLocks
-    lines: [39, 448]
-    hash: sha256:9eeb45ebec3faf95
+    lines: [38, 437]
+    hash: sha256:b437d6ef474fe837
     quote: internal static class PingLocks
 tags: [client, phase-12]
-updated: 2026-12-21T03:39:32Z
+updated: 2026-12-21T04:32:21Z
 author: claude
 ---
 
@@ -24,3 +24,5 @@ Now the HUD marker colours by `HudColours`: legacy markers painted every frame a
 ## 0.11.1 (phase 15)
 The "?" icon: `Question`/`Unquestion` each frame (and after `UpdateMaximized`) for unlocked, full-size outdated enemy aircraft (`OutdatedAirIcon`, `GameAssets.targetUnitSpriteOld`); physical `iconIndex` = `OldSpriteIndex()` (`PhysicalHUDMarkerAtlas.GetSliceIndex`), `isSelected` untouched.
 
+## 0.13.0 (phase 17)
+No flash: `HudColours.Pick` without a flash age; a pinged marker is in the ping colour from the first frame. `NormalHudColour` is gone.

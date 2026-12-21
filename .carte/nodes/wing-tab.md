@@ -5,11 +5,11 @@ summary: 'The "WING" tab on the left button 5 (phase 10): the group (team switch
 anchors:
   - path: src/Game/WingTab.cs
     symbol: WingTab
-    lines: [18, 322]
-    hash: sha256:1e66bdaa56c28b4a
+    lines: [19, 309]
+    hash: sha256:b2c85f740f2effc9
     quote: internal static class WingTab
 tags: [client, phase-10]
-updated: 2026-12-21T03:39:54Z
+updated: 2026-12-21T04:32:22Z
 author: claude
 ---
 
@@ -29,3 +29,6 @@ The title never shrinks: "GROUP AND SETTINGS" when the long one does not fit at 
 
 ## 0.11.1
 Its rows report as "WING" (`RowLine.Columns` without columns: the text size and the inset).
+
+## 0.13.0 (phase 17)
+Top box: "Enemies MARK OUTDATED", "On the HUD WINGMAN NAMES". The settings box: Show rows, the server note, the keys hint last. "N not on this server", the swatch line and the lifetime sentence are gone.

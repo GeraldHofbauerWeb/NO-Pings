@@ -1376,6 +1376,36 @@ Seb's 0.12.0 test results and fixes:
    PNG top box; MARK OUTDATED to WING's top; three grey lines go from WING and the hint from WP; the keys hint to the
    bottom of WING's settings box; ROUTE LINES under "Reached within".
 
+### Built (0.13.0, 2026-12-21)
+
+- **Outdated: no range** (`Core.PingRange`, `Game.GameRange.Accurate`):
+  - the test is the viewer side's `IsTargetPositionAccurate(unit, 20)`; buildings, scenery, containers, own-side and
+    sideless units count as accurate;
+  - it is asked at every label update: the map box writes "RNG -" (as `TargetMarker.Update`), the HUD labels on both
+    HUDs leave the range line empty with the lines in place, the PNG range column reads "-";
+  - the range is back at the next update once accurate; the overlay's and the map fallback's text keys hold the
+    test's result, not only the metres.
+- **No flash:** `PingFlash`, `FlashClock`, `PingService.Flash` / `FlashAge` and the map icon's repaint are gone; the HUD
+  marker, its label and the map box take the ping colour from the first frame (`HudColours.Pick`). The missile-warning
+  blink stays the game's and still wins.
+- **The top line** (`Core.PingLines`):
+  - "TGT" on an enemy unit ping, "PNG" on a friendly one, none on ground pings;
+  - HUD (game lock text copies): `top\n` + the game's text + `\n ` (a balancing line), so the code, the icon gap and
+    the range stay where the game puts them; an empty range keeps its line as a space;
+  - at an edge arrow: the top line over the one-line "code range";
+  - map: a copy of the box's `infoName` one line higher (the font's line height at its size), dimmed and masked with
+    the name, hidden with the texts;
+  - lock wins: a locked unit shows the game's look alone (the HUD label and the map box hide, as before).
+- **Map icon:** `UnitMapIcon.GetColor` takes no ping colour any more (`Core.MapIconTint`: selected > wingman >
+  outdated > side); the box and its texts carry the ping colour. The HUD marker recolour stays.
+- **PNG top box:** "Pings to WHOLE TEAM", "Sound PING SOUNDS", "Lifetime" and "Per player" under CLEAR PINGS and the
+  "Pings: ..." line, the same MAP OPTIONS rows and settings (applied through `PingService.ApplyConfig`); the box hugs
+  them.
+- **WING:** "Enemies MARK OUTDATED" above "On the HUD WINGMAN NAMES" in the top box; "N not on this server", the
+  swatch line and the lifetime sentence are gone; the keys hint is the settings box's last line, under the server note.
+- **WP:** "Map ROUTE LINES" directly under "Reached within"; the grey hint is gone.
+- **Not touched:** the tab row text sizing (`RowLine` sizes, `RowColumns` widths), Gerry's open point.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1423,7 +1453,7 @@ Seb's 0.12.0 test results and fixes:
 17. Outdated pings without a range; no flash, a TGT / PNG line instead (plan above, Seb 2026-12-21): "RNG -" on the map,
     no range on the HUD, "-" in the list, back when accurate; the flash removed; enemy unit pings "TGT", friendly "PNG"
     above the code, gone while locked; on the map the box only in the ping colour, the icon in the game's colour; the
-    ping settings in the PNG top box, WING and WP tidied.
+    ping settings in the PNG top box, WING and WP tidied. Built 2026-12-21 as 0.13.0, in-game test open.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT
@@ -1546,7 +1576,7 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 109 | HUD colour order | One colour per HUD marker: missile warning (game) > lock (game green) > ping (with its fresh flash) > wingman > outdated > side; the game's alpha kept; outdated contacts on both HUDs in the map's outdated colour (`HudColours`; Seb, 2026-12-21; 0.11.0) |
 | 110 | Ping look | A ping recolours the unit's own icon at the lock's size; no sprite swap, never the friendly lock's X, no frame on the HUD; enemy orange `#FF7A00`, friendly teal `#00AE9A` on the HUD, the map (frame, labels) and the PNG list (Seb, 2026-12-21; 0.11.0) |
 | 111 | Teal | `#00AE9A`, CIEDE2000 at least 20 from the cyans and greens, 36 from the map's friendly blue; the "Friendly unit ping" default; an old file with `#2F5BFF` moves to it (colour file version 2) (Seb, 2026-12-21; 0.11.0) |
-| 112 | Fresh-ping flash | Twice in 0.25 s steps between the unit's normal colour and the ping colour, then steady; every ping, one's own too; HUD and map; from first sight here, none for a ping first seen older than 2 s; never the warning colour (`PingFlash`, `FlashClock`; Seb, 2026-12-21; 0.11.0) |
+| 112 | Fresh-ping flash (superseded by 127) | Twice in 0.25 s steps between the unit's normal colour and the ping colour, then steady; every ping, one's own too; HUD and map; from first sight here, none for a ping first seen older than 2 s; never the warning colour (`PingFlash`, `FlashClock`; Seb, 2026-12-21; 0.11.0) |
 | 113 | HUD labels | Copies of the game's lock text on its HUD (legacy `CombatHUD.targetInfo`, physical `PhysicalHMDCenter.targetInfo`), size and font from it every frame, text as `ShowTargetInfo` writes it; ground pings, edge arrows and overlay waypoints the same (`HudLabels`; Seb, 2026-12-21; 0.11.0) |
 | 114 | No stacked labels | Within 4 x 5 label sizes of a shown label only the newest ping's label shows, HUD and map; the markers keep their colour (`LabelSpread`; Seb, 2026-12-21; 0.11.0) |
 | 115 | Row text size | The TGT rows' shown size: a drawn TGT row's (largest), else the template laid out once at the row's size with a sample, else the stored one; capped to the row height; column widths at that size (Seb, 2026-12-21; 0.11.1) |
@@ -1555,8 +1585,13 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 118 | Neon ping colours | Enemy `#FFA726`, friendly `#00F5C4`; colour file version 3 moves untouched `#FF7A00` / `#00AE9A`; the teal's closeness to the cyans accepted (Seb, 2026-12-21; 0.11.1) |
 | 119 | "?" icon | An unlocked, full-size outdated enemy air contact on both HUDs shows `GameAssets.targetUnitSpriteOld` in its order colour; locked, minimized, ground and sea unchanged; the map unchanged (Seb, 2026-12-21; 0.11.1) |
 | 120 | Game distances | Every range `DistanceReading(FastMath.Distance(own aircraft, P))`, P the known position, a waypoint at its height, a ground ping on the ground; none without an own aircraft; the reach test stays horizontal (Seb, 2026-12-21; 0.11.1) |
-| 121 | Map ping colours | The map takes the HUD's ping colours, flash and order; the unit's own map icon too (`GetColor` postfix: selected > ping > wingman > outdated > side) (Seb, 2026-12-21; 0.12.0) |
+| 121 | Map ping colours (the map icon part superseded by 129) | The map takes the HUD's ping colours, flash and order; the unit's own map icon too (`GetColor` postfix: selected > ping > wingman > outdated > side) (Seb, 2026-12-21; 0.12.0) |
 | 122 | Ping box | A copy of the game's lock box (`DynamicMap.targetMarker`) in `infoLayer`, placed and scaled like `TargetMarker.Update` (1 maximized, 0.5 minimap, over the map image's scale); the square `targetUnitSprite` for both sides, never the friendly X; replaces the frame (Seb, 2026-12-21; 0.12.0) |
 | 123 | Box texts | The copy's `infoName` (the code) and `infoRange` ("RNG " + the game's 3D range); no player, SPD, ALT, HDG; only with "show target info" on the maximized map (Seb, 2026-12-21; 0.12.0) |
 | 124 | Lock wins on the map | While the unit has the game's lock box our box and texts hide (Seb, 2026-12-21; 0.12.0) |
 | 125 | Map masking | A ping's mark within 80 units of a newer ping's mark or any game lock box is masked: half strength, the name dimmed, no RNG (a ground ping: no range); replaces the map's 2e rule; the HUD keeps it (Seb, 2026-12-21; 0.12.0) |
+| 126 | Outdated pings without a range | The viewer side's `IsTargetPositionAccurate(unit, 20)` at every label update: map "RNG -", HUD no range (the lines in place), PNG "-"; back once accurate (Seb, 2026-12-21; 0.13.0) |
+| 127 | No flash | The fresh-ping flash is removed; the ping colour from the first frame; supersedes 112 (Seb, 2026-12-21; 0.13.0) |
+| 128 | Top line | "TGT" over an enemy unit ping's code, "PNG" over a friendly's, none on ground pings; the game's lock text layout kept on the HUD (a balancing line below), a copy of `infoName` one line up on the map; masked and dimmed with the code; none while locked (Seb, 2026-12-21; 0.13.0) |
+| 129 | Box-only map pings | The unit's map icon keeps the game's colours (selected > wingman > outdated > side); only the ping box and its texts take the ping colour (Seb, 2026-12-21; 0.13.0) |
+| 130 | Settings moved | WHOLE TEAM, PING SOUNDS, Lifetime, Per player in the PNG top box; MARK OUTDATED in WING's top box; WING's three grey lines and WP's hint gone; the keys hint last in WING's settings box; ROUTE LINES under "Reached within" (Seb, 2026-12-21; 0.13.0) |

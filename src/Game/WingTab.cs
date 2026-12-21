@@ -10,11 +10,12 @@ namespace NOPings.Game
 {
     // The "WING" tab on the map's left side panel, button 5 (phase 10, Seb 2026-12-21; a copy of the HUD tab like PNG),
     // titled "GROUP MANAGEMENT AND SETTINGS" ("GROUP AND SETTINGS" when the long one does not fit at the TGT title's
-    // size; phase 13: titles never shrink). First the group: "Pings to WHOLE TEAM", "Wingman names on the HUD", the players (you, the wingmen on the
-    // server with their colour swatch and box = gets my waypoints and pings, REMOVE; the other teammates with the mod,
-    // ASK) and the requests (ACCEPT, DECLINE). Then every setting that was on the PNG tab: what shows, outdated enemies,
-    // the ping lifetime, pings per player, sounds. A ping on a friendly player asks nothing since 0.8.0 (it is a
-    // friendly unit ping): ASK here is the way to ask.
+    // size; phase 13: titles never shrink). First the group box: "Enemies MARK OUTDATED" and "On the HUD WINGMAN NAMES"
+    // (phase 17; "Pings to WHOLE TEAM" went to the PNG tab with the lifetime, pings per player and sounds), the players
+    // (you, the wingmen on the server with their colour swatch and box = gets my waypoints and pings, REMOVE; the other
+    // teammates with the mod, ASK) and the requests (ACCEPT, DECLINE). Then the settings box: what shows, the server
+    // note and the keys hint. A ping on a friendly player asks nothing since 0.8.0 (it is a friendly unit ping): ASK here
+    // is the way to ask.
     internal static class WingTab
     {
         private const string ShortName = "WING";
@@ -33,7 +34,7 @@ namespace NOPings.Game
         private static readonly List<Action> refreshers = new List<Action>();
         private static TMP_Text title;
         private static bool titleChecked;
-        private static TextMeshProUGUI wingmenEmpty, wingmenMore, requestsCaption;
+        private static TextMeshProUGUI wingmenEmpty, requestsCaption;
         private static TabUi.ScrollList wingmenList;
         private static float rowHeight;
         private static readonly List<WingmanRowUi> wingmanRows = new List<WingmanRowUi>();
@@ -153,20 +154,17 @@ namespace NOPings.Game
 
             // The group (from the WP tab's Wingmen page, 0.5.0-0.7.0).
             GameObject team = TgtLayout.TopBox(root.transform, "Group box", m, refreshers);
-            GameLook.Switches(team.transform, "Pings to", new[] { ("WHOLE TEAM", Plugin.ShareWithTeam) }, refreshers, Changed);
+            // Phase 17 (Seb): MARK OUTDATED where "Pings to" was (that went to the PNG tab with the other ping settings).
+            GameLook.Switches(team.transform, "Enemies", new[] { ("MARK OUTDATED", Plugin.StaleContacts) }, refreshers, Changed);
             // Phase 6 (Seb): the wingmen's names next to their aircraft on the HUD, all the time.
             GameLook.Switches(team.transform, "On the HUD", new[] { ("WINGMAN NAMES", Plugin.WingmanNames) }, refreshers, Changed);
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
             wingmenList = GameLook.List(root.transform, "Wingman list", VisibleWingmanRows, rowHeight, 4);
             wingmenEmpty = TabUi.Label(root.transform, "No other player with NO-Pings on your side.", 13, 18);
             wingmenEmpty.color = TabUi.OffColor;
-            wingmenMore = TabUi.Label(root.transform, "", 12, 16);
-            wingmenMore.color = TabUi.OffColor;
             requestsCaption = TabUi.Label(root.transform, "Requests", 13, 16);
             requestsCaption.color = TabUi.OffColor;
             for (int i = 0; i < MaxRequestRows; i++) requestRows.Add(RequestRowFor(root.transform, i));
-            TabUi.Label(root.transform, "Swatch: the next colour. Box: he gets your waypoints (and your pings with WHOLE TEAM off). ASK on " +
-                                        "a teammate's row asks him to be your wingman.", 12, 30).color = TabUi.OffColor;
 
             // The settings (from the PNG tab's Settings page, 0.6.0-0.7.0): MAP OPTIONS rows in an outlined group.
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
@@ -176,16 +174,8 @@ namespace NOPings.Game
             GameLook.Switches(group.transform, "", new[] { ("REQUESTS*", Plugin.ShowAcceptedRequests), ("OBJECTIVES*", Plugin.ShowObjectives) },
                 refreshers, Changed);
             TabUi.Label(group.transform, "* needs a server with NO-Pings (later)", 12, 16).color = TabUi.OffColor;
-            GameLook.Switches(group.transform, "Enemies", new[] { ("MARK OUTDATED", Plugin.StaleContacts) }, refreshers, Changed);
-            GameLook.Choice(group.transform, "Lifetime", PanelChoices.Lifetimes.Length, i => PanelChoices.LifetimeLabels[i],
-                () => PanelChoices.NearestIndex(PanelChoices.Lifetimes, Plugin.Lifetime.Value),
-                i => Plugin.Lifetime.Value = (float)PanelChoices.Lifetimes[i], refreshers, Changed);
-            GameLook.Choice(group.transform, "Per player", PanelChoices.PingsPerPlayer.Length, i => PanelChoices.PingsPerPlayerLabels[i],
-                () => PanelChoices.NearestIndex(PanelChoices.PingsPerPlayer, Plugin.MaxPerPlayer.Value),
-                i => Plugin.MaxPerPlayer.Value = (int)PanelChoices.PingsPerPlayer[i], refreshers, Changed);
-            GameLook.Switches(group.transform, "Sound", new[] { ("PING SOUNDS", Plugin.PingSounds) }, refreshers, Changed);
-            TabUi.Label(root.transform, "Lifetime and pings per player apply to every ping you see. Keys: Controls > Edit bindings > " +
-                                        "NO-Pings.", 12, 30).color = TabUi.OffColor;
+            // Phase 17 (Seb): the keys hint as the settings box's last line.
+            TabUi.Label(group.transform, "Keys: Controls > Edit bindings > NO-Pings.", 12, 16).color = TabUi.OffColor;
         }
 
         private static WingmanRowUi WingmanRowFor(Transform parent, int index)
@@ -290,11 +280,8 @@ namespace NOPings.Game
                 r.Ask.Set(true);
             }
             RowLine.Columns("WING", lines);
-            int offline = Wingmen.Book.Friends.Count() - online.Count;
             wingmenEmpty.gameObject.SetActive(players.Count <= 1);
             wingmenList.Fit(players.Count);
-            wingmenMore.gameObject.SetActive(offline > 0);
-            if (offline > 0) wingmenMore.text = offline + " not on this server";
 
             var requests = Wingmen.Book.IncomingRequests.Select(e => (e.SteamId, incoming: true))
                 .Concat(Wingmen.Book.OutgoingRequests.Select(e => (e.SteamId, incoming: false))).ToList();

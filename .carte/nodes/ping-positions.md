@@ -5,11 +5,11 @@ summary: "Where a ping is now: targets at the side's known position of the unit,
 anchors:
   - path: src/Game/PingPositions.cs
     symbol: PingPositions
-    lines: [15, 133]
-    hash: sha256:211385568ec639b6
+    lines: [15, 145]
+    hash: sha256:05e54057efdb82cc
     quote: internal static class PingPositions
 tags: [client]
-updated: 2026-12-21T00:54:45Z
+updated: 2026-12-21T03:39:54Z
 author: claude
 ---
 
@@ -24,3 +24,6 @@ Only target designations track a unit; `World` reads a waypoint's height each ca
 
 ## 0.8.0
 `UnitOf(ping)`: a unit ping's unit, looked up at most once a second until found.
+
+## 0.11.1
+`RangePoint(p)`: the known position of a unit ping, a waypoint at its height, else the ground point without the 3 m offset.

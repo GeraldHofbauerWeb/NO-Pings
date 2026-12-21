@@ -5,11 +5,11 @@ summary: "Pure rules of the PNG tab's ping list: rows newest first, kind, sender
 anchors:
   - path: src/Core/PingList.cs
     symbol: PingList
-    lines: [24, 80]
-    hash: sha256:9b27998229ff3116
+    lines: [24, 84]
+    hash: sha256:6cf1932c17952ba0
     quote: public static class PingList
 tags: [core]
-updated: 2026-12-20T23:07:18Z
+updated: 2026-12-21T03:39:54Z
 author: claude
 ---
 
@@ -27,3 +27,6 @@ author: claude
 
 ## 0.6.0
 The arrow `Stepper` is gone with the arrows; the panels' value sets are [PanelChoices](../nodes/panel-choices.md).
+
+## 0.11.1
+`Rows(..., rangeOf)`: the game's range replaces the horizontal one when given.

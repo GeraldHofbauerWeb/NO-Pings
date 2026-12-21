@@ -275,7 +275,7 @@ namespace NOPings.Game
             List<WaypointRow> rows = WaypointList.Rows(listed, Waypoints.Route, PingService.Self, GameContext.NameOf,
                 haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, TabUi.DistanceText,
                 a => WaypointHeights.ShortText(a, imperial),
-                p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); });
+                p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); }, GameRange.Text);
             while (waypointRows.Count < rows.Count) waypointRows.Add(WaypointRowFor(routeList.Content, waypointRows.Count));
             var lines = new List<RowLine>();
             Sprite waypointIcon = WaypointMap.WaypointSprite != null ? WaypointMap.WaypointSprite : Ui.Diamond;
@@ -307,7 +307,7 @@ namespace NOPings.Game
                 r.Ui.SetCurrent(row.Current);
                 r.Ui.SetSelected(Waypoints.Selection.IsSelected(row.Waypoint));
             }
-            RowLine.Columns(lines, ColumnSamples.Height(imperial), ColumnSamples.RangeOrDone(TabUi.DistanceText));
+            RowLine.Columns("WP", lines, ColumnSamples.Height(imperial), ColumnSamples.RangeOrDone(TabUi.DistanceText));
             Ping selected = edit.Target;
             setCurrentTarget = selected != null ? WaypointEdit.SetCurrentTarget(selected, Waypoints.Route.Current(listed, selected.Sender)) : null;
             nextOwner = WaypointEdit.NextOwner(selected, PingService.Self);

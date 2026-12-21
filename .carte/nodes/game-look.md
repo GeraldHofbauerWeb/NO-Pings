@@ -5,11 +5,11 @@ summary: "Phase 7: the PNG and WP panels' pieces copied from the game's screens 
 anchors:
   - path: src/Game/GameLook.cs
     symbol: GameLook
-    lines: [29, 1291]
-    hash: sha256:2284996f4f169dfa
+    lines: [29, 1319]
+    hash: sha256:5e965b4e237c5c68
     quote: internal static class GameLook
 tags: [client, phase-7]
-updated: 2026-12-21T02:16:16Z
+updated: 2026-12-21T03:39:32Z
 author: claude
 ---
 
@@ -49,3 +49,7 @@ Read from the theme when painted: on `AllClear`, off `colorIsOff` (#808080), red
 - `Title(parent, source, text, measures, tab)`: a holder of the TGT title's height, the copy at the TGT title's left edge and width, its text settings copied exactly (auto-sizing only as the TGT title has it, never above its shown size); `TitleFits` at the TGT size (`PanelTitle`); `TitleReport` for the dump.
 - `LookRow` keeps the template's name and distance texts as empty placeholders; `Name` is the RowLine's main label, `Line` the right group; `AddButton` registers with the RowLine.
 - List margins: the scrollbar is no longer in the right padding (RowLine takes it off while it shows).
+
+## 0.11.1
+`DrawnTgtRowSizes`: the sizes of the TGT rows the game has drawn (auto-size done).
+

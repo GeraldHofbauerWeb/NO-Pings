@@ -5,11 +5,11 @@ summary: "Phase 0: writes what only the running game shows (map layout, side pan
 anchors:
   - path: src/Game/RuntimeDump.cs
     symbol: RuntimeDump
-    lines: [29, 419]
-    hash: sha256:53c57e55648cec87
+    lines: [29, 424]
+    hash: sha256:93c5859820d3b9ce
     quote: internal static class RuntimeDump
 tags: [debug, phase-0]
-updated: 2026-12-21T02:16:16Z
+updated: 2026-12-21T03:39:54Z
 author: claude
 ---
 
@@ -43,3 +43,6 @@ The panel dump has the TGT layout copied to PNG, WP and WING.
 
 ## 0.10.1
 The panel dump adds "Titles" (the TGT title's size and settings and ours) and "Top boxes" (heights next to the TGT filter box's).
+
+## 0.11.1
+The panel dump adds "Row texts" (`RowLine.Reports` per list).

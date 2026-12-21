@@ -5,16 +5,16 @@ summary: "Phase 5: the 15 NO-Pings colour slots, a theme's colour set (stored ov
 anchors:
   - path: src/Core/PingColours.cs
     symbol: PingColourSet
-    lines: [109, 194]
-    hash: sha256:dbedff781c93b371
+    lines: [113, 198]
+    hash: sha256:a12a39a35b90e0ba
     quote: public sealed class PingColourSet
   - path: src/Core/PingColours.cs
     symbol: PingColours
-    lines: [197, 288]
-    hash: sha256:2272a7f09cb48d48
+    lines: [201, 295]
+    hash: sha256:5afddf8eed521da8
     quote: public static class PingColours
 tags: [core, phase-5]
-updated: 2026-12-21T02:33:47Z
+updated: 2026-12-21T03:39:32Z
 author: claude
 ---
 
@@ -28,3 +28,7 @@ The two frame slots are for the map frame only (tooltips "on the map").
 
 ## 0.11.0 (phase 14)
 "Friendly Unit Ping" defaults to the teal `#00AE9A` (`PingStyle.FriendlyFrame`); `ColourSlot.Retired` holds `#2F5BFF`, which a file older than version 2 (`PingColours.Version` 2, `VersionOf`) drops on load, so it takes the teal. Tooltips: HUD, map and PNG list.
+
+## 0.11.1 (phase 15)
+Version 3; `ColourSlot.Retired` holds (colour, version that retired it): enemy `#FF7A00` (3), friendly `#2F5BFF` (2) and `#00AE9A` (3). Defaults `#FFA726` / `#00F5C4`.
+

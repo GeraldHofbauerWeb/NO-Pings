@@ -133,13 +133,18 @@ public class FrameColourTests
     [Fact]
     public void TheOrange_KeepsAwayFromWhatIsShown()
     {
-        foreach (string c in Shown()) Assert.True(DeltaE(PingStyle.EnemyFrame, c) >= 30, "orange vs " + c + ": " + DeltaE(PingStyle.EnemyFrame, c));
+        // Phase 15 (Seb's brightest pair): the neon orange comes near two ambers no player sees next to a ping: the
+        // Primeva faction orange (a player sees only red and blue sides, decision 31) and the retired fade yellow.
+        var ambers = new[] { "#FFB800", "#FFD23F" };
+        foreach (string c in Shown().Except(ambers)) Assert.True(DeltaE(PingStyle.EnemyFrame, c) >= 30, "orange vs " + c + ": " + DeltaE(PingStyle.EnemyFrame, c));
+        foreach (string c in ambers) Assert.True(DeltaE(PingStyle.EnemyFrame, c) >= 13, "orange vs " + c + ": " + DeltaE(PingStyle.EnemyFrame, c));
     }
 
     [Fact]
     public void TheTeal_KeepsAwayFromWhatIsShown()
     {
-        foreach (string c in Shown()) Assert.True(DeltaE(PingStyle.FriendlyFrame, c) >= 30, "teal vs " + c + ": " + DeltaE(PingStyle.FriendlyFrame, c));
+        // Phase 15: the neon teal; the cyans and the palette spring green are the closest (CIE76 24 to 28, Seb accepts).
+        foreach (string c in Shown()) Assert.True(DeltaE(PingStyle.FriendlyFrame, c) >= 24, "teal vs " + c + ": " + DeltaE(PingStyle.FriendlyFrame, c));
         // The Boscali spectator violet (the blue's closest before 0.11.0): far from the teal.
         Assert.True(DeltaE(PingStyle.FriendlyFrame, "#A76BFF") >= 20);
     }

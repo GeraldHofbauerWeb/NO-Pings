@@ -117,7 +117,8 @@ namespace NOPings.Game
             bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
             List<PingRow> list = PingList.Rows(PingService.Book, PingService.Now, PingService.Self,
                 p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); }, GameContext.NameOf,
-                haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, PingService.Shows, TabUi.DistanceText);
+                haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, PingService.Shows, TabUi.DistanceText,
+                GameRange.Text);
             while (rows.Count < list.Count) rows.Add(PingRowUi(pingList.Content, rows.Count));
             var lines = new List<RowLine>();
             for (int i = 0; i < rows.Count; i++)
@@ -148,7 +149,7 @@ namespace NOPings.Game
                 lines.Add(r.Ui.Line);
             }
             // The grid, range and time columns as wide as their longest value in the unit system, the same in every row.
-            RowLine.Columns(lines, ColumnSamples.Grid(), ColumnSamples.Range(TabUi.DistanceText), ColumnSamples.Time());
+            RowLine.Columns("PNG", lines, ColumnSamples.Grid(), ColumnSamples.Range(TabUi.DistanceText), ColumnSamples.Time());
             emptyText.gameObject.SetActive(list.Count == 0);
             pingList.Fit(list.Count);
         }
@@ -213,6 +214,8 @@ namespace NOPings.Game
         {
             var r = new PingListRow();
             r.Ui = GameLook.Row(parent, "Ping row " + index, withBox: true, () => CentreMapOn(r.Ping), rowHeight);
+            // Phase 15 (Seb): the unit's code is never cut; the sender gives way first, to "…".
+            r.Ui.Line.MainFixed = true;
             // Phase 11 (Seb, 2026-12-21): the checkmark, as in the TGT list.
             GameLook.ClickOn(r.Ui.Box, () =>
             {

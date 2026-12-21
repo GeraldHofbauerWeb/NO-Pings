@@ -129,7 +129,6 @@ namespace NOPings.Game
             float size = Screen.height / 1080f * StateFactor(map);
             // The waypoint labels' size on screen: their units are the map's (MapBase), ours are "size" pixels.
             float labelScale = MapBase(map) / Mathf.Max(1e-6f, size);
-            bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
             Dictionary<Unit, UnitMapIcon> icons = null;
             try { icons = iconLookup(map); }
             catch { icons = null; }
@@ -191,16 +190,13 @@ namespace NOPings.Game
                 m.Top.color = WithAlpha(label, labelAlpha);
                 m.Bottom.color = WithAlpha(label, labelAlpha);
                 labelled.Add(m);
-                if (haveViewer)
+                // Phase 15: the game's 3D range from the own aircraft; none without one.
+                float? metres = GameRange.Metres(p);
+                int shownMetres = metres.HasValue ? (int)metres.Value : -2;
+                if (shownMetres != m.ShownMetres)
                 {
-                    GlobalPosition world = PingPositions.World(p);
-                    double metres = Distance.Metres(viewer.x, viewer.z, world.x, world.z);
-                    int shown = (int)(metres / 100);
-                    if (shown != m.ShownMetres)
-                    {
-                        m.ShownMetres = shown;
-                        SetText(m.Bottom, TabUi.DistanceText(metres));
-                    }
+                    m.ShownMetres = shownMetres;
+                    SetText(m.Bottom, metres.HasValue ? TabUi.DistanceText(metres.Value) : "");
                 }
                 float scale = m.Legacy ? labelScale : 1f;
                 PlaceLabel(m.TopRect, scale, half, above: true);

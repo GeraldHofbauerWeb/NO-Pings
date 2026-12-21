@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [33, 545]
-    hash: sha256:33ff134f55f02e58
+    lines: [33, 548]
+    hash: sha256:d403c82e918bbfd6
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-21T02:33:47Z
+updated: 2026-12-21T03:39:54Z
 author: claude
 ---
 
@@ -45,3 +45,6 @@ A known unit's ping draws only the label, like `CombatHUD.targetInfo`, centred o
 
 ## 0.11.0 (phase 14)
 Labels go through `HudLabels` (copies of the game's lock text) while it is there: a unit as `PingLock.LabelText` at the game's marker (`PingLocks.TryMarkerScreen`), a ground ping the same with the sender's name, one line at an edge arrow, one line under an overlay waypoint; a unit ping's label in the ping colour, flashing with the marker. The canvas keeps rings, waypoint icons and arrows; its own labels stand in otherwise.
+
+## 0.11.1
+Label ranges through `GameRange` (3D from the own aircraft, none without one), rewritten when the metre changes.

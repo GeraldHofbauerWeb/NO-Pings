@@ -107,8 +107,13 @@ namespace NOPings.Core
         public double Separator;
         /// <summary>The least room between the main label and the right group.</summary>
         public double Gap;
-        /// <summary>What a cut sender keeps at least ("Abc…").</summary>
+        /// <summary>What a cut sender keeps at least ("Abc…"; phase 13), or just "…" (phase 15, a PNG row).</summary>
         public double SenderMin;
+        /// <summary>
+        /// Phase 15 (Seb, 2026-12-21): the main label is never cut (a PNG row's unit code, at most 6 characters); the
+        /// sender gives way alone, down to <see cref="SenderMin"/> and then to nothing.
+        /// </summary>
+        public bool MainFixed;
     }
 
     public static class RowColumns
@@ -154,7 +159,13 @@ namespace NOPings.Core
                 double room = Math.Max(0, group - space.Left);
                 double wanted = Math.Max(0, senderWanted.Value);
                 double sender = Math.Min(wanted, SenderShare * area);
-                if (sender + mainNeed > room) sender = Math.Max(Math.Min(wanted, Math.Max(0, space.SenderMin)), room - mainNeed);
+                if (space.MainFixed)
+                {
+                    // The code keeps its room; the sender takes what is left, at least its "…", else nothing.
+                    double left = Math.Max(0, room - mainNeed);
+                    if (sender > left) sender = left >= Math.Min(wanted, Math.Max(0, space.SenderMin)) ? left : 0;
+                }
+                else if (sender + mainNeed > room) sender = Math.Max(Math.Min(wanted, Math.Max(0, space.SenderMin)), room - mainNeed);
                 sender = Math.Min(sender, room);
                 layout.Sender = new RowSpan(group - sender, sender);
                 layout.SenderCut = sender < wanted - 0.01;
@@ -162,7 +173,7 @@ namespace NOPings.Core
             }
             else layout.Sender = new RowSpan(group, 0);
             double mainRight = n > 0 || senderWanted.HasValue ? group - (mainWanted > 0 ? Math.Max(0, space.Gap) : 0) : right;
-            layout.Main = new RowSpan(space.Left, mainRight - space.Left);
+            layout.Main = new RowSpan(space.Left, space.MainFixed ? Math.Max(mainWanted, mainRight - space.Left) : mainRight - space.Left);
             layout.MainCut = mainWanted > layout.Main.Width + 0.01;
             return layout;
         }

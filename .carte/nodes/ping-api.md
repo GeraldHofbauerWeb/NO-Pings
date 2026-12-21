@@ -5,11 +5,11 @@ summary: "NO-Pings on the server for NO-Commander: server pings per team, snapsh
 anchors:
   - path: src/Api/PingApi.cs
     symbol: PingApi
-    lines: [123, 189]
+    lines: [124, 190]
     hash: sha256:d7757000bc2fd2e2
     quote: public static class PingApi
 tags: [server, api]
-updated: 2026-12-20T03:39:39Z
+updated: 2026-12-21T00:32:53Z
 author: claude
 ---
 
@@ -21,3 +21,6 @@ author: claude
 
 ## Why
 Gerry (2026-12-20): this session builds both halves; the NO-Commander agent codes against this contract, committed first (ab49249). Seb's open points (early tick, /ffe pinged, round log, AARs) stay out.
+
+## 0.7.0
+`WaypointInfo.Follow` stays in v1 and is always false (follow waypoints retired); no API change, NO-Commander needs none.

@@ -20,17 +20,13 @@ namespace NOPings.Core
     /// <summary>The WP tab's waypoint list (Gerry, 2026-12-20: rows like the target tab's, the current one highlighted).</summary>
     public static class WaypointList
     {
-        /// <summary>"WP1" for an own waypoint, "WP1 Seb" for a wingman's, "Follow Seb" / "Follow you" for a follow waypoint.</summary>
-        public static string Title(Ping p, ulong self, Func<ulong, string> nameOf)
-        {
-            if (p.Kind == PingKind.Follow) return "Follow " + (p.Sender == self ? "you" : nameOf(p.Sender));
-            return p.Sender == self ? p.Name : p.Name + " " + nameOf(p.Sender);
-        }
+        /// <summary>"WP1" for an own waypoint, "WP1 Seb" for a wingman's.</summary>
+        public static string Title(Ping p, ulong self, Func<ulong, string> nameOf) => p.Sender == self ? p.Name : p.Name + " " + nameOf(p.Sender);
 
         /// <summary>
-        /// The rows: the own route first, then the follow waypoints, then each wingman's route (by his name); a route in
-        /// its order. Range is horizontal from <paramref name="viewer"/> to <paramref name="positionOf"/> (a follow
-        /// waypoint moves with its aircraft), empty without a viewer.
+        /// The rows: the own route first, then each wingman's route (by his name); a route in its order. Range is
+        /// horizontal from <paramref name="viewer"/> to <paramref name="positionOf"/>, empty without a viewer. The follow
+        /// waypoint is retired (0.7.0) and has no row.
         /// </summary>
         public static List<WaypointRow> Rows(IEnumerable<Ping> listed, RouteState route, ulong self, Func<ulong, string> nameOf,
             (double x, double z)? viewer, Func<double, string> formatDistance, Func<double?, string> formatHeight,
@@ -47,9 +43,7 @@ namespace NOPings.Core
                 Ping c = route.Current(all, owner);
                 if (c != null) currents.Add((c.Sender, c.Id));
             }
-            IEnumerable<Ping> ordered = RouteState.Ordered(all, self)
-                .Concat(all.Where(p => p.Kind == PingKind.Follow).OrderBy(p => p.Sender == self ? 0 : 1).ThenBy(p => nameOf(p.Sender), StringComparer.OrdinalIgnoreCase))
-                .Concat(owners.Where(o => o != self).SelectMany(o => RouteState.Ordered(all, o)));
+            IEnumerable<Ping> ordered = RouteState.Ordered(all, self).Concat(owners.Where(o => o != self).SelectMany(o => RouteState.Ordered(all, o)));
             foreach (Ping p in ordered)
             {
                 (double x, double z) at = positionOf(p);
@@ -57,7 +51,7 @@ namespace NOPings.Core
                 {
                     Waypoint = p,
                     Title = Title(p, self, nameOf),
-                    Height = p.Kind == PingKind.Follow ? "" : formatHeight(p.Altitude),
+                    Height = formatHeight(p.Altitude),
                     Range = viewer.HasValue ? formatDistance(Distance.Metres(viewer.Value.x, viewer.Value.z, at.x, at.z)) : "",
                     Own = p.Sender == self,
                     Current = currents.Contains((p.Sender, p.Id)),

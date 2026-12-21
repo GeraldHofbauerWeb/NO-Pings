@@ -7,7 +7,8 @@ public class PingRulesTests
     [InlineData(HoverTarget.Ground, PingKind.Ground)]
     [InlineData(HoverTarget.EnemyUnit, PingKind.Target)]
     [InlineData(HoverTarget.FriendlyPlayer, PingKind.Wingman)]
-    [InlineData(HoverTarget.Self, PingKind.Follow)]
+    // Phase 9 (Seb, 2026-12-21): the own aircraft gives a ground ping, no follow waypoint.
+    [InlineData(HoverTarget.Self, PingKind.Ground)]
     [InlineData(HoverTarget.FriendlyAiUnit, PingKind.Ground)]
     [InlineData(HoverTarget.Nothing, PingKind.None)]
     public void TheHoverTarget_DecidesThePing(HoverTarget hover, PingKind expected) =>

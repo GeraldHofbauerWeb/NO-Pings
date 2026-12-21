@@ -361,6 +361,72 @@ public class ServerCopiesTests
     }
 }
 
+public class ServerCopiesPhase89Tests
+{
+    private const ulong Gerry = 76561198103969658, Seb = 76561198127254055;
+    private const string Blue = "Boscali";
+
+    private static WireMessage M(string line)
+    {
+        Assert.True(PingWire.TryDecode(line, out WireMessage m, out string error), error);
+        return m;
+    }
+
+    private static Ping Wp(uint id, double? alt = 9144) => new Ping(Gerry, id, PingKind.Waypoint, 100, 200, 0, 0, PingSource.Player, (int)id, alt);
+
+    [Fact]
+    public void AnOldFollowCopy_IsDropped()
+    {
+        var c = new ServerCopies();
+        CopyResult r = c.Apply(Gerry, Blue, "Gerry", M("NOP1|W|76561198103969658|2|L|0|5.0|6.0|G|4711|0"), 0);
+        Assert.NotNull(r.Rejected);
+        Assert.Empty(r.Placed);
+        Assert.Empty(c.WaypointsOf(null, 0));
+    }
+
+    [Fact]
+    public void ARadius_IsKeptWithItsWaypoint_AndGoesWithIt()
+    {
+        var c = new ServerCopies();
+        c.Apply(Gerry, Blue, "Gerry", M(PingWire.Encode(Wp(5), 0)), 0);
+        CopyResult r = c.Apply(Gerry, Blue, "Gerry", M(PingWire.Radius(Gerry, 5, 1852)), 0);
+        Assert.Null(r.Rejected);
+        Assert.False(r.Relay);
+        Ping copy = c.WaypointsOf(Blue, 0).Single();
+        Assert.Equal(1852, c.RadiusOf(copy));
+        // A new height (the same id again) keeps the radius.
+        c.Apply(Gerry, Blue, "Gerry", M(PingWire.Encode(WaypointEdit.WithAltitude(Wp(5), null), 0)), 1);
+        Ping changed = c.WaypointsOf(Blue, 1).Single();
+        Assert.Null(changed.Altitude);
+        Assert.Equal(1852, c.RadiusOf(changed));
+        c.Apply(Gerry, Blue, "Gerry", M(PingWire.Remove(Gerry, 5)), 2);
+        Assert.Null(c.RadiusOf(changed));
+    }
+
+    [Fact]
+    public void ARadius_ForNoWaypoint_IsRejected()
+    {
+        var c = new ServerCopies();
+        Assert.NotNull(c.Apply(Gerry, Blue, "Gerry", M(PingWire.Radius(Gerry, 5, 1852)), 0).Rejected);
+        c.Apply(Gerry, Blue, "Gerry", M(PingWire.Encode(new Ping(Gerry, 6, PingKind.Ground, 0, 0, 0, 0), 0)), 0);
+        Assert.NotNull(c.Apply(Gerry, Blue, "Gerry", M(PingWire.Radius(Gerry, 6, 1852)), 0).Rejected);
+        // Someone else's radius, as any line for someone else.
+        c.Apply(Seb, Blue, "Seb", M(PingWire.Encode(new Ping(Seb, 1, PingKind.Waypoint, 0, 0, 0, 0, PingSource.Player, 1), 0)), 0);
+        Assert.NotNull(c.Apply(Gerry, Blue, "Gerry", M(PingWire.Radius(Seb, 1, 1852)), 0).Rejected);
+    }
+
+    [Fact]
+    public void ARadius_GoesWhenThePlayerLeaves()
+    {
+        var c = new ServerCopies();
+        c.Apply(Gerry, Blue, "Gerry", M(PingWire.Encode(Wp(5), 0)), 0);
+        c.Apply(Gerry, Blue, "Gerry", M(PingWire.Radius(Gerry, 5, 926)), 0);
+        Ping copy = c.WaypointsOf(Blue, 0).Single();
+        c.Drop(Gerry);
+        Assert.Null(c.RadiusOf(copy));
+    }
+}
+
 public class ServerPingsTests
 {
     [Fact]
@@ -450,11 +516,8 @@ public class ServerViewTests
         Assert.Equal("WP2", v.Name);
         Assert.Equal(6096, v.AltitudeMetres);
         Assert.True(v.Done);
-        var follow = new Ping(Gerry, 11, PingKind.Follow, 0, 0, 55, 0);
-        WaypointView f = ServerViews.OfWaypoint(follow, "Boscali", "Gerry", false, false);
-        Assert.True(f.Follow);
-        Assert.Equal("Follow", f.Name);
-        Assert.Null(f.AltitudeMetres);
+        // Phase 9: follow waypoints are retired; PingApi v1 keeps the flag, always false.
+        Assert.False(v.Follow);
     }
 
     [Fact]

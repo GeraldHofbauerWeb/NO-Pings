@@ -568,6 +568,36 @@ while it is selected changes that waypoint.
    it; they keep using their own radius. The server path relays it like the waypoint and drops it with the waypoint.
 4. **After placing a new waypoint the selection clears**, so the buttons show the values for new waypoints again.
 
+### Built (0.7.0, 2026-12-21)
+
+- **Core:** `WaypointSelection` (click selects, a second click clears, `Resolve` clears it once the waypoint is gone),
+  `WaypointEdit` (`View`: what the rows show, the caption "New waypoints" / "WP3" / "WP3 Seb (read only)", the lit
+  height and radius or -1; `CanEdit` own waypoints only; `WithAltitude` the same waypoint with a new height;
+  `DeleteTarget`; `SetCurrentTarget`), `RouteState` radii by (sender, id) with `Advance` reading the current waypoint's
+  own radius, `WaypointHeights.IndexOf`, `PanelChoices.RadiusIndex`, `ShareRules.RejectRadius`.
+- **Wire:** the radius line is `D` (`NOP1|D|sender|id|metres`, whole metres 200 to 20000): `R` is the remove line
+  already. It follows the waypoint's `W` line on the same reliable channel (Steam and Mirage keep the order) when a
+  waypoint is placed, when its radius changes, in the hello resend, when a wingman is selected and in the server copy.
+- **Mixed versions (checked in the 0.4.0 and 0.6.1 sources):** a 0.4-0.6 decoder answers `D` with "unknown type D".
+  The Steam receiver then only writes a debug line (`Reject` is `Plugin.Debug`); the line has used one token of the
+  sender's rate bucket (40, 5 per second), with no penalty beyond the dropped line, and the peer's state does not
+  change (the roster is touched only after a successful decode). The server half does the same (debug, the first 20
+  rejects; bucket 120, 10 per second). The client's server path never gets a `D` (the server relays no waypoint
+  lines). The hello resend is at most 10 pings, 12 waypoints and 12 radius lines, under the old receivers' burst of 40.
+- **Height change:** `PingService.AddOwn` with the replaced waypoint: the book replaces it, the line goes to the
+  wingmen and the server, which replace it too. The book keeps a replacement with the same creation time (within half
+  a second, also when rebuilt from the line's age) in its place, so an edited waypoint does not become the newest for
+  the cap; a newer copy of an id moves to the end as before. `PingPositions.World` reads the height each time, so the
+  HUD marker moves at once.
+- **Receivers** take a radius only from a wingman and only for one of his waypoints in the book; a waypoint without one
+  completes at the receiver's radius for new waypoints (`Waypoints.ArrivalRadius`, now described as that).
+- **Server copies** keep the radius with the waypoint copy (`ServerCopies.RadiusOf`), not relayed (waypoints go to
+  wingmen over Steam), dropped with the waypoint, on a player's drop and side change, at the sweep.
+- **WP tab:** a "Waypoint values" group with the caption, HEIGHT and REACHED WITHIN (greyed and taking no clicks for a
+  wingman's waypoint); the row click selects and centres the map; the selected row is outlined with the buttons'
+  sprite (a brighter row without it); CLEAR, SET CURRENT (outlined, green while it can act) and DELETE (red while it can
+  act); leaving the tab and placing a waypoint clear the selection.
+
 ## Phase 9 (plan, Seb 2026-12-21): retire "follow me"
 
 Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen goes.
@@ -603,6 +633,20 @@ Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen 
 
 1. **A ping on the own aircraft is a ground ping at that spot** (the ground below it), like anywhere else.
 
+### Built (0.7.0, 2026-12-21)
+
+- **Rules:** `PingRules.KindFor(Self)` gives `Ground`; `PingInput.Place` takes the own aircraft's position for it (the
+  cockpit pick gives no ground point for a picked unit). `PingKind.Follow` stays only for the wire (`IsRetired`): no
+  waypoint kind, not carried, so the book rejects it.
+- **Gone:** `Waypoints.ToggleFollow` and its messages, the follow rows and their ordering in `WaypointList`, the ring
+  icon, the HUD's follow markers (`WaypointHud.Targets`), the tracking (`PingPositions.Tracks` is targets only), the
+  follow cap group, the name "Follow", the WP help line part "On your aircraft: follow me."
+- **Wire:** an `L` line still decodes (no error), then `PingService.OnRemote` drops it with a debug line; `Encode` throws
+  for the follow kind, so `L` is never sent. A guard on the first tick removes an own follow waypoint from the book and
+  sends its removal; the book is not kept across game starts and takes none since 0.7.0, so it never acts in practice.
+- **Server:** `ServerCopies` drops `L` copies ("follow waypoints are retired", a debug line); `WaypointView.Follow` and
+  PingApi v1's `WaypointInfo.Follow` stay, always false.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -620,8 +664,10 @@ Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen 
 7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-20): built 2026-12-21 as 0.6.0 from the
    game's TGT and HUD pieces found by type and field, with the panel dump for the in-game check (open).
 8. Editing a waypoint (plan above, Seb 2026-12-21): select a row, the height and radius rows show and change it;
-   SET CURRENT and DELETE act on the selection; the radius goes to wingmen in its own line. Built with phase 9 as 0.7.0.
-9. Retire "follow me" (plan above, Seb 2026-12-21): answer in; built with phase 8 as 0.7.0.
+   SET CURRENT and DELETE act on the selection; the radius goes to wingmen in its own `D` line. Built 2026-12-21 as
+   0.7.0 with phase 9, in-game test open.
+9. Retire "follow me" (plan above, Seb 2026-12-21): a ping on the own aircraft is a ground ping; built 2026-12-21 as
+   0.7.0 with phase 8, in-game test open.
 
 ## Decisions
 
@@ -655,11 +701,11 @@ Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen 
 | 25 | Disconnect and rejoin | A wingman who leaves drops out of the list and comes back with his check box as it was (kept per Steam ID in `Wingmen.List`) (Gerry, 2026-12-20) |
 | 26 | Measuring line | Deferred, low priority (Gerry, 2026-12-20) |
 | 27 | Waypoint names | WP1, WP2 ... per owner in placement order; a new one gets the highest number plus one, so numbering starts again at WP1 once all are deleted (Gerry asked for simple; this is the choice) |
-| 28 | Route | One current waypoint per route, the only one on the HUD; the map shows all. Reached within 2 nm horizontally since 0.6.0 (1.5 km before; decision 62), height ignored ("Reached within" on the WP tab), the next becomes current; done ones stay, grey in the list, dimmed on the map; deleting the current one or clicking another moves the current; for a wingman's route the own aircraft decides (Gerry, 2026-12-20) |
+| 28 | Route | One current waypoint per route, the only one on the HUD; the map shows all. Reached within 2 nm horizontally since 0.6.0 (1.5 km before; decision 62; per waypoint since 0.7.0, decision 71), height ignored ("Reached within" on the WP tab), the next becomes current; done ones stay, grey in the list, dimmed on the map; deleting the current one or clicking another moves the current; for a wingman's route the own aircraft decides (Gerry, 2026-12-20) |
 | 29 | Units | All distances and heights in the player's unit setting with the game's own readings (`UnitConverter.DistanceReading`, `AltitudeReading`); one unit instead of "km / nm"; HUD label "WP1 - 2.1nm" (Gerry, 2026-12-20) |
 | 30 | Vanilla reuse | Map marker, route line and HUD markers are the game's own (copies and its objective markers), client-side only; the mission's objectives and the server are not touched (Gerry and Seb, 2026-12-20; see "Phases 2 and 3 as built") |
 | 31 | Stale contacts (superseded by 51) | An unobserved enemy fades from the game's hostile red through orange to a warm yellow `#FFD23F` (not the designation's `#FFEE2F`), from the moment it stops being observed, over 1 min by default (15 s to 5 min on the PNG settings page, "Fade unseen enemies", on by default); seen again, it is red at once; selected icons keep the game's colour; only units that can move fade (decision 38). Replaces the faction colours of 0.3.0, whose Primeva `#FFB800` read like the ping yellow; a player sees only red enemies and blue friends (Gerry, 2026-12-20, 0.3.4) |
-| 32 | Follow waypoint | Modifier + Select on the own aircraft switches it on and off; it moves with the aircraft and goes to the selected wingmen; it is not part of the route and never completes (assumption) |
+| 32 | Follow waypoint | Modifier + Select on the own aircraft switches it on and off; it moves with the aircraft and goes to the selected wingmen; it is not part of the route and never completes (assumption). Retired in 0.7.0 (decision 75) |
 | 33 | Requests | Only between teammates who run the mod; they expire after 2 minutes; notices in the game's own message line (`GameplayUI.GameMessage`) and on the WP tab (assumption for the timeout) |
 | 34 | Pings at the screen edge | The game's own off-screen target arrow (`CombatHUD.targetArrow`: sprite, size, pivot, text at its tail), placed by the game's `HUDFunctions.PinToScreenEdge`; the mod's colours stay; the mod's chevron only as a fallback (Gerry, 2026-12-20, 0.3.1) |
 | 35 | Clear button on the Route page | With own done waypoints one click removes them ("Clear done (2)", the deselect sound); without done ones it removes all own waypoints after a second click within 3 s ("Clear all (3)", then "Click again to clear all", the deselect-all sound); without own waypoints it is greyed and does nothing. Only own waypoints; the follow waypoint and the wingmen's stay; each removal goes out as a single delete does (Gerry, 2026-12-20, 0.3.2; keeping the follow waypoint is the choice made here) |
@@ -673,7 +719,7 @@ Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen 
 | 43 | Map ping labels | On the maximized map a ping's label is a copy of the waypoint labels' text (the objective marker's `objName`) at their size on screen, in the owner's colour with a dark outline; the lifetime fade dims the ring and dot only (0.3.0-0.3.7 faded the whole marker, so "You" read dark grey) (Gerry, 2026-12-20, 0.3.8) |
 | 44 | When the cockpit overlay shows | Only in the cockpit view while flying: `CameraStateManager.cameraMode` cockpit (the game's own test for its minimap and HUD), the own aircraft alive and shown by the combat HUD, flight controls on; not in the aircraft selection, pause and other menus, external or spectator views (Gerry, 2026-12-20, 0.3.9) |
 | 45 | Server path | One Mirage string message registered without the weaver; the server says hello first (0, 2, 5, 15, 45 s), a client sends only after it; vanilla clients only log the hello (Gerry, 2026-12-20, 0.4.0) |
-| 46 | What clients send the server | Copies of their own pings, waypoints with the follow waypoint, wingman list, Team switch and route state; the server checks the sender against the connection's player and takes his team from the game; per-connection rate limit (0.4.0) |
+| 46 | What clients send the server | Copies of their own pings, waypoints (with the follow waypoint until 0.7.0; since then their radius lines, decision 72), wingman list, Team switch and route state; the server checks the sender against the connection's player and takes his team from the game; per-connection rate limit (0.4.0) |
 | 47 | Server pings on clients | Under the toggle of their source, in the HUD's objective green `#00FF00`, labelled; full resync after the hello's answer, a side change or a new mission (0.4.0; colour: assumption) |
 | 48 | Relay and dedup | The server relays team pings of team-sharing players to the team's NO-Pings clients; one ping per (sender, id), removals remembered 60 s (0.4.0) |
 | 49 | Dedicated server | NO-Pings loads in any process; headless, only the server half runs (0.4.0) |
@@ -696,3 +742,10 @@ Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen 
 | 66 | Button template | The TGT tab's LASER button rather than `HUDOptions.buttonPrefab`: `SetTextIcon` swaps that prefab's image for a unit icon, so the stored prefab may be an icon layout; the HUD buttons and both prefabs are fallbacks (0.6.0) |
 | 67 | Panel dump | `Debug.PanelDump` on by default while the look is tuned (once per game start, a text file); off before a public release (0.6.0) |
 | 68 | Theme appliers on copies | Kept, the MfdTabs frame's too, so the panels follow every theme; the state colours come back on the next tick after a theme change (0.6.0) |
+| 69 | Selecting a waypoint | A row click selects (and centres the map), a second click clears; deleting or clearing it, leaving the WP tab and placing a waypoint clear it too; selected and current are separate and can both apply (Seb, 2026-12-21; 0.7.0) |
+| 70 | Editing a waypoint | HEIGHT and REACHED WITHIN show and change the selected waypoint, else the values for new waypoints; only own waypoints change, a wingman's shows read only and greyed; a new height is the waypoint again with the same id (replaced everywhere); SET CURRENT makes the selected one current (a wingman's too, routes are local); DELETE removes the selected own one, else the current own one, and nothing for a selected wingman's (Seb, 2026-12-21; 0.7.0) |
+| 71 | Radius per waypoint | Each waypoint keeps its arrival radius (set from "radius for new waypoints" at placing); auto-complete reads the current waypoint's own; one without completes at the receiver's radius for new waypoints (Seb, 2026-12-21; 0.7.0) |
+| 72 | Radius line | `NOP1\|D\|sender\|id\|metres` (whole metres 200-20000), after the waypoint line, to the same receivers and the server; `R` was taken (remove). 0.4-0.6 receivers drop it as an unknown type with a debug line and nothing else (checked in the 0.4.0 and 0.6.1 sources); the server keeps it with the copy and does not relay it (0.7.0) |
+| 73 | Edits keep their place | The book keeps a replacement with the same creation time (within 0.5 s) where it was, so an edited waypoint is not the newest for the cap; a newer copy of an id moves to the end (0.7.0) |
+| 74 | Selected row look | The buttons' outline sprite around the row in the theme green (a brighter row without the sprite); the current row keeps its tint, bold name and selected-colour icon (0.7.0) |
+| 75 | Follow me retired | A ping on the own aircraft is a ground ping at its position, on the map and in the cockpit; no follow rows, HUD markers, tracking or messages; `L` lines are decoded and dropped (clients and server), never sent; PingApi v1 `WaypointInfo.Follow` stays, always false (Seb, 2026-12-21; 0.7.0) |

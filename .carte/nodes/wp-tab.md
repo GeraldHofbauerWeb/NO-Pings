@@ -5,11 +5,11 @@ summary: "The WP tab on the lowest free button of the map's right side panel, in
 anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
-    lines: [25, 467]
-    hash: sha256:0cd87b830a8524a6
+    lines: [27, 524]
+    hash: sha256:0547932bd1c8cbc2
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-20T23:07:09Z
+updated: 2026-12-21T00:32:52Z
 author: claude
 ---
 
@@ -35,3 +35,6 @@ Plan decision 19 (Gerry, 2026-12-20): directly under MIS, built like the TGT pan
 
 ## Phase 7 (0.6.0)
 Built from [GameLook](../nodes/game-look.md): the TGT title as "WAYPOINTS", outlined page tabs, the height row segmented in an outlined group, TGT rows (box = shown on map and HUD, the waypoint sprite as icon, "WP1" in the owner's colour, "30k ft | 2.1nm" right; the current one tinted, bold, icon in `MapIconFriendlySelected`). No per-row delete: DELETE (clear-button style) removes the current waypoint, own ones only; CLEAR is red, the armed "clear all" yellow, grey without own waypoints. "Reached within" 0.5 to 3 nm and ROUTE LINES in a group. Wingmen: WHOLE TEAM and WINGMAN NAMES switches, TGT rows with the swatch as icon (click: next colour), the box = gets my waypoints, REMOVE and ASK as small outlined buttons; requests with ACCEPT (green) and DECLINE (red).
+
+## Phase 8 (0.7.0)
+A "Waypoint values" group: caption ("NEW WAYPOINTS", "WP3", "WP3 SEB (READ ONLY)"), HEIGHT and REACHED WITHIN from `WaypointEdit.View` (greyed and click-proof for a wingman's waypoint). The row click selects and centres the map, a second click clears; the selected row is outlined (`LookRow.SetSelected`). CLEAR, SET CURRENT and DELETE act per `WaypointEdit`; leaving the tab clears the selection. Phase 9: the ring icon and the "follow me" help are gone.

@@ -1,15 +1,15 @@
 ---
 kind: class
 title: Waypoints
-summary: Places, deletes and shares waypoints and the follow waypoint, and completes the current waypoint of each route when the own aircraft gets close.
+summary: "Own waypoints and routes on this client: placing at the chosen height and radius, editing the selected one (height, radius), deleting and clearing, completing each at its own radius, sending waypoints and radius lines to the selected wingmen."
 anchors:
   - path: src/Game/Waypoints.cs
     symbol: Waypoints
-    lines: [15, 161]
-    hash: sha256:248a88109b165547
+    lines: [18, 228]
+    hash: sha256:743681b81b4f5ad4
     quote: internal static class Waypoints
 tags: [client]
-updated: 2026-12-20T02:03:11Z
+updated: 2026-12-21T00:32:52Z
 author: claude
 ---
 
@@ -23,3 +23,7 @@ author: claude
 Waypoints never expire and are cleared with the mission; Unping last and Clear my pings leave them alone.
 
 **0.3.2:** `OwnCounts`, `RemoveDone`, `RemoveAllOwn` for the clear button; each removal goes through `PingService.RemoveOwn`, so it reaches the wingmen like a single delete.
+
+## 0.7.0
+- **Phase 8:** `Selection` (cleared after placing and on a new mission); `SetHeight` sends the waypoint again with the same id (`PingService.AddOwn`, replaced everywhere); `SetRadius` and `PlaceAt` set the waypoint's own radius and send the `D` line to the wingmen and the server; `RadiusLine` for the hello resend, `SendOwnTo` and the server copy; `OnRadius` takes a wingman's radius for his waypoint (`ShareRules.RejectRadius`); `Tick` completes each waypoint at its own radius, else `NewRadius` (the config).
+- **Phase 9:** `ToggleFollow` and its messages are gone; a first-tick guard removes an own follow waypoint (never there in practice: the book is not kept across game starts).

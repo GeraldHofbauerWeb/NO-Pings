@@ -61,7 +61,7 @@ namespace NOPings.Api
         public string Colour { get; }
     }
 
-    /// <summary>A player's waypoint (or follow waypoint) as the server knows it from his copy. Immutable.</summary>
+    /// <summary>A player's waypoint as the server knows it from his copy. Immutable.</summary>
     public sealed class WaypointInfo
     {
         public WaypointInfo(ulong ownerSteamId, string ownerName, string faction, string name, double x, double z, double? altitudeMetres,
@@ -83,7 +83,7 @@ namespace NOPings.Api
         public ulong OwnerSteamId { get; }
         public string OwnerName { get; }
         public string Faction { get; }
-        /// <summary>"WP1", "WP2" ...; "Follow" for a follow waypoint.</summary>
+        /// <summary>"WP1", "WP2" ...</summary>
         public string Name { get; }
         public double X { get; }
         public double Z { get; }
@@ -93,6 +93,7 @@ namespace NOPings.Api
         public bool Done { get; }
         /// <summary>The owner's current waypoint.</summary>
         public bool Current { get; }
+        /// <summary>Always false: follow waypoints are retired since NO-Pings 0.7.0 (kept so PingApi v1 does not break).</summary>
         public bool Follow { get; }
         public string Colour { get; }
     }

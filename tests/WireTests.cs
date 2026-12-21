@@ -173,13 +173,58 @@ public class WaypointWireTests
     }
 
     [Fact]
-    public void AFollowWaypoint_CarriesTheAircraft()
+    public void AnOldFollowLine_StillDecodes()
     {
-        string text = PingWire.Encode(new Ping(Gerry, 2, PingKind.Follow, 5, 6, 4711, 0), 0);
-        Assert.Equal("NOP1|W|76561198103969658|2|L|0|5.0|6.0|G|4711|0", text);
-        Assert.True(PingWire.TryDecode(text, out WireMessage m, out _));
+        // Phase 9: a 0.4-0.6 client's follow waypoint decodes without an error (receivers then drop it).
+        Assert.True(PingWire.TryDecode("NOP1|W|76561198103969658|2|L|0|5.0|6.0|G|4711|0", out WireMessage m, out string error), error);
+        Assert.Equal(WireType.Waypoint, m.Type);
         Assert.Equal(PingKind.Follow, m.Kind);
-        Assert.Equal(4711u, m.UnitId);
+        Assert.True(PingRules.IsRetired(m.Kind));
+        Assert.Equal(AddResult.Rejected, new PingBook().Add(m.ToPing(0), 0));
+    }
+
+    [Fact]
+    public void AFollowWaypoint_IsNeverSent() =>
+        Assert.Throws<System.ArgumentException>(() => PingWire.Encode(new Ping(Gerry, 2, PingKind.Follow, 5, 6, 4711, 0), 0));
+
+    [Fact]
+    public void ARadiusLine_RoundTrips()
+    {
+        string text = PingWire.Radius(Gerry, 7, 3704);
+        Assert.Equal("NOP1|D|76561198103969658|7|3704", text);
+        Assert.True(PingWire.TryDecode(text, out WireMessage m, out string error), error);
+        Assert.Equal(WireType.Radius, m.Type);
+        Assert.Equal(Gerry, m.Sender);
+        Assert.Equal(7u, m.Id);
+        Assert.Equal(3704, m.Radius);
+    }
+
+    [Theory]
+    [InlineData(926.4, "926")]
+    [InlineData(10, "200")]
+    [InlineData(99999, "20000")]
+    [InlineData(double.NaN, "200")]
+    public void ARadius_IsWholeMetresInRange(double metres, string expected) =>
+        Assert.EndsWith("|" + expected, PingWire.Radius(Gerry, 1, metres));
+
+    [Theory]
+    [InlineData("NOP1|D|76561198103969658|7|199")]
+    [InlineData("NOP1|D|76561198103969658|7|20001")]
+    [InlineData("NOP1|D|76561198103969658|7|-5")]
+    [InlineData("NOP1|D|76561198103969658|7|3704.5")]
+    [InlineData("NOP1|D|76561198103969658|0|3704")]
+    [InlineData("NOP1|D|0|7|3704")]
+    [InlineData("NOP1|D|76561198103969658|7")]
+    [InlineData("NOP1|D|76561198103969658|7|3704|1")]
+    public void BadRadiusLines_AreRejected(string line) => Assert.False(PingWire.TryDecode(line, out _, out _));
+
+    [Fact]
+    public void AnUnknownType_IsRejectedQuietly()
+    {
+        // What a 0.4-0.6 decoder does with the radius line: an error string, no exception (the receivers log it at debug).
+        Assert.False(PingWire.TryDecode("NOP1|Y|76561198103969658|7|3704", out WireMessage m, out string error));
+        Assert.Null(m);
+        Assert.Equal("unknown type Y", error);
     }
 
     [Fact]

@@ -5,16 +5,16 @@ summary: "The active pings of all players: one list per sender, a cap that drops
 anchors:
   - path: src/Core/PingBook.cs
     symbol: PingBook
-    lines: [25, 189]
-    hash: sha256:66cd3e6567897688
+    lines: [26, 196]
+    hash: sha256:502a5466137a746f
     quote: public sealed class PingBook
   - path: src/Core/Ping.cs
     symbol: Ping
     lines: [19, 73]
-    hash: sha256:4a10e6c89c37a3b1
+    hash: sha256:c656c429205af903
     quote: public sealed class Ping
 tags: [core]
-updated: 2026-12-20T03:39:40Z
+updated: 2026-12-21T00:32:53Z
 author: claude
 ---
 
@@ -31,3 +31,6 @@ author: claude
 **0.3.0:** two categories. Waypoints (`Waypoint`, `Follow`) never expire and have their own caps (12 waypoints, 1 follow per sender); `RemoveLast` and the ping list take pings only; `Clear(sender, category)`, `Snapshot(now, category)`.
 
 **0.4.0:** server pings (`Ping.IsServer`) expire by their own TTL (0 = until removed) and are exempt from the player cap (200 at most).
+
+## 0.7.0
+The follow kind is not carried (rejected) and has no cap group. A replacement with the same creation time (within 0.5 s) keeps its place, so an edited waypoint is not the newest for the cap; a newer copy of an id moves to the end.

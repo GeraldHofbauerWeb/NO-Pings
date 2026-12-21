@@ -157,6 +157,8 @@ namespace NOPings.Core
 
         private readonly PingBook book = new PingBook(new PingLimits(maxPerSender: 20, maxWaypoints: 50));
         private readonly Dictionary<ulong, Sender> senders = new Dictionary<ulong, Sender>();
+        /// <summary>Phase 8: the owners' arrival radii of their waypoints, kept and dropped with the waypoint copies.</summary>
+        private readonly Dictionary<(ulong, uint), double> radii = new Dictionary<(ulong, uint), double>();
 
         public PingLimits Limits => book.Limits;
 
@@ -171,6 +173,9 @@ namespace NOPings.Core
         public bool IsCurrent(Ping p) => senders.TryGetValue(p.Sender, out Sender s) && s.Current != 0 && s.Current == p.Id;
 
         public bool IsDone(Ping p) => senders.TryGetValue(p.Sender, out Sender s) && s.Done.Contains(p.Id);
+
+        /// <summary>The owner's arrival radius of a waypoint copy, if his client sent one (0.7.0 and later).</summary>
+        public double? RadiusOf(Ping p) => p != null && radii.TryGetValue((p.Sender, p.Id), out double r) ? r : (double?)null;
 
         public IEnumerable<ulong> Senders => senders.Keys.ToList();
 
@@ -190,6 +195,12 @@ namespace NOPings.Core
                 case WireType.Ping:
                 case WireType.Waypoint:
                 {
+                    if (PingRules.IsRetired(m.Kind))
+                    {
+                        // A 0.4-0.6 client's follow waypoint: retired in 0.7.0, no copy.
+                        r.Rejected = "follow waypoints are retired";
+                        break;
+                    }
                     Ping p = m.ToPing(now);
                     AddResult added = book.Add(p, now, out Ping dropped);
                     if (added == AddResult.Added || added == AddResult.Replaced)
@@ -229,13 +240,32 @@ namespace NOPings.Core
                     s.Current = m.Current;
                     s.Done = new HashSet<uint>(m.Done);
                     break;
+                case WireType.Radius:
+                {
+                    // Kept with the waypoint copy, like the waypoint not relayed (waypoints go to wingmen over Steam).
+                    Ping wp = book.Get(m.Sender, m.Id);
+                    if (wp == null || wp.Kind != PingKind.Waypoint) r.Rejected = "radius for no waypoint " + m.Sender + "/" + m.Id;
+                    else radii[(m.Sender, m.Id)] = m.Radius;
+                    break;
+                }
                 case WireType.HelloAck:
                     break;
                 default:
                     r.Rejected = "a client may not send " + m.Type;
                     break;
             }
+            if (r.Removed.Count > 0) PruneRadii();
             return r;
+        }
+
+        /// <summary>A radius goes with its waypoint.</summary>
+        private void PruneRadii()
+        {
+            foreach ((ulong sender, uint id) key in radii.Keys.ToList())
+            {
+                Ping p = book.Get(key.sender, key.id);
+                if (p == null || p.Kind != PingKind.Waypoint) radii.Remove(key);
+            }
         }
 
         private Sender SenderFor(ulong id, string team, string name, double now, CopyResult r)
@@ -261,10 +291,16 @@ namespace NOPings.Core
             List<Ping> gone = book.Of(sender).ToList();
             book.Clear(sender);
             senders.Remove(sender);
+            PruneRadii();
             return gone;
         }
 
-        public List<Ping> Sweep(double now) => book.Sweep(now);
+        public List<Ping> Sweep(double now)
+        {
+            List<Ping> gone = book.Sweep(now);
+            if (gone.Count > 0) PruneRadii();
+            return gone;
+        }
 
         /// <summary>A team's player pings (all teams for null).</summary>
         public List<Ping> PingsOf(string team, double now) =>
@@ -303,6 +339,7 @@ namespace NOPings.Core
         {
             book.ClearAll();
             senders.Clear();
+            radii.Clear();
         }
     }
 
@@ -406,6 +443,7 @@ namespace NOPings.Core
         public string Name;
         public double X, Z;
         public double? AltitudeMetres;
+        /// <summary>Follow waypoints are retired (0.7.0): always false, kept for PingApi v1.</summary>
         public bool Done, Current, Follow;
         public string Colour;
     }
@@ -467,13 +505,13 @@ namespace NOPings.Core
             OwnerSteamId = p.Sender,
             OwnerName = ownerName ?? "",
             Faction = faction ?? "",
-            Name = p.Kind == PingKind.Follow ? "Follow" : p.Name,
+            Name = p.Name,
             X = p.X,
             Z = p.Z,
-            AltitudeMetres = p.Kind == PingKind.Follow ? null : p.Altitude,
+            AltitudeMetres = p.Altitude,
             Done = done,
             Current = current,
-            Follow = p.Kind == PingKind.Follow,
+            Follow = false,
             Colour = PlayerColours.Palette[PlayerColours.DefaultIndex(p.Sender)],
         };
     }

@@ -5,11 +5,11 @@ summary: "The client's pings: the book, own ping ids, placing and removing own p
 anchors:
   - path: src/Game/PingService.cs
     symbol: PingService
-    lines: [11, 213]
-    hash: sha256:e9fb3bfe5fc4d4a5
+    lines: [11, 226]
+    hash: sha256:2f58ae739a0b07fc
     quote: internal static class PingService
 tags: [client]
-updated: 2026-12-20T23:07:18Z
+updated: 2026-12-21T00:32:53Z
 author: claude
 ---
 
@@ -30,3 +30,6 @@ author: claude
 
 ## 0.6.0
 `ApplyConfig` gives the book one lifetime for both kinds (`Pings.Lifetime`, decision 60).
+
+## 0.7.0
+`OwnPingsFor` adds each waypoint's radius line after it; `OnRemote` drops a follow waypoint (debug) and hands radius lines to `Waypoints.OnRadius`.

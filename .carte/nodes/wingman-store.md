@@ -10,8 +10,8 @@ anchors:
     quote: public sealed class FriendBook
   - path: src/Core/Friends.cs
     symbol: ShareRules
-    lines: [253, 270]
-    hash: sha256:9a14067b02474c45
+    lines: [253, 282]
+    hash: sha256:3864be8bf9f9bacb
     quote: public static class ShareRules
   - path: src/Game/Wingmen.cs
     symbol: Wingmen
@@ -19,7 +19,7 @@ anchors:
     hash: sha256:af712e3a501616d4
     quote: internal static class Wingmen
 tags: [client, core]
-updated: 2026-12-20T03:39:55Z
+updated: 2026-12-21T00:33:01Z
 author: claude
 ---
 
@@ -35,3 +35,6 @@ Gerry (2026-12-19/20): mutual, several, between rounds and independent of the se
 **0.3.6:** colours moved to [PlayerColours](../nodes/player-colours.md), for every player and the own one, kept in `Colours.Players`; a wingman entry's old colour is migrated once and cleared. `OtherModdedTeammates` feeds the Wingmen page.
 
 **0.4.0:** `ColourOf(PingRules.ServerSender)` is the server colour; the wingman list also goes to a linked server.
+
+## 0.7.0
+`ShareRules.RejectRadius`: a radius line is taken only from a wingman and only for one of his waypoints in the book (null when taken, else why not).

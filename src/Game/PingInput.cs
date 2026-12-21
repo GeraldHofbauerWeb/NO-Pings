@@ -231,6 +231,9 @@ namespace NOPings.Game
 
         private static bool Place(HoverTarget hover, Unit unit, GlobalPosition ground, string where)
         {
+            // Phase 9 (Seb, 2026-12-21): a ping on the own aircraft marks the ground below it, on the map and in the
+            // cockpit (the cockpit pick gives no ground point for a unit it picked).
+            if (hover == HoverTarget.Self && unit != null) ground = unit.GlobalPosition();
             PingKind kind = PingRules.KindFor(hover);
             Plugin.Debug("ping (" + where + "): " + hover + (unit != null ? " (" + unit.unitName + ", id " + unit.persistentID.Id + ")" : "") + " -> " + kind);
             switch (kind)
@@ -245,9 +248,6 @@ namespace NOPings.Game
                     // Mod+Select on a friendly player: a wingman request (or the answer to his).
                     ulong id = unit is Aircraft a && a.Player != null ? a.Player.SteamID : 0;
                     return id != 0 && Wingmen.Ask(id);
-                case PingKind.Follow:
-                    // Mod+Select on the own aircraft: the follow waypoint for the selected wingmen, on or off.
-                    return Waypoints.ToggleFollow();
                 default:
                     return false;
             }

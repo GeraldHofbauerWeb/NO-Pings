@@ -360,6 +360,13 @@ namespace NOPings.Game
                 else TabUi.Highlight((Outline, (TextMeshProUGUI)Label), on);
             }
 
+            /// <summary>Read only (phase 8, a wingman's waypoint): the chosen one dim green, the others dim grey.</summary>
+            internal void SetDisabled(bool chosen)
+            {
+                Color c = chosen ? GameLook.On : GameLook.Off;
+                Paint(new Color(c.r, c.g, c.b, chosen ? 0.5f : 0.35f));
+            }
+
             /// <summary>Outline and text in <paramref name="c"/>, as the game paints its buttons.</summary>
             internal void Paint(Color c)
             {
@@ -585,9 +592,13 @@ namespace NOPings.Game
             }
         }
 
-        /// <summary>A segmented row: one of <paramref name="count"/> values, the chosen one green (MAP OPTIONS' ICONS row).</summary>
+        /// <summary>
+        /// A segmented row: one of <paramref name="count"/> values, the chosen one green (MAP OPTIONS' ICONS row);
+        /// <paramref name="chosen"/> may be -1 (none lit). While <paramref name="editable"/> says no, the row is greyed and
+        /// takes no clicks (phase 8: a wingman's waypoint).
+        /// </summary>
         internal static List<LookButton> Choice(Transform parent, string caption, int count, Func<int, string> labelOf, Func<int> chosen,
-            Action<int> choose, List<Action> refreshers, Action changed, float height = 26)
+            Action<int> choose, List<Action> refreshers, Action changed, float height = 26, Func<bool> editable = null)
         {
             GameObject row = HRow(parent, "Choice " + (caption ?? labelOf(0)), height);
             if (caption != null) RowLabel(row.transform, caption, refreshers);
@@ -598,6 +609,7 @@ namespace NOPings.Game
                 int index = i;
                 buttons.Add(Button(holder, labelOf(i), height, () =>
                 {
+                    if (editable != null && !editable()) return;
                     if (chosen() == index) return;
                     choose(index);
                     changed?.Invoke();
@@ -606,10 +618,12 @@ namespace NOPings.Game
             refreshers.Add(() =>
             {
                 int c = chosen();
+                bool on = editable == null || editable();
                 for (int i = 0; i < buttons.Count; i++)
                 {
                     buttons[i].Text = labelOf(i);
-                    buttons[i].Set(i == c);
+                    if (on) buttons[i].Set(i == c);
+                    else buttons[i].SetDisabled(i == c);
                 }
             });
             return buttons;
@@ -773,7 +787,8 @@ namespace NOPings.Game
             internal Image Icon, Box, Check;
             internal TMP_Text Name, Right;
             internal bool Game;
-            private Image highlight;
+            private Image highlight, selection;
+            private bool outlined;
             private float reserved;
             private float height;
 
@@ -789,7 +804,32 @@ namespace NOPings.Game
                 r.highlight = tint.AddComponent<Image>();
                 r.highlight.raycastTarget = false;
                 r.highlight.enabled = false;
+                // The selected row (phase 8): the buttons' outline around it, else a brighter row.
+                var mark = new GameObject("Selection", typeof(RectTransform));
+                mark.transform.SetParent(go.transform, false);
+                mark.transform.SetSiblingIndex(1);
+                mark.AddComponent<LayoutElement>().ignoreLayout = true;
+                TabUi.Stretch((RectTransform)mark.transform, 0, 0);
+                r.selection = mark.AddComponent<Image>();
+                r.selection.raycastTarget = false;
+                Sprite outline = OutlineSprite();
+                if (outline != null)
+                {
+                    r.selection.sprite = outline;
+                    r.selection.type = Image.Type.Sliced;
+                    r.outlined = true;
+                }
+                r.selection.enabled = false;
                 return r;
+            }
+
+            /// <summary>The selected waypoint (phase 8): outlined in the theme green, or a brighter row; current and selected can both apply.</summary>
+            internal void SetSelected(bool on)
+            {
+                if (selection.enabled != on) selection.enabled = on;
+                if (!on) return;
+                Color c = GameLook.On;
+                selection.color = outlined ? c : new Color(c.r, c.g, c.b, 0.34f);
             }
 
             /// <summary>The selection box: checked (shown, gets my waypoints) or not. A row without a box ignores it.</summary>

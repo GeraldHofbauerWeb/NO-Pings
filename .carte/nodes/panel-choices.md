@@ -5,11 +5,11 @@ summary: Phase 7 value sets of the segmented rows (lifetime, pings per player, a
 anchors:
   - path: src/Core/PanelChoices.cs
     symbol: PanelChoices
-    lines: [13, 80]
-    hash: sha256:26502f6280f9be38
+    lines: [13, 88]
+    hash: sha256:dccd7de6e1210917
     quote: public static class PanelChoices
 tags: [core, phase-7]
-updated: 2026-12-20T23:07:09Z
+updated: 2026-12-21T00:33:01Z
 author: claude
 ---
 
@@ -19,3 +19,6 @@ author: claude
 - Arrival radius 0.5, 1, 2, 3 nm = 926, 1852, 3704, 5556 m (2 nm); labels "0.5NM" or, metric, "0.9KM" (one decimal).
 - `NearestIndex`/`Snap`: nearest value, on a tie the smaller; NaN gives the first.
 - `MigrateLifetime(ground, target)`: both at the old defaults (90/300 s) gives 30 s, else the changed one (ground first), snapped. `MigrateArrivalRadius`: the old 1500 m gives 2 nm, others snap.
+
+## 0.7.0
+`RadiusIndex(metres)`: the offered radius a waypoint's radius is (within 1 m), else -1, for the WP tab's lit button.

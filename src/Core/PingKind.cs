@@ -11,7 +11,10 @@ namespace NOPings.Core
         Target,
         /// <summary>A friendly player: asks him to become a wingman (both sides confirm).</summary>
         Wingman,
-        /// <summary>Your own aircraft: a follow waypoint for your wingmen (it moves with you).</summary>
+        /// <summary>
+        /// Retired in 0.7.0 (phase 9, Seb 2026-12-21): what the follow waypoint of a 0.4-0.6 client (its `L` line) decodes
+        /// to. It is dropped on arrival, never placed, kept in no book and never sent.
+        /// </summary>
         Follow,
         /// <summary>A waypoint of a route (Mod + right click on the map), shared with the selected wingmen.</summary>
         Waypoint,
@@ -36,8 +39,9 @@ namespace NOPings.Core
     }
 
     /// <summary>
-    /// The hover rule from Seb's spec (2026-12-19): ground pings the team, an enemy is designated,
-    /// a friendly player becomes a wingman, your own aircraft gets a follow waypoint.
+    /// The hover rule from Seb's spec (2026-12-19): ground pings the team, an enemy is designated, a friendly player
+    /// becomes a wingman. The own aircraft gave a follow waypoint until 0.7.0; since then a ping there is a ground ping at
+    /// that spot, like anywhere else (Seb, 2026-12-21).
     /// </summary>
     public static class PingRules
     {
@@ -54,7 +58,8 @@ namespace NOPings.Core
                 case HoverTarget.Ground: return PingKind.Ground;
                 case HoverTarget.EnemyUnit: return PingKind.Target;
                 case HoverTarget.FriendlyPlayer: return PingKind.Wingman;
-                case HoverTarget.Self: return PingKind.Follow;
+                // Phase 9 (Seb, 2026-12-21): the own aircraft is no ping target; the press marks the ground below it.
+                case HoverTarget.Self: return PingKind.Ground;
                 // A friendly AI unit is no wingman; the press marks the ground under it instead.
                 case HoverTarget.FriendlyAiUnit: return PingKind.Ground;
                 default: return PingKind.None;
@@ -64,13 +69,16 @@ namespace NOPings.Core
         /// <summary>Ground pings and target designations: short-lived, for the team.</summary>
         public static bool IsPing(PingKind kind) => kind == PingKind.Ground || kind == PingKind.Target;
 
-        /// <summary>Waypoints and follow waypoints: kept until deleted, for the selected wingmen only.</summary>
-        public static bool IsWaypoint(PingKind kind) => kind == PingKind.Waypoint || kind == PingKind.Follow;
+        /// <summary>Waypoints: kept until deleted, for the selected wingmen only.</summary>
+        public static bool IsWaypoint(PingKind kind) => kind == PingKind.Waypoint;
+
+        /// <summary>A kind that only an older client still sends (the follow waypoint): decoded, then dropped.</summary>
+        public static bool IsRetired(PingKind kind) => kind == PingKind.Follow;
 
         /// <summary>The kinds that live in the ping book and go over the wire. A wingman request is a message of its own.</summary>
         public static bool Carried(PingKind kind) => IsPing(kind) || IsWaypoint(kind);
 
-        public static PingCategory CategoryOf(PingKind kind) => IsWaypoint(kind) ? PingCategory.Waypoint : PingCategory.Ping;
+        public static PingCategory CategoryOf(PingKind kind) => IsWaypoint(kind) || IsRetired(kind) ? PingCategory.Waypoint : PingCategory.Ping;
     }
 
     /// <summary>Which ping types the player wants to see (the settings tab on the map).</summary>

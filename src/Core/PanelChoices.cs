@@ -67,6 +67,14 @@ namespace NOPings.Core
         public static double MigrateArrivalRadius(double metres) =>
             Math.Abs(metres - OldArrivalRadius) < 1e-6 ? DefaultArrivalRadius : Snap(ArrivalRadii, metres);
 
+        /// <summary>The offered radius a waypoint's radius is (within 1 m), or -1 (a wingman's own value): lit on the WP tab.</summary>
+        public static int RadiusIndex(double metres)
+        {
+            for (int i = 0; i < ArrivalRadii.Length; i++)
+                if (Math.Abs(ArrivalRadii[i] - metres) < 1) return i;
+            return -1;
+        }
+
         /// <summary>Pings per player from an older config: snapped onto 1, 3, 5, 10.</summary>
         public static int MigratePingsPerPlayer(int count) => (int)Snap(PingsPerPlayer, count);
 

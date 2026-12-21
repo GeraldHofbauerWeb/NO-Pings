@@ -5,11 +5,11 @@ summary: "Phase 7: the PNG and WP panels' pieces copied from the game's screens 
 anchors:
   - path: src/Game/GameLook.cs
     symbol: GameLook
-    lines: [29, 1038]
-    hash: sha256:11c690cf0932e7f9
+    lines: [29, 1078]
+    hash: sha256:60cbe19f07108834
     quote: internal static class GameLook
 tags: [client, phase-7]
-updated: 2026-12-20T23:08:00Z
+updated: 2026-12-21T00:32:53Z
 author: claude
 ---
 
@@ -34,3 +34,6 @@ Read from the theme when painted: on `AllClear`, off `colorIsOff` (#808080), red
 ## Gotchas
 - Field refs are fault-tolerant (`Ref`/`Read`/`Safe`): a renamed field after a game update costs that piece, not the tabs.
 - The TGT list has no row highlight; the current row's tint is the mod's (decision 65).
+
+## 0.7.0
+`Choice` takes `editable` (greyed via `LookButton.SetDisabled`, clicks ignored) and a chosen index of -1 (none lit); `LookRow.SetSelected` outlines the selected row with the buttons' sprite (a brighter row without it).

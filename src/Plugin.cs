@@ -119,8 +119,8 @@ namespace NOPings
                 "Free Look in the cockpit), which work on the map only.";
             PingBinding = Config.Bind("Bindings", "Ping", DefaultPing,
                 "Ping: on the map what is under the cursor, in the cockpit what the game's target select would pick there (else the " +
-                "ground in view). Ground pings your team, an enemy is designated; a friendly player (friend request) and your own " +
-                "aircraft (follow waypoint) come in phase 2." + format);
+                "ground in view). Ground pings go to your team (or your wingmen), an enemy is designated, a friendly player who runs " +
+                "NO-Pings is asked to be your wingman; on your own aircraft it is a ground ping there." + format);
             UnpingLastBinding = Config.Bind("Bindings", "UnpingLast", DefaultUnpingLast, "Removes your last ping." + format);
             ClearAllBinding = Config.Bind("Bindings", "ClearAll", DefaultClearAll, "Removes all your pings." + format);
             WaypointBinding = Config.Bind("Bindings", "Waypoint", DefaultWaypoint,
@@ -186,8 +186,10 @@ namespace NOPings
                 "The height new waypoints get: 0 ground, 1-5 = 10k-50k ft (imperial) or 3k-15k m (metric). Set in the WP tab.");
             RouteLines = Config.Bind("Waypoints", "RouteLines", true, "Draws the lines between a route's waypoints on the map.");
             ArrivalRadius = Config.Bind("Waypoints", "ArrivalRadius", (float)Core.RouteState.DefaultArrivalRadius,
-                "Metres (horizontal, height ignored) within which the current waypoint counts as reached and the next becomes " +
-                "current: 926, 1852, 3704 or 5556 (0.5, 1, 2, 3 nm). Other values snap to the nearest.");
+                "The arrival radius for new waypoints, in metres (horizontal, height ignored): within it the current waypoint " +
+                "counts as reached and the next becomes current. 926, 1852, 3704 or 5556 (0.5, 1, 2, 3 nm); other values snap " +
+                "to the nearest. Each waypoint keeps the radius it was placed with, changed on the WP tab while it is selected, " +
+                "and its wingmen complete it at that radius (0.7.0).");
 
             MigrateChoices();
 

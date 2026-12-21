@@ -10,21 +10,21 @@ anchors:
     quote: public sealed class ServerPeers
   - path: src/Core/ServerModel.cs
     symbol: ServerCopies
-    lines: [146, 307]
-    hash: sha256:9031b99cc335201c
+    lines: [146, 344]
+    hash: sha256:405d7eb7364040cd
     quote: public sealed class ServerCopies
   - path: src/Core/ServerModel.cs
     symbol: ServerPings
-    lines: [310, 381]
+    lines: [347, 418]
     hash: sha256:027c72226adc8cd6
     quote: public sealed class ServerPings
   - path: src/Core/ServerModel.cs
     symbol: ServerViews
-    lines: [414, 479]
-    hash: sha256:5a3e2202869865b8
+    lines: [452, 517]
+    hash: sha256:8600adc9058d4939
     quote: public static class ServerViews
 tags: [core, server]
-updated: 2026-12-20T03:39:40Z
+updated: 2026-12-21T00:32:53Z
 author: claude
 ---
 
@@ -34,3 +34,6 @@ author: claude
 - `ServerPings`: ids, 200 per team, labels cleaned, TTL (0 = until removed), sweep.
 - `ServerViews`: the PingApi fields (source and kind names, ids masked positive, sender palette colour or the server colour `#00FF00`).
 - `PingWire` lines S, Q, E (server to client) and M, T, V (client to server).
+
+## 0.7.0
+`ServerCopies` drops follow copies ("follow waypoints are retired") and keeps radius lines with their waypoint copy (`RadiusOf`; rejected for no such waypoint; not relayed; pruned with the waypoint, on drop, side change and sweep). `WaypointView.Follow` is always false.

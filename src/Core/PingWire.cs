@@ -13,7 +13,10 @@ namespace NOPings.Core
         Ping,
         Remove,
         Clear,
-        /// <summary>A waypoint or follow waypoint, to the selected wingmen only.</summary>
+        /// <summary>
+        /// A waypoint, to the selected wingmen only. A follow waypoint of a 0.4-0.6 client (kind `L`) decodes as one with
+        /// <see cref="PingKind.Follow"/>; receivers drop it (retired in 0.7.0).
+        /// </summary>
         Waypoint,
         /// <summary>"Be my wingman?"</summary>
         FriendRequest,
@@ -35,6 +38,11 @@ namespace NOPings.Core
         TeamShare,
         /// <summary>Client to server: the sender's current waypoint and the done ones.</summary>
         RouteState,
+        /// <summary>
+        /// Phase 8 (0.7.0): a waypoint's arrival radius, after its waypoint line, to the same receivers and the server.
+        /// 0.4-0.6 decoders do not know the type and drop the line ("unknown type D", a debug line only).
+        /// </summary>
+        Radius,
     }
 
     /// <summary>A decoded message. Which fields are set depends on <see cref="Type"/>.</summary>
@@ -70,6 +78,8 @@ namespace NOPings.Core
         /// <summary>Route state: the current waypoint's id (0 none) and the done ones.</summary>
         public uint Current { get; internal set; }
         public IReadOnlyList<uint> Done { get; internal set; } = Array.Empty<uint>();
+        /// <summary>Radius: the waypoint's arrival radius in metres.</summary>
+        public double Radius { get; internal set; }
 
         /// <summary>The ping or waypoint this message carries, dated on the receiver's clock.</summary>
         public Ping ToPing(double now) => Type == WireType.ServerPing
@@ -87,7 +97,8 @@ namespace NOPings.Core
     /// NOP1|R|sender|id                           remove one ping or waypoint
     /// NOP1|C|sender                              clear all pings of a sender (not his waypoints)
     /// NOP1|W|sender|id|W|num|x|z|alt|0|ageMs     waypoint WPnum, alt metres or G (ground)
-    /// NOP1|W|sender|id|L|0|x|z|G|unitId|ageMs    follow waypoint on the sender's aircraft
+    /// NOP1|W|sender|id|L|0|x|z|G|unitId|ageMs    follow waypoint of a 0.4-0.6 client: decoded, then dropped (0.7.0)
+    /// NOP1|D|sender|id|metres                    a waypoint's arrival radius (0.7.0; 'R' is the remove line)
     /// NOP1|F|sender                              friend (wingman) request
     /// NOP1|K|sender|1                            answer: 1 accepted, 0 declined
     /// NOP1|U|sender                              no longer wingmen
@@ -138,17 +149,29 @@ namespace NOPings.Core
         /// <summary>Highest waypoint height on the wire, in metres (about 98,000 ft).</summary>
         public const int MaxAltitude = 30000;
 
+        /// <summary>A waypoint line. The follow waypoint's `L` is never sent since 0.7.0 (it is no wire kind any more).</summary>
         private static string EncodeWaypoint(Ping ping, double now)
         {
             long age = (long)Math.Round(ping.Age(now) * 1000);
-            bool follow = ping.Kind == PingKind.Follow;
-            string alt = follow || !ping.Altitude.HasValue
+            string alt = !ping.Altitude.HasValue
                 ? "G"
                 : ((int)Math.Round(Math.Max(0, Math.Min(MaxAltitude, ping.Altitude.Value)))).ToString(CultureInfo.InvariantCulture);
             return string.Join("|", Prefix, "W", ping.Sender.ToString(CultureInfo.InvariantCulture), ping.Id.ToString(CultureInfo.InvariantCulture),
-                follow ? "L" : "W", (follow ? 0 : Math.Max(1, Math.Min(999, ping.Number))).ToString(CultureInfo.InvariantCulture),
-                Coordinate(ping.X), Coordinate(ping.Z), alt, (follow ? ping.UnitId : 0).ToString(CultureInfo.InvariantCulture),
-                Math.Min(age, MaxAgeMs).ToString(CultureInfo.InvariantCulture));
+                "W", Math.Max(1, Math.Min(999, ping.Number)).ToString(CultureInfo.InvariantCulture),
+                Coordinate(ping.X), Coordinate(ping.Z), alt, "0", Math.Min(age, MaxAgeMs).ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>Smallest and largest arrival radius on the wire, in metres (the WP tab offers 926 to 5556).</summary>
+        public const int MinRadius = 200;
+        public const int MaxRadius = 20000;
+
+        /// <summary>A waypoint's arrival radius (phase 8), whole metres within <see cref="MinRadius"/> and <see cref="MaxRadius"/>.</summary>
+        public static string Radius(ulong sender, uint id, double metres)
+        {
+            if (double.IsNaN(metres)) metres = MinRadius;
+            int r = (int)Math.Round(Math.Max(MinRadius, Math.Min(MaxRadius, metres)));
+            return Prefix + "|D|" + sender.ToString(CultureInfo.InvariantCulture) + "|" + id.ToString(CultureInfo.InvariantCulture) + "|" +
+                   r.ToString(CultureInfo.InvariantCulture);
         }
 
         public static string FriendRequest(ulong sender) => Prefix + "|F|" + sender.ToString(CultureInfo.InvariantCulture);
@@ -346,6 +369,15 @@ namespace NOPings.Core
                     m.Altitude = altitude;
                     m.UnitId = wUnit;
                     m.AgeMs = (int)wAge;
+                    break;
+                case "D":
+                    if (!Count(f, 5, out error)) return false;
+                    if (!TrySender(f[2], out ulong dSender, out error) || !TryId(f[3], out uint dId, out error)) return false;
+                    if (!TryUInt(f[4], out uint radius) || radius < MinRadius || radius > MaxRadius) { error = "bad radius"; return false; }
+                    m.Type = WireType.Radius;
+                    m.Sender = dSender;
+                    m.Id = dId;
+                    m.Radius = radius;
                     break;
                 case "S":
                     if (!Count(f, 11, out error)) return false;

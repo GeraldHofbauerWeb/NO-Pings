@@ -151,8 +151,12 @@ namespace NOPings.Game
             bool waypoints = Wingmen.IsSelectedOnline(teammate);
             foreach (Ping p in Book.Of(self))
             {
-                if (Book.IsExpired(p, now)) continue;
-                if (p.Category == PingCategory.Ping ? pings : waypoints) lines.Add(PingWire.Encode(p, now));
+                if (Book.IsExpired(p, now) || !PingRules.Carried(p.Kind)) continue;
+                if (!(p.Category == PingCategory.Ping ? pings : waypoints)) continue;
+                lines.Add(PingWire.Encode(p, now));
+                // Phase 8: a waypoint's radius right after it.
+                string radius = Waypoints.RadiusLine(p);
+                if (radius != null) lines.Add(radius);
             }
             return lines;
         }
@@ -169,6 +173,12 @@ namespace NOPings.Game
                     Plugin.Debug("received " + ping + ": " + result + (dropped != null ? ", dropped " + dropped : ""));
                     break;
                 case WireType.Waypoint:
+                    if (PingRules.IsRetired(m.Kind))
+                    {
+                        // Phase 9: a 0.4-0.6 wingman's follow waypoint ("L"): decoded, and dropped here.
+                        Plugin.Debug("dropped a follow waypoint from " + m.Sender + " (retired in 0.7.0)");
+                        break;
+                    }
                     // Waypoints only from wingmen (pairing is mutual, so we are his too).
                     if (!ShareRules.AcceptWaypointFrom(m.Sender, Wingmen.Book))
                     {
@@ -190,6 +200,9 @@ namespace NOPings.Game
                     break;
                 case WireType.ClearWaypoints:
                     Plugin.Debug("received clear waypoints " + m.Sender + ": " + Book.Clear(m.Sender, PingCategory.Waypoint) + " removed");
+                    break;
+                case WireType.Radius:
+                    Waypoints.OnRadius(m);
                     break;
             }
         }

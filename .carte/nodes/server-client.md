@@ -5,11 +5,11 @@ summary: "The client half of the server path: silent until the server's hello, t
 anchors:
   - path: src/Game/ServerClient.cs
     symbol: ServerClient
-    lines: [20, 216]
-    hash: sha256:678cd9d4ee84f4ec
+    lines: [20, 222]
+    hash: sha256:02dd320a1c195a45
     quote: internal static class ServerClient
 tags: [client, network]
-updated: 2026-12-20T22:03:12Z
+updated: 2026-12-21T00:32:53Z
 author: claude
 ---
 
@@ -20,3 +20,6 @@ author: claude
 - On disconnect: unlinked, server pings cleared.
 
 **0.4.1:** a repeated hello is answered again with the full copy (the server repeats it only while it has no answer, e.g. when the first came before the player object existed).
+
+## 0.7.0
+The full copy sends each own waypoint's radius line after it (a 0.4-0.6 server drops it as an unknown type, debug only).

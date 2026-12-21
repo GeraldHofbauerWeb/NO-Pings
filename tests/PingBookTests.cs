@@ -76,6 +76,20 @@ public class PingBookTests
         Assert.Equal(5, book.Of(Gerry)[1].X);
     }
 
+    [Fact]
+    public void AnEdit_KeepsItsPlace()
+    {
+        // Phase 8: a waypoint's new height comes with the same id and creation time; it stays where it was, so it does not
+        // turn into the newest for the cap.
+        var book = new PingBook();
+        var wp1 = new Ping(Gerry, 1, PingKind.Waypoint, 0, 0, 0, 0, PingSource.Player, 1, 9144);
+        book.Add(wp1, 0);
+        book.Add(new Ping(Gerry, 2, PingKind.Waypoint, 0, 0, 0, 0.2, PingSource.Player, 2, 9144), 0.2);
+        Assert.Equal(AddResult.Replaced, book.Add(WaypointEdit.WithAltitude(wp1, null), 1));
+        Assert.Equal(new uint[] { 1, 2 }, book.Of(Gerry).Select(p => p.Id));
+        Assert.Null(book.Get(Gerry, 1).Altitude);
+    }
+
     [Theory]
     [InlineData(PingKind.None)]
     [InlineData(PingKind.Wingman)]

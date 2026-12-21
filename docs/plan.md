@@ -1071,6 +1071,57 @@ Seb's 0.10.0 test with reference shots "2a ref" (text size) and "2e ref" (severa
   PhysicalHUDRoot.i.CollimationDistance)` and the text `"[player]\ncode\n\n\n" + DistanceReading` (the distance in 1 m steps
   below 1 km, else 50 m); `ApplyTextSizes` sizes it through `PhysicalTextScaler.Apply(PhysicalHUDScaling.TextFactor, ...)`.
 
+## Phase 15 (plan, Seb 2026-12-21): 0.11.0 test; row text size, the PNG top box, brighter ping colours
+
+Seb's 0.11.0 test (Discord 2026-12-21 ~04:03, reference shot "ehm2"):
+- **Works:** no stacked labels in a convoy (HUD and map); HUD label and icon sizes follow the game's settings; titles.
+- **Fresh-ping flash:** works, but is not obvious enough. First step: brighter, more neon orange and teal.
+- **PNG top box:** unchanged, too big: much empty space around CLEAR PINGS and the share line.
+- **Row text (PNG and WP):** overflows much more than before; the text is about twice the TGT row's. In "ehm2" the PNG
+  rows read "| Hg96 | 5.6nm | 0:12" (the unit code and the sender cut to nothing) and the last column still touches
+  the right border; WP rows "10k ft | 3.4nm" the same size.
+
+### Causes (0.11.0 code)
+
+- **Row text:** since 0.10.1 a row shows copies of the TGT row template's texts (`RowLine.Copy`), with auto-sizing off
+  and `fontSize` taken from the template. The TGT row's texts are auto-sized; a template that has never been drawn holds
+  its stored size (clamped only to its auto-size maximum), not the size the TGT rows show. 0.10.0 drew in the template's
+  own texts, so TMP sized them ("ui2" shows the right size). The fixed column widths were then measured for the wrong
+  size, so the cut took the code and the sender, and the columns ran into the border.
+- **PNG top box:** `TgtLayout.Measure` takes the box's inner inset at the top from the TGT filter box's top to the CLEAR
+  TARGETS button's top. In the TGT box that button sits in the second row, under RESET FILTER, so the inset holds a
+  whole button row; `TopBox` uses it above and below, which centres CLEAR PINGS in a box about twice too tall.
+
+### Plan
+
+1. **Row text at the TGT row's shown size** (PNG, WP, WING):
+   - the size from a TGT row the game has drawn (`TargetListSelector`'s list, name and distance texts after their
+     auto-size ran); without one, the template copy laid out once at the real row height with a sample ("SAM R",
+     "Hb99 | 2.0nm") and its auto-size forced (`ForceMeshUpdate`), and that size frozen;
+   - never above what fits the row height; the column widths measured only after the size is known (and again when it
+     changes);
+   - the main label (the unit code, at most 6 characters) is never cut; the sender is cut first, to "…".
+2. **Right edge:** the right group ends at the TGT row's own inner right inset (its distance text's right edge to the
+   row's), less the scrollbar while it shows; the panel dump lists per list: the TGT row text's shown size and ours,
+   each column's measured and drawn width, and the right inset.
+3. **PNG top box:** the inner inset at the top from the box's top to its topmost control (RESET FILTER), at the bottom
+   from its lowest control (CLEAR TARGETS) to the box's bottom; CLEAR PINGS and the share line then sit like CLEAR
+   TARGETS. WING and WP use the same insets. The panel dump lists the TGT box's insets and ours.
+4. **Brighter ping colours** (the first step for the flash): new defaults for the two slots, a colour file
+   version 3 moving untouched old defaults (`#FF7A00`, `#00AE9A`) to the new ones; the colour checks in the tests
+   updated (CIEDE2000 to the cyans and greens at least 14).
+5. **Tests:** Core: the size rule (shown size, row-height cap), the cut order with an uncut main label, the inset rule,
+   the version-3 colour migration.
+6. Version 0.11.1.
+
+### Seb's answers (2026-12-21)
+
+1. **Colours: the brightest pair.** Enemy unit ping `#FFA726` (CIEDE2000 33 from the enemy red it flashes against, was
+   19 with `#FF7A00`; 24 from the selected yellow), friendly unit ping `#00F5C4` (47 from the friendly blue, was 36;
+   14.4 from the wingman cyan `#00FFFF` and the palette cyan `#40FFFF`, 15.5 from the panel green `#80FF83`, 21 from
+   the lock green). Seb accepts the teal being close to the wingman cyan.
+2. **Plan only for now:** no build until Seb says so (more test points may come first).
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1108,6 +1159,8 @@ Seb's 0.10.0 test with reference shots "2a ref" (text size) and "2e ref" (severa
 14. Outdated contacts on the HUD; pings that recolour like a lock (plan above, Seb 2026-12-21): one colour order per HUD
     marker; enemy pings orange, friendly teal, the unit's own icon; a fresh ping flashes twice; labels as copies of the
     game's lock text; no stacked labels. Built 2026-12-21 as 0.11.0, in-game test open.
+15. 0.11.0 test fixes (plan above, Seb 2026-12-21): row text at the TGT row's shown size, a right inset like TGT's, the
+    PNG top box with the TGT box's real insets, brighter ping colours for the flash.
 
 ## Decisions
 

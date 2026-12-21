@@ -10,11 +10,11 @@ anchors:
     quote: internal static class MfdTabs
   - path: src/Game/TabUi.cs
     symbol: TabUi
-    lines: [17, 426]
-    hash: sha256:77b88070e659987f
+    lines: [17, 442]
+    hash: sha256:64a0398ae9c15eb2
     quote: internal static class TabUi
 tags: [client]
-updated: 2026-12-20T23:07:09Z
+updated: 2026-12-21T00:54:51Z
 author: claude
 ---
 
@@ -29,3 +29,6 @@ The PNG tab (left) and the WP tab (right) share it; 0.2.x had it inside the PNG 
 
 ## Phase 7 (0.6.0)
 `StripGameScripts` keeps the theme appliers (the copied frame follows theme changes); `build` gets the source screen too (for the title). TabUi lost the arrow stepper; `ScrollList` gained `Extra` (the copied TGT box's frame) and `Top` (its top padding) for `Fit` and `Reveal`. The game look itself lives in [GameLook](../nodes/game-look.md); TabUi is its fallback.
+
+## 0.8.0
+`ScrollList` has a fill mode (`SetFill`: at least a few rows, flexible, never hidden) for the PNG and WP list boxes that take the rest of the screen; `Reveal` then measures the viewport. The tabs pass `PanelButtons.Plan` as their button order.

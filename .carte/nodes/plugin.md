@@ -5,16 +5,16 @@ summary: "BepInEx entry point: config (bindings, the one ping lifetime, display,
 anchors:
   - path: src/Plugin.cs
     symbol: Plugin
-    lines: [16, 270]
-    hash: sha256:b8f42bc1aca4311a
+    lines: [16, 280]
+    hash: sha256:e937c273d74f8e18
     quote: "public class Plugin : BaseUnityPlugin"
   - path: src/Game/Drivers.cs
     symbol: EarlyDriver
-    lines: [10, 38]
-    hash: sha256:ef2d849b5556bbbb
+    lines: [10, 39]
+    hash: sha256:0b25e5d53cac7b7c
     quote: "internal sealed class EarlyDriver : MonoBehaviour"
 tags: [entry]
-updated: 2026-12-21T00:32:53Z
+updated: 2026-12-21T00:54:45Z
 author: claude
 ---
 
@@ -57,3 +57,6 @@ Running input early lets a binding own a press before the game's scripts read th
 
 ## 0.7.0
 `Waypoints.ArrivalRadius` is the radius for new waypoints (each waypoint keeps its own); the Ping binding text no longer promises a follow waypoint.
+
+## 0.8.0
+ConfigVersion 6: the arrival radius moves onto 1, 3, 5, 8 nm. The config's change hooks refresh PNG and WING.

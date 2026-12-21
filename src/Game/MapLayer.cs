@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HarmonyLib;
 using NOPings.Core;
 using Ping = NOPings.Core.Ping;
 using TMPro;
@@ -18,10 +19,14 @@ namespace NOPings.Game
     //    map's own scale without the zoom), relative to the maximized size, measured once the map has been open;
     //  - upright: the minimap turns, the markers do not (the game resets its icons' rotation too);
     //  - no labels on the minimap, which shows none for the game's icons either.
-    // Colour = the sender's player colour (0.3.6), the kind is the shape: ring ground, diamond target.
-    // Labels (0.3.8, Gerry: "You" was dark grey on the dark map): a copy of the waypoint labels' text (the objective
-    // marker's objName) at their size on screen, in the owner's colour with a dark outline. The lifetime fade dims the
-    // ring and the dot only (a faded label read as grey); the label goes in the last fade-out.
+    // Phase 11 (Seb, 2026-12-21), like the game's target lock: the name or the unit's code ABOVE, the range BELOW. A ground
+    // ping is the ring in the sender's colour; a unit ping known to this client gets a thick frame (orange enemy, blue
+    // friendly, Core.PingStyle) around the game's own map icon of the unit (DynamicMap.iconLookup, at that icon's place and
+    // size; the map's target marker frames the icon the same way with GameAssets.targetUnitSprite, TargetMarker,
+    // 0.35 IL), or around the unit's NATO icon drawn here when the map shows none. A unit this client does not know keeps
+    // the diamond. The labels: a copy of the waypoint labels' text (the objective marker's objName) at their size on
+    // screen, in the sender's colour with a dark outline. The lifetime fade dims the icons only (a faded label read as
+    // grey); the labels go in the last fade-out.
     // DynamicMap.ClearMap only removes MapIcons (0.35 IL), so the container survives a side change; a new map (new
     // scene) is noticed and the container rebuilt there.
     internal static class MapLayer
@@ -31,6 +36,11 @@ namespace NOPings.Game
         private const float LabelSize = 15f;
         /// <summary>The minimap's size factor until the maximized map has been measured.</summary>
         private const float DefaultMinimapFactor = 0.6f;
+        /// <summary>The frame's size around the game's icon, and its bounds in marker units.</summary>
+        private const float FramePadding = 1.35f, FrameMin = 0.8f, FrameMax = 3f;
+
+        private static readonly AccessTools.FieldRef<DynamicMap, Dictionary<Unit, UnitMapIcon>> iconLookup =
+            AccessTools.FieldRefAccess<DynamicMap, Dictionary<Unit, UnitMapIcon>>("iconLookup");
 
         private sealed class Marker
         {
@@ -39,12 +49,16 @@ namespace NOPings.Game
             public RectTransform Rect;
             public Image Shape;
             public Image Centre;
-            /// <summary>The label: a copy of the waypoint label's UI Text, or the mod's text until that is known.</summary>
-            public Graphic Label;
-            public RectTransform LabelRect;
+            public Image Frame;
+            /// <summary>The labels: copies of the waypoint label's UI Text, or the mod's texts until that is known.</summary>
+            public Graphic Top, Bottom;
+            public RectTransform TopRect, BottomRect;
             public bool Legacy;
             public Color Colour;
             public CanvasGroup Group;
+            public PingLookKind Kind;
+            public int ShownMetres = -1;
+            public float NextLook;
         }
 
         private static GameObject root;
@@ -93,9 +107,7 @@ namespace NOPings.Game
                 // A colour was changed, or the waypoint label's look is known now: every marker again.
                 builtColours = Wingmen.Colours.Revision;
                 builtWithTemplate = template;
-                foreach (Marker m in markers.Values) Object.Destroy(m.Go);
-                markers.Clear();
-                builtRevision = -1;
+                ClearMarkers();
             }
             if (builtRevision != PingService.Book.Revision) Rebuild(now);
 
@@ -111,33 +123,106 @@ namespace NOPings.Game
             float size = Screen.height / 1080f * StateFactor(map);
             // The waypoint labels' size on screen: their units are the map's (MapBase), ours are "size" pixels.
             float labelScale = MapBase(map) / Mathf.Max(1e-6f, size);
-            foreach (Marker m in markers.Values)
+            bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
+            Dictionary<Unit, UnitMapIcon> icons = null;
+            try { icons = iconLookup(map); }
+            catch { icons = null; }
+            List<(ulong, uint)> stale = null;
+            foreach (KeyValuePair<(ulong, uint), Marker> kv in markers)
             {
+                Marker m = kv.Value;
                 Ping p = m.Ping;
-                bool visible = PingService.Shows(p);
+                bool visible = PingService.Drawn(p);
                 if (m.Go.activeSelf != visible) m.Go.SetActive(visible);
                 if (!visible) continue;
+                if (Time.unscaledTime >= m.NextLook)
+                {
+                    // The unit may become known (or its side change) after the marker was made: then a new marker.
+                    m.NextLook = Time.unscaledTime + 1f;
+                    if (PingMarks.Of(p, "", "", listStyle: false).Layout.Kind != m.Kind) (stale = stale ?? new List<(ulong, uint)>()).Add(kv.Key);
+                }
                 GlobalPosition at = PingPositions.Map(p);
                 m.Rect.localPosition = new Vector3(at.x, at.z, 0) * map.mapDisplayFactor;
                 // Upright on the heading-up minimap, as the game keeps its icons.
                 m.Rect.rotation = Quaternion.identity;
                 double age = p.Age(now);
                 m.Rect.localScale = Vector3.one * (size / layerScale);
-                m.Shape.rectTransform.localScale = Vector3.one * (float)PingLook.Pulse(age);
                 double life = PingService.Book.Limits.LifetimeOf(p);
                 float alpha = (float)PingLook.Alpha(age, life);
                 float labelAlpha = Mathf.Clamp01((float)((life - age) / PingLook.FadeOutSeconds));
-                m.Group.alpha = 1f;
-                m.Shape.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, alpha);
-                m.Centre.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, alpha);
-                m.Label.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, labelAlpha);
-                if (m.Label.enabled != maximized) m.Label.enabled = maximized;
-                if (m.Legacy && maximized)
+                float half = MarkerSize / 2;
+                if (m.Frame != null)
                 {
-                    m.LabelRect.localScale = Vector3.one * labelScale;
-                    m.LabelRect.anchoredPosition = new Vector2(0, -(MarkerSize / 2 + 2 + m.LabelRect.rect.height * labelScale / 2));
+                    // Around the game's own icon of the unit where the map draws one: its place and its size.
+                    Unit unit = PingPositions.UnitOf(p);
+                    UnitMapIcon icon = unit != null && icons != null && icons.TryGetValue(unit, out UnitMapIcon found) ? found : null;
+                    bool gameIcon = icon != null && icon.gameObject.activeInHierarchy && icon.iconImage != null && icon.iconImage.enabled;
+                    float frame = MarkerSize * (float)PingStyle.UnitIconScale;
+                    if (gameIcon)
+                    {
+                        m.Rect.position = icon.iconImage.rectTransform.position;
+                        RectTransform ir = icon.iconImage.rectTransform;
+                        float world = Mathf.Max(ir.rect.width * Mathf.Abs(ir.lossyScale.x), ir.rect.height * Mathf.Abs(ir.lossyScale.y));
+                        float unitWorld = Mathf.Max(1e-6f, Mathf.Abs(m.Rect.lossyScale.y));
+                        frame = Mathf.Clamp(world / unitWorld * FramePadding, MarkerSize * FrameMin, MarkerSize * FrameMax);
+                    }
+                    if (m.Shape.enabled == gameIcon) m.Shape.enabled = !gameIcon;
+                    m.Frame.rectTransform.sizeDelta = new Vector2(frame, frame);
+                    m.Frame.color = WithAlpha(m.Frame.color, Mathf.Max(alpha, 0.6f));
+                    half = frame / 2;
                 }
+                else m.Shape.rectTransform.localScale = Vector3.one * (float)PingLook.Pulse(age);
+                if (m.Shape.enabled) m.Shape.color = WithAlpha(m.Shape.color, alpha);
+                if (m.Centre != null) m.Centre.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, alpha);
+                if (m.Top.enabled != maximized) m.Top.enabled = maximized;
+                if (m.Bottom.enabled != maximized) m.Bottom.enabled = maximized;
+                if (!maximized) continue;
+                m.Top.color = WithAlpha(m.Top.color, labelAlpha);
+                m.Bottom.color = WithAlpha(m.Bottom.color, labelAlpha);
+                if (haveViewer)
+                {
+                    GlobalPosition world = PingPositions.World(p);
+                    double metres = Distance.Metres(viewer.x, viewer.z, world.x, world.z);
+                    int shown = (int)(metres / 100);
+                    if (shown != m.ShownMetres)
+                    {
+                        m.ShownMetres = shown;
+                        SetText(m.Bottom, TabUi.DistanceText(metres));
+                    }
+                }
+                float scale = m.Legacy ? labelScale : 1f;
+                PlaceLabel(m.TopRect, scale, half, above: true);
+                PlaceLabel(m.BottomRect, scale, half, above: false);
             }
+            if (stale != null)
+                foreach ((ulong, uint) key in stale)
+                {
+                    Object.Destroy(markers[key].Go);
+                    markers[key] = Create(markers[key].Ping);
+                }
+        }
+
+        private static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
+
+        /// <summary>A label's centre above or below the marker's icon (or frame), clear of it.</summary>
+        private static void PlaceLabel(RectTransform lr, float scale, float half, bool above)
+        {
+            lr.localScale = Vector3.one * scale;
+            float y = half + 2 + lr.rect.height * scale / 2;
+            lr.anchoredPosition = new Vector2(0, above ? y : -y);
+        }
+
+        private static void SetText(Graphic g, string text)
+        {
+            if (g is Text t) t.text = text;
+            else if (g is TMP_Text tmp) tmp.text = text;
+        }
+
+        private static void ClearMarkers()
+        {
+            foreach (Marker m in markers.Values) Object.Destroy(m.Go);
+            markers.Clear();
+            builtRevision = -1;
         }
 
         private static void Bind(DynamicMap map)
@@ -191,28 +276,48 @@ namespace NOPings.Game
             var group = go.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;
-            Color color = Wingmen.ColourOf(p.Sender);
-            Image shape = Ui.Image(go.transform, "Shape", Ui.ShapeFor(p.Kind), new Vector2(MarkerSize, MarkerSize));
-            shape.color = color;
-            Image centre = Ui.Image(go.transform, "Centre", Ui.Dot, new Vector2(MarkerSize * 0.4f, MarkerSize * 0.4f));
-            centre.color = color;
-            string name = PingService.IsOwn(p) ? "You" : p.IsServer ? PingList.ServerName(p) : GameContext.NameOf(p.Sender);
-            var m = new Marker { Ping = p, Go = go, Rect = rect, Shape = shape, Centre = centre, Group = group, Colour = color };
+            PingMark mark = PingMarks.Of(p, PingMarks.SenderName(p), "", listStyle: false);
+            Color colour = mark.LabelColour;
+            var m = new Marker { Ping = p, Go = go, Rect = rect, Group = group, Colour = Wingmen.ColourOf(p.Sender), Kind = mark.Layout.Kind };
+            if (mark.Frame.HasValue)
+            {
+                // A unit ping: the unit's NATO icon (shown only while the map draws none of its own), the thick frame.
+                float iconSize = MarkerSize * (float)PingStyle.UnitIconScale * 0.8f;
+                m.Shape = Ui.Image(go.transform, "Icon", mark.Icon, new Vector2(iconSize, iconSize));
+                m.Shape.preserveAspect = true;
+                m.Shape.color = mark.IconColour;
+                m.Frame = Ui.Image(go.transform, "Frame", Ui.Frame, Vector2.one * MarkerSize * (float)PingStyle.UnitIconScale);
+                m.Frame.color = mark.Frame.Value;
+            }
+            else
+            {
+                m.Shape = Ui.Image(go.transform, "Shape", mark.Icon, new Vector2(MarkerSize, MarkerSize));
+                m.Shape.color = mark.IconColour;
+                m.Centre = Ui.Image(go.transform, "Centre", Ui.Dot, new Vector2(MarkerSize * 0.4f, MarkerSize * 0.4f));
+                m.Centre.color = m.Colour;
+            }
+            m.Top = Label(go.transform, "Top", mark.Layout.Top, colour, out m.TopRect, out m.Legacy);
+            m.Bottom = Label(go.transform, "Bottom", "", colour, out m.BottomRect, out _);
+            return m;
+        }
+
+        /// <summary>A label: the waypoint label's own text (font, size, style, effects) with a dark outline, or the mod's text.</summary>
+        private static Graphic Label(Transform parent, string name, string text, Color colour, out RectTransform rect, out bool legacy)
+        {
             Text template = WaypointMap.LabelTemplate;
             if (template != null)
             {
-                // The waypoint label's own text (font, size, style, effects), with a dark outline for any ground.
-                GameObject copy = Object.Instantiate(template.gameObject, go.transform, false);
-                copy.name = "Label";
+                GameObject copy = Object.Instantiate(template.gameObject, parent, false);
+                copy.name = name;
                 foreach (MonoBehaviour mb in copy.GetComponentsInChildren<MonoBehaviour>(true))
                     if (mb != null && mb.GetType().Assembly == typeof(DynamicMap).Assembly) Object.DestroyImmediate(mb);
-                Text text = copy.GetComponent<Text>();
-                text.text = name;
-                text.color = color;
-                text.alignment = TextAnchor.UpperCenter;
-                text.horizontalOverflow = HorizontalWrapMode.Overflow;
-                text.raycastTarget = false;
-                text.enabled = true;
+                Text label = copy.GetComponent<Text>();
+                label.text = text;
+                label.color = colour;
+                label.alignment = TextAnchor.MiddleCenter;
+                label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                label.raycastTarget = false;
+                label.enabled = true;
                 copy.SetActive(true);
                 if (copy.GetComponent<Outline>() == null)
                 {
@@ -220,27 +325,21 @@ namespace NOPings.Game
                     outline.effectColor = new Color(0, 0, 0, 0.9f);
                     outline.effectDistance = new Vector2(1.2f, -1.2f);
                 }
-                RectTransform lr = text.rectTransform;
-                lr.anchorMin = lr.anchorMax = new Vector2(0.5f, 0.5f);
-                lr.pivot = new Vector2(0.5f, 0.5f);
-                lr.localRotation = Quaternion.identity;
-                m.Label = text;
-                m.LabelRect = lr;
-                m.Legacy = true;
+                rect = label.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.localRotation = Quaternion.identity;
+                legacy = true;
+                return label;
             }
-            else
-            {
-                TextMeshProUGUI label = Ui.Text(go.transform, "Label", LabelSize, TextAlignmentOptions.Top);
-                label.text = name;
-                label.color = color;
-                label.fontStyle = FontStyles.Bold;
-                var lr = label.rectTransform;
-                lr.sizeDelta = new Vector2(200, 24);
-                lr.anchoredPosition = new Vector2(0, -(MarkerSize / 2 + 12));
-                m.Label = label;
-                m.LabelRect = lr;
-            }
-            return m;
+            TextMeshProUGUI own = Ui.Text(parent, name, LabelSize, TextAlignmentOptions.Center);
+            own.text = text;
+            own.color = colour;
+            own.fontStyle = FontStyles.Bold;
+            rect = own.rectTransform;
+            rect.sizeDelta = new Vector2(200, 22);
+            legacy = false;
+            return own;
         }
     }
 }

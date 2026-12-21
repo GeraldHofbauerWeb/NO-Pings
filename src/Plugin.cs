@@ -74,6 +74,14 @@ namespace NOPings
                 Log.LogInfo("Config 0.6.0: ping lifetime " + Lifetime.Value + " s (was ground " + ground.Value + " s, target " + target.Value +
                             " s), arrival radius " + ArrivalRadius.Value + " m.");
             }
+            if (ConfigVersion.Value < 6)
+            {
+                // 0.8.0 (Seb, 2026-12-21): the radii are 1, 3, 5, 8 nm; the old default 2 nm becomes 3 nm, the rest snaps.
+                float was = ArrivalRadius.Value;
+                ArrivalRadius.Value = (float)Core.PanelChoices.MigrateArrivalRadius(was);
+                ConfigVersion.Value = 6;
+                Log.LogInfo("Config 0.8.0: arrival radius for new waypoints " + ArrivalRadius.Value + " m (was " + was + " m).");
+            }
             Lifetime.Value = (float)Core.PanelChoices.Snap(Core.PanelChoices.Lifetimes, Lifetime.Value);
             MaxPerPlayer.Value = Core.PanelChoices.MigratePingsPerPlayer(MaxPerPlayer.Value);
             ArrivalRadius.Value = (float)Core.PanelChoices.Snap(Core.PanelChoices.ArrivalRadii, ArrivalRadius.Value);
@@ -187,7 +195,7 @@ namespace NOPings
             RouteLines = Config.Bind("Waypoints", "RouteLines", true, "Draws the lines between a route's waypoints on the map.");
             ArrivalRadius = Config.Bind("Waypoints", "ArrivalRadius", (float)Core.RouteState.DefaultArrivalRadius,
                 "The arrival radius for new waypoints, in metres (horizontal, height ignored): within it the current waypoint " +
-                "counts as reached and the next becomes current. 926, 1852, 3704 or 5556 (0.5, 1, 2, 3 nm); other values snap " +
+                "counts as reached and the next becomes current. 1852, 5556, 9260 or 14816 (1, 3, 5, 8 nm); other values snap " +
                 "to the nearest. Each waypoint keeps the radius it was placed with, changed on the WP tab while it is selected, " +
                 "and its wingmen complete it at that radius (0.7.0).");
 
@@ -218,12 +226,14 @@ namespace NOPings
                 b.SettingChanged += (_, __) =>
                 {
                     Game.PingInput.Rebuild();
-                    Game.SettingsTab.Refresh();
+                    Game.PingsTab.Refresh();
+                    Game.WingTab.Refresh();
                 };
             EventHandler apply = (_, __) =>
             {
                 Game.PingService.ApplyConfig();
-                Game.SettingsTab.Refresh();
+                Game.PingsTab.Refresh();
+                Game.WingTab.Refresh();
             };
             Lifetime.SettingChanged += apply;
             MaxPerPlayer.SettingChanged += apply;

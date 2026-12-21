@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using NOPings.Core;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+using Ping = NOPings.Core.Ping;
+
+namespace NOPings.Game
+{
+    // The "PNG" tab on the map's left side panel, button 4 (phase 10, Seb 2026-12-21; a copy of the HUD tab, see
+    // MfdTabs), laid out like the TGT tab (phase 11): the title, a green box with CLEAR PINGS (a copy of CLEAR TARGETS)
+    // and the hint beside it, and the list box filling the rest. A row: the checkmark, the icon (a ground ping's ring; a
+    // unit ping's NATO icon with a thick orange or blue frame, friend or foe from this viewer's side), the pinging
+    // player's name or the unit's short code in the sender's colour, distance and time left. Unticking an own ping
+    // removes it for everyone, someone else's hides it here until it expires (Core.PingVisibility); a row click centres
+    // the map on it (DynamicMap.SetMapTarget). The settings that were on this tab's second page are on WING now.
+    internal static class PingsTab
+    {
+        private const string ShortName = "PNG";
+        private static readonly int[] Buttons = PanelButtons.Plan(PanelButtons.Png);
+        /// <summary>The list box's least height in rows; it takes the rest of the screen.</summary>
+        private const int MinRows = 6;
+
+        private static MFDScreen screen;
+        private static VirtualMFD installedOn;
+        private static bool failed;
+        private static float nextCheck;
+        private static readonly List<Action> refreshers = new List<Action>();
+        private static TextMeshProUGUI statusText, emptyText;
+        private static TabUi.ScrollList pingList;
+        private static GameLook.LookButton clearButton;
+        private static bool wasActive;
+        private static bool themeChanged;
+        private static int listedRevision = -1, listedHidden = -1;
+        private static float nextListRefresh;
+        private static float rowHeight;
+        private static readonly List<PingListRow> rows = new List<PingListRow>();
+
+        private sealed class PingListRow
+        {
+            public GameLook.LookRow Ui;
+            public Ping Ping;
+        }
+
+        /// <summary>The PNG screen, for the panel dump; null until installed.</summary>
+        internal static MFDScreen Screen => screen;
+
+        [HarmonyPatch(typeof(VirtualMFD), "Start")]
+        internal static class StartPatch
+        {
+            private static void Postfix(VirtualMFD __instance) => InstallAll(__instance);
+        }
+
+        /// <summary>The three tabs, left PNG and WING, right WP (phase 10), then the panel dump.</summary>
+        private static void InstallAll(VirtualMFD mfd)
+        {
+            TryInstall(mfd);
+            WingTab.TryInstall(mfd);
+            WaypointTab.TryInstall(mfd);
+            RuntimeDump.PanelsBuilt();
+        }
+
+        /// <summary>Installs the tabs if the panel came up without them (mod loaded late), and keeps the list current.</summary>
+        internal static void Tick()
+        {
+            bool active = screen != null && screen.isActive;
+            if (themeChanged && screen != null)
+            {
+                // A theme change: the copies' appliers have painted in the game's colours; put the states back.
+                themeChanged = false;
+                TabUi.HarvestColors();
+                listedRevision = -1;
+                Refresh();
+            }
+            if (active && !wasActive) listedRevision = -1;
+            wasActive = active;
+            if (active && (listedRevision != PingService.Book.Revision || listedHidden != PingService.Hidden.Revision ||
+                           Time.unscaledTime >= nextListRefresh))
+            {
+                nextListRefresh = Time.unscaledTime + 0.5f;
+                listedRevision = PingService.Book.Revision;
+                listedHidden = PingService.Hidden.Revision;
+                RefreshList();
+            }
+            if (Time.unscaledTime < nextCheck) return;
+            nextCheck = Time.unscaledTime + 1f;
+            if ((screen == null && !failed || WingTab.Missing || WaypointTab.Missing) && DynamicMap.mapMaximized)
+            {
+                VirtualMFD mfd = Object.FindObjectOfType<VirtualMFD>();
+                if (mfd != null) InstallAll(mfd);
+            }
+            if (active) Refresh();
+        }
+
+        internal static void Refresh()
+        {
+            foreach (Action a in refreshers) a();
+            if (statusText == null) return;
+            double now = PingService.Now;
+            int own = PingService.Self != 0
+                ? PingService.Book.Of(PingService.Self).Count(p => p.Category == PingCategory.Ping && !PingService.Book.IsExpired(p, now))
+                : 0;
+            // Phase 6 (Seb): pings go to the wingmen unless "Pings to the whole team" is on; say where they go.
+            int wingmen = Wingmen.Online().Count(e => e.Selected);
+            string to = Plugin.ShareWithTeam.Value ? "Pings go to the whole team."
+                : wingmen > 0 ? "Pings go to your wingmen (" + wingmen + ")."
+                : "Pings go to your wingmen; no wingman yet.";
+            statusText.text = "Your pings: " + own + ". Teammates with NO-Pings: " +
+                              (SteamTransport.Ready ? SteamTransport.ModdedCount.ToString() : "Steam off") + ".\n" + to;
+            // The game's clear button: red while there is something to clear, grey without.
+            clearButton.Paint(own > 0 ? GameLook.Alert : GameLook.Idle);
+        }
+
+        /// <summary>Fills the row pool from the ping book: newest first, own and teammates', as the display switches allow.</summary>
+        private static void RefreshList()
+        {
+            if (pingList == null) return;
+            bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
+            List<PingRow> list = PingList.Rows(PingService.Book, PingService.Now, PingService.Self,
+                p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); }, GameContext.NameOf,
+                haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, PingService.Shows, TabUi.DistanceText);
+            while (rows.Count < list.Count) rows.Add(PingRowUi(pingList.Content, rows.Count));
+            for (int i = 0; i < rows.Count; i++)
+            {
+                PingListRow r = rows[i];
+                bool used = i < list.Count;
+                if (r.Ui.Go.activeSelf != used) r.Ui.Go.SetActive(used);
+                if (!used)
+                {
+                    r.Ping = null;
+                    continue;
+                }
+                PingRow row = list[i];
+                r.Ping = row.Ping;
+                PingMark mark = PingMarks.Of(row.Ping, row.Sender, row.DistanceLabel, listStyle: true);
+                r.Ui.Icon.sprite = mark.Icon;
+                r.Ui.Icon.preserveAspect = true;
+                r.Ui.Icon.color = mark.IconColour;
+                r.Ui.SetIconFrame(mark.Frame);
+                r.Ui.Name.text = mark.Layout.Top;
+                r.Ui.Name.color = mark.LabelColour;
+                r.Ui.Right.text = row.DistanceLabel + " | " + row.RemainingLabel;
+                r.Ui.Right.color = mark.LabelColour;
+                r.Ui.SetBox(!PingService.Hidden.IsHidden(row.Ping));
+            }
+            emptyText.gameObject.SetActive(list.Count == 0);
+            pingList.Fit(list.Count);
+        }
+
+        internal static void TryInstall(VirtualMFD mfd)
+        {
+            if (mfd == null || (installedOn == mfd && screen != null)) return;
+            try
+            {
+                screen = MfdTabs.Install(mfd, right: false, Buttons, ShortName, s => MfdTabs.Find(s, "MFD_HUDOptions", "HUD"), BuildContent, "Pings tab");
+                if (screen == null) failed = true;
+                else
+                {
+                    installedOn = mfd;
+                    GameLook.WatchTheme(screen.gameObject, () => themeChanged = true);
+                    Refresh();
+                }
+            }
+            catch (Exception e)
+            {
+                failed = true;
+                Plugin.Log.LogError("Pings tab not installed: " + e);
+            }
+        }
+
+        private static void BuildContent(Transform content, MFDScreen source)
+        {
+            refreshers.Clear();
+            rows.Clear();
+            GameObject root = TabUi.Root(content, "NO-Pings screen");
+            GameLook.Title(root.transform, source, "NO-PINGS");
+
+            // The TGT tab's filter box: CLEAR PINGS on the left, the hint beside it (Seb, 2026-12-21).
+            GameObject top = GameLook.Group(root.transform, "Clear box", refreshers);
+            GameObject clearRow = GameLook.HRow(top.transform, "Clear", 40);
+            clearButton = GameLook.ClearStyle(clearRow.transform, "CLEAR PINGS", 40, () =>
+            {
+                if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
+                listedRevision = -1;
+                Refresh();
+            });
+            statusText = Ui.Text(clearRow.transform, "Hint", 12, TextAlignmentOptions.MidlineLeft, outline: false);
+            statusText.color = TabUi.OffColor;
+            statusText.textWrappingMode = TextWrappingModes.Normal;
+            statusText.enableAutoSizing = true;
+            statusText.fontSizeMax = 12;
+            statusText.fontSizeMin = 8;
+            LayoutElement hint = statusText.gameObject.AddComponent<LayoutElement>();
+            hint.minWidth = hint.preferredWidth = 0;
+            hint.flexibleWidth = 1.6f;
+
+            rowHeight = GameLook.RowHeight(28);
+            pingList = GameLook.List(root.transform, "Ping list", MinRows, rowHeight, 5, fill: true);
+            emptyText = GameLook.ListNote(pingList, "No active pings.");
+            TabUi.Label(root.transform, "Untick a ping to hide it here; untick your own to remove it for everyone. Click a row: the map " +
+                                        "centres on it.", 12, 30).color = TabUi.OffColor;
+        }
+
+        private static PingListRow PingRowUi(Transform parent, int index)
+        {
+            var r = new PingListRow();
+            r.Ui = GameLook.Row(parent, "Ping row " + index, withBox: true, () => CentreMapOn(r.Ping), rowHeight);
+            r.Ui.Name.overflowMode = TextOverflowModes.Ellipsis;
+            // Phase 11 (Seb, 2026-12-21): the checkmark, as in the TGT list.
+            GameLook.ClickOn(r.Ui.Box, () =>
+            {
+                Ping p = r.Ping;
+                if (p == null) return;
+                switch (PingVisibility.Click(p, PingService.Self, PingService.Hidden.IsHidden(p)))
+                {
+                    case PingCheck.RemoveOwn:
+                        if (PingService.RemoveOwn(p.Id)) Sounds.Play(PingSound.UnpingLast);
+                        break;
+                    case PingCheck.Hide:
+                        PingService.Hidden.Hide(p);
+                        break;
+                    case PingCheck.Show:
+                        PingService.Hidden.Show(p);
+                        break;
+                }
+                listedRevision = -1;
+                Refresh();
+            });
+            r.Ui.Go.SetActive(false);
+            return r;
+        }
+
+        /// <summary>Centres the map on a ping, the way the game's objective list does (DynamicMap.SetMapTarget).</summary>
+        internal static void CentreMapOn(Ping ping)
+        {
+            DynamicMap map = DynamicMap.i;
+            if (ping == null || map == null) return;
+            map.SetMapTarget(PingPositions.Map(ping));
+        }
+    }
+}

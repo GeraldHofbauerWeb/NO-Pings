@@ -30,7 +30,8 @@ namespace NOPings.Game
             Guard.Run("input", () => PingInput.Tick(now));
             Guard.Run("wingmen", () => Wingmen.Tick(now));
             Guard.Run("waypoints", () => Waypoints.Tick(now));
-            Guard.Run("settings tab", SettingsTab.Tick);
+            Guard.Run("pings tab", PingsTab.Tick);
+            Guard.Run("wing tab", WingTab.Tick);
             Guard.Run("waypoint tab", WaypointTab.Tick);
             Guard.Run("wingman units", WingmanUnits.Tick);
             Guard.Run("runtime dump", () => RuntimeDump.Tick(this));

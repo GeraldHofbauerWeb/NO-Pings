@@ -101,6 +101,27 @@ namespace NOPings.Game
             return hq != null && hq.TryGetKnownPosition(e.Unit, out position);
         }
 
+        /// <summary>
+        /// A unit ping's unit on this client (phase 11: its definition gives the code and the NATO icons, its side the
+        /// friend-or-foe look); looked up at most once a second until found, null while unknown.
+        /// </summary>
+        internal static Unit UnitOf(Ping ping)
+        {
+            if (ping == null || ping.Kind != PingKind.Target || ping.UnitId == 0) return null;
+            Entry e = EntryOf(ping);
+            double now = PingService.Now;
+            if (!e.UnitFound && now >= e.NextLookup)
+            {
+                e.NextLookup = now + 1;
+                if (UnitRegistry.TryGetUnit(new PersistentID { Id = ping.UnitId }, out Unit unit) && unit != null)
+                {
+                    e.Unit = unit;
+                    e.UnitFound = true;
+                }
+            }
+            return e.UnitFound && e.Unit != null ? e.Unit : null;
+        }
+
         private static Entry EntryOf(Ping ping)
         {
             var key = (ping.Sender, ping.Id);

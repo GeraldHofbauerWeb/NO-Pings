@@ -98,12 +98,12 @@ public class WaypointEditTests
     [Fact]
     public void WithoutASelection_TheRowsShowTheNewOnes()
     {
-        WaypointEditView v = WaypointEdit.View(null, Me, NameOf, imperial: true, newHeightIndex: 3, newRadius: 3704, new RouteState());
+        WaypointEditView v = WaypointEdit.View(null, Me, NameOf, imperial: true, newHeightIndex: 3, newRadius: 5556, new RouteState());
         Assert.Null(v.Target);
         Assert.True(v.Editable);
         Assert.Equal("New waypoints", v.Caption);
         Assert.Equal(3, v.HeightIndex);
-        Assert.Equal(2, v.RadiusIndex);
+        Assert.Equal(1, v.RadiusIndex);
     }
 
     [Fact]
@@ -111,8 +111,8 @@ public class WaypointEditTests
     {
         var route = new RouteState();
         Ping wp = Wp(Me, 4, 3, alt: 50000 * WaypointHeights.MetresPerFoot);
-        route.SetRadius(wp, 926);
-        WaypointEditView v = WaypointEdit.View(wp, Me, NameOf, true, 3, 3704, route);
+        route.SetRadius(wp, 1852);
+        WaypointEditView v = WaypointEdit.View(wp, Me, NameOf, true, 3, 5556, route);
         Assert.Same(wp, v.Target);
         Assert.True(v.Editable);
         Assert.Equal("WP3", v.Caption);
@@ -124,11 +124,11 @@ public class WaypointEditTests
     public void AWingmansSelection_IsReadOnly()
     {
         // No radius line from him (a 0.6 wingman): his waypoint completes at our radius for new waypoints, and shows it.
-        WaypointEditView v = WaypointEdit.View(Wp(Seb, 4, 2, alt: null), Me, NameOf, true, 3, 1852, new RouteState());
+        WaypointEditView v = WaypointEdit.View(Wp(Seb, 4, 2, alt: null), Me, NameOf, true, 3, 9260, new RouteState());
         Assert.False(v.Editable);
         Assert.Equal("WP2 Seb (read only)", v.Caption);
         Assert.Equal(0, v.HeightIndex);
-        Assert.Equal(1, v.RadiusIndex);
+        Assert.Equal(2, v.RadiusIndex);
     }
 
     [Fact]
@@ -176,15 +176,20 @@ public class WaypointEditTests
     }
 
     [Fact]
-    public void Delete_TakesTheSelectedOwn_ElseTheCurrentOwn()
+    public void Next_StepsTheSelectedRoute_ElseTheOwn()
     {
-        Ping mine = Wp(Me, 1), current = Wp(Me, 2, 2), his = Wp(Seb, 3);
-        Assert.Same(mine, WaypointEdit.DeleteTarget(mine, current, Me));
-        Assert.Same(current, WaypointEdit.DeleteTarget(null, current, Me));
-        // A wingman's selected waypoint: nothing (not the current one instead).
-        Assert.Null(WaypointEdit.DeleteTarget(his, current, Me));
-        Assert.Null(WaypointEdit.DeleteTarget(null, his, Me));
-        Assert.Null(WaypointEdit.DeleteTarget(null, null, Me));
+        Assert.Equal(Seb, WaypointEdit.NextOwner(Wp(Seb, 3), Me));
+        Assert.Equal(Me, WaypointEdit.NextOwner(Wp(Me, 3), Me));
+        Assert.Equal(Me, WaypointEdit.NextOwner(null, Me));
+    }
+
+    [Fact]
+    public void UntickingAWaypoint_DeletesAnOwn_AndHidesAWingmans()
+    {
+        // 0.8.0 (Seb, 2026-12-21): the PNG rule for the WP list's checkmark.
+        Assert.Equal(PingCheck.RemoveOwn, WaypointEdit.Check(Wp(Me, 1), Me, hiddenNow: false));
+        Assert.Equal(PingCheck.Hide, WaypointEdit.Check(Wp(Seb, 1), Me, hiddenNow: false));
+        Assert.Equal(PingCheck.Show, WaypointEdit.Check(Wp(Seb, 1), Me, hiddenNow: true));
     }
 
     [Fact]
@@ -209,11 +214,12 @@ public class WaypointEditTests
         Assert.Equal(expected, WaypointHeights.IndexOf(metres, imperial));
 
     [Theory]
-    [InlineData(926, 0)]
-    [InlineData(1852.4, 1)]
-    [InlineData(3704, 2)]
-    [InlineData(5556, 3)]
-    [InlineData(1500, -1)]
+    [InlineData(1852.4, 0)]
+    [InlineData(5556, 1)]
+    [InlineData(9260, 2)]
+    [InlineData(14816, 3)]
+    [InlineData(3704, -1)]
+    [InlineData(926, -1)]
     public void RadiusIndex_FindsTheOffered(double metres, int expected) => Assert.Equal(expected, PanelChoices.RadiusIndex(metres));
 }
 

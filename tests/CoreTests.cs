@@ -6,10 +6,11 @@ public class PingRulesTests
     [Theory]
     [InlineData(HoverTarget.Ground, PingKind.Ground)]
     [InlineData(HoverTarget.EnemyUnit, PingKind.Target)]
-    [InlineData(HoverTarget.FriendlyPlayer, PingKind.Wingman)]
+    // Phase 11 (Seb, 2026-12-21): any friendly unit, players included, gets a unit ping; no wingman request.
+    [InlineData(HoverTarget.FriendlyPlayer, PingKind.Target)]
     // Phase 9 (Seb, 2026-12-21): the own aircraft gives a ground ping, no follow waypoint.
     [InlineData(HoverTarget.Self, PingKind.Ground)]
-    [InlineData(HoverTarget.FriendlyAiUnit, PingKind.Ground)]
+    [InlineData(HoverTarget.FriendlyAiUnit, PingKind.Target)]
     [InlineData(HoverTarget.Nothing, PingKind.None)]
     public void TheHoverTarget_DecidesThePing(HoverTarget hover, PingKind expected) =>
         Assert.Equal(expected, PingRules.KindFor(hover));

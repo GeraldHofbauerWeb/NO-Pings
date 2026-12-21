@@ -1,15 +1,15 @@
 ---
 kind: component
 title: Ping settings (PNG tab)
-summary: "The \"PNG\" tab on the map's left side panel in the game's look (phase 7): Pings (the active pings as TGT rows) and Settings (MAP OPTIONS rows: what shows, the one lifetime, pings per player, sounds)."
+summary: 'The "PNG" tab (PingsTab) on the left button 4: the active pings like the TGT list, with checkmarks (untick own = remove, others = hide), the CLEAR PINGS box and the status hint.'
 anchors:
-  - path: src/Game/SettingsTab.cs
-    symbol: SettingsTab
-    lines: [20, 287]
-    hash: sha256:0b2ca305b2012594
-    quote: internal static class SettingsTab
+  - path: src/Game/PingsTab.cs
+    symbol: PingsTab
+    lines: [21, 244]
+    hash: sha256:a114e98dd452ed2f
+    quote: internal static class PingsTab
 tags: [client]
-updated: 2026-12-20T23:07:09Z
+updated: 2026-12-21T00:54:44Z
 author: claude
 ---
 
@@ -36,3 +36,6 @@ Gerry (2026-12-20): "bindings should be in the control settings, not shown here;
 
 ## Phase 7 (0.6.0)
 Built from [GameLook](../nodes/game-look.md): the HUD screen's title as "NO-PINGS", outlined page tabs, TGT rows without a box (shape, "Ground · Gerry", "2.1nm | 0:24", DEL on own pings), CLEAR MY PINGS in the clear button's style (red with own pings, grey without). Settings as MAP OPTIONS rows in an outlined group: SHOW (PLAYER, TARGETS*, REQUESTS*, OBJECTIVES*), ENEMIES (MARK OUTDATED), LIFETIME (15S 30S 1M 5M, one for both kinds), PER PLAYER (1 3 5 10), SOUND; values from [PanelChoices](../nodes/panel-choices.md). Help lines small and grey.
+
+## 0.8.0 (phases 10 and 11)
+Now `PingsTab` (`src/Game/PingsTab.cs`) on the left button 4: the ping list only, like the TGT tab. The title; a green box with CLEAR PINGS (the CLEAR TARGETS copy) and the status hint; the list box filling the rest (`GameLook.List(fill)`). Rows with the checkmark (`PingVisibility.Click`: an own ping removed for everyone, someone else's hidden here until it expires), the ring or the unit's icon with the orange or blue frame (`PingMarks`), the name or code in the sender's colour, distance and time. The settings moved to [WING](../nodes/wing-tab.md). It also installs the three tabs (`VirtualMFD.Start` postfix) and retries them.

@@ -12,6 +12,9 @@ namespace NOPings.Game
     {
         internal static readonly PingBook Book = new PingBook();
         internal static readonly DisplaySettings Display = new DisplaySettings();
+        /// <summary>Pings unticked in the PNG list (phase 11): not drawn here, still listed until they expire.</summary>
+        internal static readonly PingVisibility Hidden = new PingVisibility();
+        private static int hiddenPrunedRevision = -1;
 
         // Seeded from the clock, so ids from before a game restart rarely collide with new ones on a teammate's book.
         private static uint nextId = (uint)(System.DateTime.UtcNow.Ticks / System.TimeSpan.TicksPerSecond % 1000000) + 1;
@@ -44,6 +47,7 @@ namespace NOPings.Game
                     Plugin.Debug("mission or side changed (" + (missionKey?.ToString() ?? "none") + " -> " + (key?.ToString() ?? "none") + "): pings cleared");
                 missionKey = key;
                 Book.ClearAll();
+                Hidden.Clear();
                 PingPositions.Clear();
                 Waypoints.Clear();
                 WaypointHud.ClearLabels();
@@ -54,6 +58,11 @@ namespace NOPings.Game
             {
                 nextSweep = now + 0.5;
                 foreach (Ping p in Book.Sweep(now)) Plugin.Debug("expired " + p);
+            }
+            if (hiddenPrunedRevision != Book.Revision)
+            {
+                hiddenPrunedRevision = Book.Revision;
+                Hidden.Prune(Book.Snapshot(now, PingCategory.Ping));
             }
         }
 
@@ -223,5 +232,8 @@ namespace NOPings.Game
         internal static bool IsOwn(Ping ping) => ping.Sender == Self;
 
         internal static bool Shows(Ping ping) => Display.Shows(ping.Source, IsOwn(ping));
+
+        /// <summary>What the map and the HUD draw: what the display switches show, without the pings unticked in the list.</summary>
+        internal static bool Drawn(Ping ping) => Shows(ping) && !Hidden.IsHidden(ping);
     }
 }

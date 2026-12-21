@@ -5,36 +5,36 @@ summary: "Unity-free route logic: one current waypoint per owner, done and hidde
 anchors:
   - path: src/Core/Routes.cs
     symbol: RouteState
-    lines: [17, 145]
-    hash: sha256:ea5ba9859b9cb132
+    lines: [17, 176]
+    hash: sha256:7e8ea66ba322095a
     quote: public sealed class RouteState
   - path: src/Core/Routes.cs
     symbol: WaypointHeights
-    lines: [152, 198]
-    hash: sha256:4539f534d3247c7b
+    lines: [183, 248]
+    hash: sha256:12cdb023150c422f
     quote: public static class WaypointHeights
   - path: src/Core/Routes.cs
     symbol: StaleFade
-    lines: [221, 273]
+    lines: [271, 323]
     hash: sha256:72ef19c3a738e662
     quote: public static class StaleFade
   - path: src/Core/Routes.cs
     symbol: ClickActions
-    lines: [276, 289]
+    lines: [326, 339]
     hash: sha256:8175a3d1a85f908e
     quote: public static class ClickActions
   - path: src/Core/Routes.cs
     symbol: WingmanColour
-    lines: [345, 354]
+    lines: [395, 404]
     hash: sha256:443c32768d7ace57
     quote: public static class WingmanColour
   - path: src/Core/Routes.cs
     symbol: TargetRows
-    lines: [384, 389]
+    lines: [448, 453]
     hash: sha256:e4e3c48640a7991d
     quote: public static class TargetRows
 tags: [core]
-updated: 2026-12-21T00:32:52Z
+updated: 2026-12-21T00:54:44Z
 author: claude
 ---
 
@@ -53,3 +53,9 @@ Gerry (2026-12-20): only the current waypoint on the HUD, flying near it complet
 
 ## 0.7.0 (phase 8)
 A radius per waypoint by (sender, id): `SetRadius`, `HasRadius`, `RadiusOf(p, fallback)`; `Advance` completes the current waypoint at its own radius, else at the fallback (the receiver's radius for new waypoints); `Prune` and `Clear` forget radii with their waypoints. `WaypointHeights.IndexOf` gives the preset of a height (-1 for none).
+
+## 0.8.0
+- `PanelButtons.Plan(fixed)`: PNG 4, WING 5, WP 4, then the next free button within 3 to 5 (phase 10).
+- `NextOf`/`Next`: NEXT marks the current waypoint done and makes the next open one in order current; nothing at the last.
+- `WaypointHeights.ShortText`: the preset label, else "3k m"/"9.1k m"/"10k ft".
+- `DefaultArrivalRadius` is 3 nm (the 1, 3, 5, 8 nm set).

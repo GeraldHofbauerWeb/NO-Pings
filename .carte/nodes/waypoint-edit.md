@@ -10,11 +10,11 @@ anchors:
     quote: public sealed class WaypointSelection
   - path: src/Core/WaypointEdit.cs
     symbol: WaypointEdit
-    lines: [62, 115]
-    hash: sha256:2525adffdaf2e234
+    lines: [62, 117]
+    hash: sha256:1462a88ebfef04a6
     quote: public static class WaypointEdit
 tags: [core, phase-8]
-updated: 2026-12-21T00:32:52Z
+updated: 2026-12-21T00:54:44Z
 author: claude
 ---
 
@@ -23,3 +23,6 @@ author: claude
 - `WaypointEdit.View`: no selection gives the values for new waypoints ("New waypoints", the config's height and radius); a selection gives its own height (`WaypointHeights.IndexOf`, -1 for a height of the other unit system) and radius (`RouteState.RadiusOf`, `PanelChoices.RadiusIndex`), editable only when own ("WP3 Seb (read only)" otherwise).
 - `WithAltitude`: the waypoint with a new height and the same id, number, position and creation time, so the book replaces it everywhere.
 - `DeleteTarget`: the selected own waypoint, else the current own one, nothing for a selected wingman's. `SetCurrentTarget`: the selected one unless it is current (a wingman's too: routes are local).
+
+## 0.8.0
+`DeleteTarget` is gone (DELETE became NEXT); `NextOwner` (the selected waypoint's owner, else oneself) and `Check` (the PNG rule for a row's checkmark) are new.

@@ -10,7 +10,7 @@ namespace NOPings.Game
     internal static class Ui
     {
 
-        private static Sprite ring, diamond, dot, arrow, cross, box, boxChecked, swatch;
+        private static Sprite ring, diamond, dot, arrow, cross, box, boxChecked, swatch, frame;
         private static TMP_FontAsset font;
         private static Material fontMaterial;
 
@@ -43,6 +43,17 @@ namespace NOPings.Game
         internal static Sprite Swatch => swatch ? swatch : swatch = Make("NOPings.Swatch", 32, (x, y) => Fill(Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)), 11f));
 
         internal static Sprite ShapeFor(NOPings.Core.PingKind kind) => kind == NOPings.Core.PingKind.Target ? Diamond : Ring;
+
+        /// <summary>
+        /// The thick frame of a unit ping (phase 11, Seb: "a thick border"): a square outline about a sixth of the size
+        /// wide, with rounded corners, drawn around the unit's NATO icon in the frame colour.
+        /// </summary>
+        internal static Sprite Frame => frame ? frame : frame = Make("NOPings.Frame", 64, (x, y) =>
+        {
+            float ax = Mathf.Max(0, Mathf.Abs(x) - 22f), ay = Mathf.Max(0, Mathf.Abs(y) - 22f);
+            float d = Mathf.Sqrt(ax * ax + ay * ay) + 22f;
+            return Band(d, 25f, 31f);
+        });
 
 
         /// <summary>A text in the game's font (taken from one of its TMP texts), not a raycast target.</summary>

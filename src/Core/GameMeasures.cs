@@ -43,6 +43,15 @@ namespace NOPings.Core
             return Math.Max(1, size);
         }
 
+        /// <summary>
+        /// A text size drawn at one scale as the size that looks the same at another (Seb, 2026-12-21, the fourth try at the
+        /// tab rows: the copies sit at scale 1 under the row while the TGT row's texts carry the template's own scale, so the
+        /// same number drew bigger): <paramref name="size"/> x <paramref name="fromScale"/> / <paramref name="toScale"/>. The
+        /// scales are relative to each text's own MFD screen; an unknown scale (0 or less) leaves the size as it is.
+        /// </summary>
+        public static double AtScale(double size, double fromScale, double toScale) =>
+            fromScale > 1e-6 && toScale > 1e-6 && !double.IsNaN(fromScale) && !double.IsNaN(toScale) ? size * fromScale / toScale : size;
+
         /// <summary>The largest of the sizes the drawn TGT rows show (a long name may have shrunk in its row); null without one.</summary>
         public static double? Drawn(IEnumerable<double> shownSizes)
         {

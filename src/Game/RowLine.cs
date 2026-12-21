@@ -78,7 +78,6 @@ namespace NOPings.Game
             float size = template.fontSize;
             if (template.enableAutoSizing) size = Mathf.Clamp(size, template.fontSizeMin, Math.Max(template.fontSizeMin, template.fontSizeMax));
             t.enableAutoSizing = false;
-            t.fontSize = size;
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.overflowMode = cut ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
             t.margin = Vector4.zero;
@@ -91,6 +90,9 @@ namespace NOPings.Game
             rt.pivot = new Vector2(0, 0.5f);
             rt.localScale = Vector3.one;
             rt.localRotation = Quaternion.identity;
+            // The copy sits at scale 1 under the row; the template text may carry its own scale (and its parents'), so its
+            // number draws at a different size here: convert it (Seb, 2026-12-21).
+            t.fontSize = (float)RowTextSize.AtScale(size, GameLook.ScreenScale(template.transform), GameLook.ScreenScale(rt));
             go.SetActive(false);
             return t;
         }
@@ -335,7 +337,7 @@ namespace NOPings.Game
         private static bool laidOut;
 
         internal static string Text =>
-            "name " + Name.ToString("0.#") + " pt (" + Way(nameFrom) + "), distance " + Dist.ToString("0.#") + " pt (" + Way(distFrom) + ")";
+            "name " + Name.ToString("0.#") + " pt (" + Way(nameFrom) + "), distance " + Dist.ToString("0.#") + " pt (" + Way(distFrom) + "); " + scales;
 
         private static string Way(RowTextSize.Source s) =>
             s == RowTextSize.Source.DrawnTgtRow ? "a drawn TGT row" : s == RowTextSize.Source.LaidOutTemplate ? "the template laid out with a sample" : "the template's stored size";
@@ -370,13 +372,35 @@ namespace NOPings.Game
                 laidDist = LayOut(line.RightSlot, "Hb99 | 2.0nm");
                 changed = true;
             }
-            if (!changed && Name > 0) return;
             if (!laidOut) return;
+            // Every size as it would draw on our copies (Seb, 2026-12-21): the drawn TGT sizes are already screen-relative
+            // (number x scale, GameLook.DrawnTgtRowSizes); the template's laid-out and stored numbers carry the slot's scale.
+            float copyScale = GameLook.ScreenScale(line.Main.transform);
+            float nameSlotScale = GameLook.ScreenScale(line.NameSlot.transform), distSlotScale = GameLook.ScreenScale(line.RightSlot.transform);
+            if (copyScale <= 1e-6f) return;
+            if (Math.Abs(copyScale - lastCopy) > lastCopy * 0.01f || Math.Abs(nameSlotScale - lastNameSlot) > lastNameSlot * 0.01f ||
+                Math.Abs(distSlotScale - lastDistSlot) > lastDistSlot * 0.01f) changed = true;
+            if (!changed && Name > 0) return;
+            lastCopy = copyScale;
+            lastNameSlot = nameSlotScale;
+            lastDistSlot = distSlotScale;
             float height = r.height;
-            Name = (float)RowTextSize.Pick(drawnName, laidName, storedName, height, PerPoint(line.NameSlot), out nameFrom);
-            Dist = (float)RowTextSize.Pick(drawnDist, laidDist, storedDist, height, PerPoint(line.RightSlot), out distFrom);
-            GameLook.Logged("row text size " + nameFrom + distFrom, "row texts at the TGT rows' shown size: " + Text);
+            Name = (float)RowTextSize.Pick(At(drawnName, 1, copyScale), At(laidName, nameSlotScale, copyScale),
+                RowTextSize.AtScale(storedName, nameSlotScale, copyScale), height, PerPoint(line.NameSlot), out nameFrom);
+            Dist = (float)RowTextSize.Pick(At(drawnDist, 1, copyScale), At(laidDist, distSlotScale, copyScale),
+                RowTextSize.AtScale(storedDist, distSlotScale, copyScale), height, PerPoint(line.RightSlot), out distFrom);
+            scales = "scales on the screen: TGT texts as drawn, our slots " + nameSlotScale.ToString("0.###") + "/" + distSlotScale.ToString("0.###") +
+                     ", our copies " + copyScale.ToString("0.###") + "; TGT drawn (number x scale) " + Show(drawnName) + "/" + Show(drawnDist) +
+                     ", laid out " + Show(laidName) + "/" + Show(laidDist) + ", stored " + storedName.ToString("0.#") + "/" + storedDist.ToString("0.#");
+            GameLook.Logged("row text size " + nameFrom + distFrom + copyScale.ToString("0.###"), "row texts at the TGT rows' drawn size: " + Text);
         }
+
+        private static float lastCopy, lastNameSlot, lastDistSlot;
+        private static string scales = "";
+
+        private static double? At(double? size, double from, double to) => size.HasValue ? RowTextSize.AtScale(size.Value, from, to) : (double?)null;
+
+        private static string Show(double? v) => v.HasValue ? v.Value.ToString("0.#") : "-";
 
         /// <summary>The template text at its real size with a sample, auto-sized by TMP; its size then, or null.</summary>
         private static double? LayOut(TMP_Text slot, string sample)

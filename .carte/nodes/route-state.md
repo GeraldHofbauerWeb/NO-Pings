@@ -5,36 +5,36 @@ summary: "Unity-free route logic: one current waypoint per owner, done and hidde
 anchors:
   - path: src/Core/Routes.cs
     symbol: RouteState
-    lines: [15, 120]
-    hash: sha256:c36544fa646b7c3b
+    lines: [17, 145]
+    hash: sha256:ea5ba9859b9cb132
     quote: public sealed class RouteState
   - path: src/Core/Routes.cs
     symbol: WaypointHeights
-    lines: [127, 161]
-    hash: sha256:5dafccf2fae9db16
+    lines: [152, 198]
+    hash: sha256:4539f534d3247c7b
     quote: public static class WaypointHeights
   - path: src/Core/Routes.cs
     symbol: StaleFade
-    lines: [184, 236]
+    lines: [221, 273]
     hash: sha256:72ef19c3a738e662
     quote: public static class StaleFade
   - path: src/Core/Routes.cs
     symbol: ClickActions
-    lines: [239, 252]
+    lines: [276, 289]
     hash: sha256:8175a3d1a85f908e
     quote: public static class ClickActions
   - path: src/Core/Routes.cs
     symbol: WingmanColour
-    lines: [308, 317]
+    lines: [345, 354]
     hash: sha256:443c32768d7ace57
     quote: public static class WingmanColour
   - path: src/Core/Routes.cs
     symbol: TargetRows
-    lines: [347, 352]
+    lines: [384, 389]
     hash: sha256:e4e3c48640a7991d
     quote: public static class TargetRows
 tags: [core]
-updated: 2026-12-20T23:07:09Z
+updated: 2026-12-21T00:32:52Z
 author: claude
 ---
 
@@ -50,3 +50,6 @@ Gerry (2026-12-20): only the current waypoint on the HUD, flying near it complet
 
 ## 0.6.0
 `DefaultArrivalRadius` is `PanelChoices.DefaultArrivalRadius`, 2 nm (3704 m); 1.5 km before.
+
+## 0.7.0 (phase 8)
+A radius per waypoint by (sender, id): `SetRadius`, `HasRadius`, `RadiusOf(p, fallback)`; `Advance` completes the current waypoint at its own radius, else at the fallback (the receiver's radius for new waypoints); `Prune` and `Clear` forget radii with their waypoints. `WaypointHeights.IndexOf` gives the preset of a height (-1 for none).

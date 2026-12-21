@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/PingPositions.cs
     symbol: PingPositions
     lines: [15, 112]
-    hash: sha256:59366ee396a371fb
+    hash: sha256:f84a2e54531cdcb3
     quote: internal static class PingPositions
 tags: [client]
-updated: 2026-12-20T01:32:12Z
+updated: 2026-12-21T00:32:53Z
 author: claude
 ---
 
@@ -18,3 +18,6 @@ author: claude
 - Ground pings in 3D: `PathfindingAgent.RaycastTerrain`, the game's own ray onto `PhysicsLayers.StaticsMask`; without a hit after 5 tries, sea level.
 
 **0.3.0:** a follow waypoint moves with its aircraft like a target designation; a waypoint with a height sits at that height in the world (GRD on the ground).
+
+## 0.7.0 (phase 9)
+Only target designations track a unit; `World` reads a waypoint's height each call, so a changed height shows at once.

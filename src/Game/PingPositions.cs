@@ -74,8 +74,8 @@ namespace NOPings.Game
             foreach ((ulong, uint) key in dead) entries.Remove(key);
         }
 
-        /// <summary>A target designation and a follow waypoint move with their unit.</summary>
-        private static bool Tracks(Ping ping) => ping.Kind == PingKind.Target || ping.Kind == PingKind.Follow;
+        /// <summary>A target designation moves with its unit (the follow waypoint, which did too, is retired in 0.7.0).</summary>
+        private static bool Tracks(Ping ping) => ping.Kind == PingKind.Target;
 
         private static bool TryTargetPosition(Ping ping, out GlobalPosition position)
         {

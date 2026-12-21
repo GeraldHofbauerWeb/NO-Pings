@@ -16,7 +16,7 @@ anchors:
   - path: tests/RouteTests.cs
   - path: tests/ServerTests.cs
 tags: [test]
-updated: 2026-12-20T23:07:09Z
+updated: 2026-12-21T00:32:53Z
 author: claude
 ---
 
@@ -25,3 +25,6 @@ Run with `scripts/build.sh` (through lowcpu). They need no game files, so CI can
 
 ## 0.6.0
 422 tests. `PanelChoicesTests` (value sets, defaults in their sets, snapping with ties, the lifetime, radius and per-player migrations, km/nm labels) replace the stepper tests.
+
+## 0.7.0
+474 tests. `EditTests.cs` (selection, edit view, own-only, height replace by id, DELETE and SET CURRENT targets, per-waypoint radius and auto-complete, the radius receive rule), wire tests for `D` and the old `L`, server-copy tests for radius and follow, the book's edit-in-place; the follow tests are gone.

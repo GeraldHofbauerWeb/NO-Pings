@@ -11,6 +11,8 @@ namespace NOPings.Core
     /// aircraft decides what is done. Deselected waypoints (hidden on map and HUD) are skipped as current.
     /// The vanilla mission waypoints (ReachWaypointsObjective.CheckComplete) complete inside a 3D range around the point;
     /// here the range is horizontal and the height is ignored, as Gerry chose.
+    /// Phase 8 (Seb, 2026-12-21): each waypoint may have its own arrival radius (the owner's, set at placing or on the WP
+    /// tab, sent in its own line); a waypoint without one completes at the receiver's "radius for new waypoints".
     /// </summary>
     public sealed class RouteState
     {
@@ -20,6 +22,7 @@ namespace NOPings.Core
         private readonly HashSet<(ulong, uint)> done = new HashSet<(ulong, uint)>();
         private readonly HashSet<(ulong, uint)> hidden = new HashSet<(ulong, uint)>();
         private readonly Dictionary<ulong, (uint id, int number)> current = new Dictionary<ulong, (uint, int)>();
+        private readonly Dictionary<(ulong, uint), double> radii = new Dictionary<(ulong, uint), double>();
 
         public bool IsDone(Ping p) => done.Contains((p.Sender, p.Id));
 
@@ -64,14 +67,15 @@ namespace NOPings.Core
         }
 
         /// <summary>
-        /// Completes the owner's current waypoint when the aircraft is within <paramref name="radius"/> metres of it
-        /// horizontally; the next open one becomes current. Returns the completed waypoint, or null.
+        /// Completes the owner's current waypoint when the aircraft is within its arrival radius horizontally (its own
+        /// radius, else <paramref name="fallbackRadius"/>); the next open one becomes current. Returns the completed
+        /// waypoint, or null.
         /// </summary>
-        public Ping Advance(IEnumerable<Ping> waypoints, ulong owner, double x, double z, double radius)
+        public Ping Advance(IEnumerable<Ping> waypoints, ulong owner, double x, double z, double fallbackRadius)
         {
             List<Ping> all = waypoints as List<Ping> ?? waypoints.ToList();
             Ping now = Current(all, owner);
-            if (now == null || Distance.Metres(x, z, now.X, now.Z) > radius) return null;
+            if (now == null || Distance.Metres(x, z, now.X, now.Z) > RadiusOf(now, fallbackRadius)) return null;
             done.Add((now.Sender, now.Id));
             Current(all, owner);
             return now;
@@ -84,12 +88,32 @@ namespace NOPings.Core
             else hidden.Add((p.Sender, p.Id));
         }
 
+        /// <summary>The waypoint's own arrival radius (the owner's), kept by sender and id; a change of height keeps it.</summary>
+        public void SetRadius(Ping p, double metres)
+        {
+            if (p == null || double.IsNaN(metres) || metres <= 0) return;
+            radii[(p.Sender, p.Id)] = metres;
+        }
+
+        /// <summary>The same for a waypoint known only by its key (a radius line from a wingman).</summary>
+        public void SetRadius(ulong sender, uint id, double metres)
+        {
+            if (double.IsNaN(metres) || metres <= 0) return;
+            radii[(sender, id)] = metres;
+        }
+
+        public bool HasRadius(Ping p) => p != null && radii.ContainsKey((p.Sender, p.Id));
+
+        /// <summary>The waypoint's own radius, else <paramref name="fallback"/> (the receiver's radius for new waypoints).</summary>
+        public double RadiusOf(Ping p, double fallback) => p != null && radii.TryGetValue((p.Sender, p.Id), out double r) ? r : fallback;
+
         /// <summary>Forgets the state of waypoints that are gone.</summary>
         public void Prune(IEnumerable<Ping> alive)
         {
             var keys = new HashSet<(ulong, uint)>(alive.Select(p => (p.Sender, p.Id)));
             done.RemoveWhere(k => !keys.Contains(k));
             hidden.RemoveWhere(k => !keys.Contains(k));
+            foreach ((ulong, uint) gone in radii.Keys.Where(k => !keys.Contains(k)).ToList()) radii.Remove(gone);
         }
 
         public void Clear()
@@ -97,6 +121,7 @@ namespace NOPings.Core
             done.Clear();
             hidden.Clear();
             current.Clear();
+            radii.Clear();
         }
 
         private bool Open(Ping p) => !IsDone(p) && !IsHidden(p);
@@ -141,6 +166,18 @@ namespace NOPings.Core
             index = Clamp(index);
             if (index == 0) return null;
             return imperial ? index * 10000 * MetresPerFoot : index * 3000;
+        }
+
+        /// <summary>
+        /// The preset a waypoint's height is in the player's system (0 for GRD), or -1 for any other height (a wingman's in
+        /// the other unit system): the WP tab's height row lights that button for a selected waypoint (phase 8).
+        /// </summary>
+        public static int IndexOf(double? metres, bool imperial)
+        {
+            if (!metres.HasValue) return 0;
+            for (int i = 1; i < Count; i++)
+                if (Math.Abs(Metres(i, imperial).Value - metres.Value) < 0.5) return i;
+            return -1;
         }
 
         /// <summary>

@@ -254,7 +254,7 @@ namespace NOPings.Core
     {
         /// <summary>
         /// The receivers of an own entry among the modded teammates: pings go to the whole team while "Team" is on,
-        /// otherwise only to the selected wingmen; waypoints and follow waypoints only ever go to the selected wingmen.
+        /// otherwise only to the selected wingmen; waypoints only ever go to the selected wingmen.
         /// </summary>
         public static List<ulong> Receivers(PingCategory category, bool teamOn, IEnumerable<ulong> moddedTeammates, Func<ulong, bool> isSelectedFriend)
         {
@@ -264,6 +264,18 @@ namespace NOPings.Core
 
         /// <summary>A received waypoint is kept only from a wingman (pairing is mutual, so he is ours too).</summary>
         public static bool AcceptWaypointFrom(ulong sender, FriendBook friends) => friends.IsFriend(sender);
+
+        /// <summary>
+        /// A received arrival radius (phase 8) is kept only from a wingman and only for one of his waypoints already in the
+        /// book (it comes after the waypoint's line); null when taken, else why not.
+        /// </summary>
+        public static string RejectRadius(ulong sender, uint id, PingBook book, FriendBook friends)
+        {
+            if (!friends.IsFriend(sender)) return "not a wingman";
+            Ping p = book.Get(sender, id);
+            if (p == null) return "no such waypoint";
+            return p.Kind == PingKind.Waypoint ? null : "not a waypoint";
+        }
 
         /// <summary>A wingman's waypoints show while his sharing switch is on.</summary>
         public static bool ShowWaypointsOf(ulong sender, ulong self, FriendBook friends) => sender == self || friends.IsSelectedFriend(sender);

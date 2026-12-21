@@ -62,8 +62,8 @@ namespace NOPings.Core
         /// <summary>A server ping (the commander's marker), not a player's.</summary>
         public bool IsServer => Source != PingSource.Player;
 
-        /// <summary>"WP3" for a waypoint, "Follow" for a follow waypoint, else empty.</summary>
-        public string Name => Kind == PingKind.Waypoint ? "WP" + Number : Kind == PingKind.Follow ? "Follow" : "";
+        /// <summary>"WP3" for a waypoint, else empty.</summary>
+        public string Name => Kind == PingKind.Waypoint ? "WP" + Number : "";
 
         public double Age(double now) => Math.Max(0, now - Created);
 
@@ -108,9 +108,8 @@ namespace NOPings.Core
             return kind == PingKind.Target ? TargetLifetime : GroundLifetime;
         }
 
-        /// <summary>How many of this kind one sender may have: pings and waypoints have their own caps, and a sender has
-        /// one follow waypoint at most.</summary>
-        public int CapFor(PingKind kind) => kind == PingKind.Follow ? 1 : kind == PingKind.Waypoint ? MaxWaypoints : MaxPerSender;
+        /// <summary>How many of this kind one sender may have: pings and waypoints have their own caps.</summary>
+        public int CapFor(PingKind kind) => kind == PingKind.Waypoint ? MaxWaypoints : MaxPerSender;
 
         /// <summary>The server's pings for one team: many more than a player's, still bounded.</summary>
         public const int MaxServerPings = 200;

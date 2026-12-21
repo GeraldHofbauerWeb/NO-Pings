@@ -28,7 +28,7 @@ namespace NOPings.Core
     /// <summary>
     /// The WP tab's clear button (Gerry, 2026-12-20): with done waypoints one click removes the own done ones; without,
     /// it removes all own waypoints after a second click within 3 s; without own waypoints it is disabled. Counts are of
-    /// the player's own waypoints only (not the follow waypoint, not the wingmen's).
+    /// the player's own waypoints only (not the wingmen's).
     /// </summary>
     public sealed class ClearButton
     {

@@ -284,18 +284,14 @@ public class WaypointBookTests
     }
 
     [Fact]
-    public void OneFollowWaypoint_PerSender()
+    public void AFollowWaypoint_IsNotKept()
     {
+        // Phase 9: retired; the book takes none, with or without its aircraft.
         var book = new PingBook();
-        book.Add(new Ping(Me, 1, PingKind.Follow, 0, 0, 77, 0), 0);
-        book.Add(new Ping(Me, 2, PingKind.Follow, 0, 0, 77, 1), 1, out Ping dropped);
-        Assert.Equal(1u, dropped.Id);
-        Assert.Single(book.Of(Me));
+        Assert.Equal(AddResult.Rejected, book.Add(new Ping(Me, 1, PingKind.Follow, 0, 0, 77, 0), 0));
+        Assert.Equal(AddResult.Rejected, book.Add(new Ping(Me, 2, PingKind.Follow, 0, 0, 0, 0), 0));
+        Assert.Empty(book.Of(Me));
     }
-
-    [Fact]
-    public void AFollowWaypointNeedsAUnit() =>
-        Assert.Equal(AddResult.Rejected, new PingBook().Add(new Ping(Me, 1, PingKind.Follow, 0, 0, 0, 0), 0));
 
     [Fact]
     public void UnpingAndClearPings_LeaveWaypoints()
@@ -325,7 +321,6 @@ public class WaypointBookTests
     public void Names_AreWpAndNumber()
     {
         Assert.Equal("WP7", Wp(1, 7).Name);
-        Assert.Equal("Follow", new Ping(Me, 1, PingKind.Follow, 0, 0, 3, 0).Name);
         Assert.Equal("", new Ping(Me, 1, PingKind.Ground, 0, 0, 0, 0).Name);
     }
 }
@@ -398,17 +393,15 @@ public class WaypointListTests
     {
         Assert.Equal("WP2", WaypointList.Title(Wp(Me, 1, 2, 0), Me, NameOf));
         Assert.Equal("WP2 Seb", WaypointList.Title(Wp(Seb, 1, 2, 0), Me, NameOf));
-        Assert.Equal("Follow Seb", WaypointList.Title(Follow(Seb, 4, 0), Me, NameOf));
-        Assert.Equal("Follow you", WaypointList.Title(Follow(Me, 4, 0), Me, NameOf));
     }
 
     [Fact]
-    public void OwnRouteFirst_ThenFollows_ThenWingmenByName()
+    public void OwnRouteFirst_ThenWingmenByName_AndNoFollowRow()
     {
         var list = new List<Ping> { Wp(Seb, 20, 1, 0), Wp(Me, 11, 2, 0), Follow(Seb, 30, 0), Wp(Ann, 40, 1, 0), Wp(Me, 10, 1, 0) };
         List<WaypointRow> rows = Rows(list, new RouteState());
-        Assert.Equal(new[] { "WP1", "WP2", "Follow Seb", "WP1 Ann", "WP1 Seb" }, rows.Select(r => r.Title));
-        Assert.Equal(new[] { true, true, false, false, false }, rows.Select(r => r.Own));
+        Assert.Equal(new[] { "WP1", "WP2", "WP1 Ann", "WP1 Seb" }, rows.Select(r => r.Title));
+        Assert.Equal(new[] { true, true, false, false }, rows.Select(r => r.Own));
     }
 
     [Fact]
@@ -438,15 +431,12 @@ public class WaypointListTests
     [Fact]
     public void RangeAndHeight_UseTheGivenReadings()
     {
-        var list = new List<Ping> { Wp(Me, 10, 1, 3000), Wp(Me, 11, 2, 0, null), Follow(Seb, 30, 0) };
+        var list = new List<Ping> { Wp(Me, 10, 1, 3000), Wp(Me, 11, 2, 0, null) };
         List<WaypointRow> rows = WaypointList.Rows(list, new RouteState(), Me, NameOf, (0, 4000), m => ((int)m) + "m",
-            a => a.HasValue ? "30k ft" : "GRD", p => p.Kind == PingKind.Follow ? (0, 1000) : (p.X, p.Z));
+            a => a.HasValue ? "30k ft" : "GRD", p => (p.X, p.Z));
         Assert.Equal("5000m", rows[0].Range);
         Assert.Equal("30k ft", rows[0].Height);
         Assert.Equal("GRD", rows[1].Height);
-        // A follow waypoint has no height and its range goes to where its aircraft is now.
-        Assert.Equal("", rows[2].Height);
-        Assert.Equal("3000m", rows[2].Range);
     }
 
     [Fact]

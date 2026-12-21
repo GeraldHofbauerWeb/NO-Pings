@@ -180,7 +180,13 @@ namespace NOPings.Game
             if (self == 0) return;
             double now = PingService.Now;
             foreach (Ping p in PingService.Book.Of(self))
-                if (!PingService.Book.IsExpired(p, now)) MirageLine.Send(client, PingWire.Encode(p, now));
+            {
+                if (PingService.Book.IsExpired(p, now) || !PingRules.Carried(p.Kind)) continue;
+                MirageLine.Send(client, PingWire.Encode(p, now));
+                // Phase 8: a waypoint's radius after it (a 0.4-0.6 server drops the line as an unknown type).
+                string radius = Waypoints.RadiusLine(p);
+                if (radius != null) MirageLine.Send(client, radius);
+            }
             sentWingmen = sentRoute = null;
             sentTeam = null;
             SendStateIfChanged();

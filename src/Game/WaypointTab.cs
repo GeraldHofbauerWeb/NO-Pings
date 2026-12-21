@@ -15,10 +15,12 @@ namespace NOPings.Game
     // the TGT title, outlined buttons, MAP OPTIONS rows, the TGT list and rows with their selection box, and the CLEAR
     // TARGETS button for clear and DELETE.
     // Two pages:
-    //  - Route: the height for new waypoints (GRD | 10k ... 50k ft, or 3k ... 15k m under metric units; 30k ft
-    //    default), the waypoints ("[x] <icon> WP1   30k ft | 12.4km": the box shows or hides it on map and HUD, a
-    //    click on the row makes it current and centres the map on it; the current one highlighted, done ones grey),
-    //    the clear button and DELETE (the current waypoint, own ones only), the arrival radius and the route lines.
+    //  - Route: the height and arrival radius rows (GRD | 10k ... 50k ft, or 3k ... 15k m under metric units; 0.5 to
+    //    3 nm), for new waypoints or, while one is selected, for that waypoint (phase 8: an own one changes, a
+    //    wingman's shows read only); the waypoints ("[x] <icon> WP1   30k ft | 12.4km": the box shows or hides it on map
+    //    and HUD, a click selects it and centres the map, a second click clears the selection; the current one bold
+    //    with a tinted icon, the selected one outlined, done ones grey); CLEAR, SET CURRENT (the selected one) and
+    //    DELETE (the selected own one, else the current own one); the route lines.
     //  - Wingmen: "Team" (pings to the whole team, or only to the selected wingmen), names on the HUD, the wingmen on
     //    the server with their colour (click the swatch: next colour) and box (whether waypoints and pings go to him,
     //    like the target tab's selection), remove, ask, and open requests with accept and decline.
@@ -41,14 +43,16 @@ namespace NOPings.Game
         private static bool showingRoute = true;
         private static readonly List<Action> refreshers = new List<Action>();
         private static GameObject routePage, wingmenPage;
-        private static GameLook.LookButton routeTab, wingmenTab, clearButton, deleteButton;
-        private static TextMeshProUGUI routeEmpty, wingmenEmpty, wingmenMore, requestsCaption;
+        private static GameLook.LookButton routeTab, wingmenTab, clearButton, setCurrentButton, deleteButton;
+        private static TextMeshProUGUI routeEmpty, wingmenEmpty, wingmenMore, requestsCaption, editCaption;
         private static TabUi.ScrollList routeList, wingmenList;
         private static float rowHeight;
         /// <summary>The current waypoint the route list last scrolled into view.</summary>
         private static (ulong sender, uint id) revealed;
-        /// <summary>The current waypoint if it is the player's own: what DELETE removes.</summary>
-        private static Ping currentOwn;
+        /// <summary>What DELETE removes (the selected own waypoint, else the current own one) and what SET CURRENT sets.</summary>
+        private static Ping deleteTarget, setCurrentTarget;
+        /// <summary>What the height and radius rows show and change (phase 8): the selected waypoint or the new ones.</summary>
+        private static WaypointEditView edit = new WaypointEditView { Editable = true, Caption = "New waypoints" };
         private static readonly List<WaypointRowUi> waypointRows = new List<WaypointRowUi>();
         private static readonly List<WingmanRowUi> wingmanRows = new List<WingmanRowUi>();
         private static readonly List<RequestRowUi> requestRows = new List<RequestRowUi>();
@@ -119,6 +123,8 @@ namespace NOPings.Game
                 nextRefresh = 0;
             }
             if (active && !wasActive) nextRefresh = 0;
+            // Seb (2026-12-21): leaving the WP tab clears the selection.
+            if (!active && wasActive) Waypoints.Selection.Clear();
             wasActive = active;
             if (active && Time.unscaledTime >= nextRefresh)
             {
@@ -148,6 +154,7 @@ namespace NOPings.Game
         private static void Refresh()
         {
             if (routePage == null) return;
+            edit = EditView();
             foreach (Action a in refreshers) a();
             routeTab.Set(showingRoute);
             wingmenTab.Set(!showingRoute);
@@ -155,6 +162,14 @@ namespace NOPings.Game
             wingmenTab.Text = incoming > 0 ? "WINGMEN (" + incoming + ")" : "WINGMEN";
             if (showingRoute) RefreshRoute();
             else RefreshWingmen();
+        }
+
+        /// <summary>The selected waypoint's values, or those for new waypoints (Core.WaypointEdit).</summary>
+        private static WaypointEditView EditView()
+        {
+            Ping selected = Waypoints.Selection.Resolve(Waypoints.Listed());
+            return WaypointEdit.View(selected, PingService.Self, GameContext.NameOf, TabUi.Imperial, Plugin.WaypointHeight.Value,
+                Waypoints.NewRadius, Waypoints.Route);
         }
 
         private static void ShowPage(bool route)
@@ -180,29 +195,38 @@ namespace NOPings.Game
 
             // Route page
             routePage = TabUi.Column(root.transform, "Route page", 4);
-            GameObject heights = GameLook.Group(routePage.transform, "Height group", refreshers);
+            // Phase 8 (Seb, 2026-12-21): the rows show and change the selected waypoint, else the values for new ones.
+            GameObject values = GameLook.Group(routePage.transform, "Waypoint values", refreshers);
+            editCaption = TabUi.Label(values.transform, "", 14, 18);
+            refreshers.Add(() =>
+            {
+                editCaption.text = edit.Caption.ToUpperInvariant();
+                editCaption.color = edit.Editable ? GameLook.On : TabUi.OffColor;
+            });
             // The height group, segmented like the MAP tab's ICONS row (Seb, 2026-12-20).
-            GameLook.Choice(heights.transform, "Height", WaypointHeights.Count, i => WaypointHeights.Label(i, TabUi.Imperial).ToUpperInvariant(),
-                () => WaypointHeights.Clamp(Plugin.WaypointHeight.Value), i => Plugin.WaypointHeight.Value = i, refreshers, Changed);
-            TextMeshProUGUI heightNote = TabUi.Label(heights.transform, "", 12, 16);
-            heightNote.color = TabUi.OffColor;
-            refreshers.Add(() => heightNote.text = "Of new waypoints, in " + (TabUi.Imperial ? "ft" : "m") + " (GRD = on the ground).");
+            GameLook.Choice(values.transform, "Height", WaypointHeights.Count, i => WaypointHeights.Label(i, TabUi.Imperial).ToUpperInvariant(),
+                () => edit.HeightIndex, ChooseHeight, refreshers, Changed, editable: () => edit.Editable);
+            GameLook.Choice(values.transform, "Reached within", PanelChoices.ArrivalRadii.Length, i => PanelChoices.ArrivalRadiusLabel(i, TabUi.Imperial),
+                () => edit.RadiusIndex, ChooseRadius, refreshers, Changed, editable: () => edit.Editable);
+            TextMeshProUGUI unitsNote = TabUi.Label(values.transform, "", 12, 16);
+            unitsNote.color = TabUi.OffColor;
+            refreshers.Add(() => unitsNote.text = "Heights in " + (TabUi.Imperial ? "ft" : "m") + ", GRD = on the ground. Click a row to change it.");
             routeList = GameLook.List(routePage.transform, "Waypoint list", VisibleWaypointRows, rowHeight, 4);
             revealed = default;
             routeEmpty = TabUi.Label(routePage.transform, "No waypoints. Hold the Ping modifier and right-click the map.", 14, 34);
             routeEmpty.color = TabUi.OffColor;
-            // Seb (2026-12-20): no delete per row; DELETE removes the current waypoint, next to the clear button.
+            // Seb (2026-12-20/21): no delete per row; SET CURRENT and DELETE act on the selection, next to the clear button.
             GameObject clearRow = GameLook.HRow(routePage.transform, "Clear", 34);
             clearButton = GameLook.ClearStyle(clearRow.transform, "CLEAR WAYPOINTS", 34, ClearClicked);
+            LayoutElement clearSize = clearButton.Go.GetComponent<LayoutElement>();
+            if (clearSize != null) clearSize.flexibleWidth = 1.4f;
+            setCurrentButton = GameLook.Button(clearRow.transform, "SET CURRENT", 34, SetCurrentClicked);
             deleteButton = GameLook.ClearStyle(clearRow.transform, "DELETE", 34, DeleteClicked);
             GameObject routeGroup = GameLook.Group(routePage.transform, "Route group", refreshers);
-            GameLook.Choice(routeGroup.transform, "Reached within", PanelChoices.ArrivalRadii.Length, i => PanelChoices.ArrivalRadiusLabel(i, TabUi.Imperial),
-                () => PanelChoices.NearestIndex(PanelChoices.ArrivalRadii, Plugin.ArrivalRadius.Value),
-                i => Plugin.ArrivalRadius.Value = (float)PanelChoices.ArrivalRadii[i], refreshers, Changed);
             // Seb (2026-12-20): the lines between waypoints can be switched off; the markers stay.
             GameLook.Switches(routeGroup.transform, "Map", new[] { ("ROUTE LINES", Plugin.RouteLines) }, refreshers, Changed);
-            TabUi.Label(routePage.transform, "Ping modifier + right click on the map: a waypoint. On your aircraft: follow me. Box: shown " +
-                                             "on map and HUD. Click a row: current, map centred.", 12, 32).color = TabUi.OffColor;
+            TabUi.Label(routePage.transform, "Ping modifier + right click on the map: a waypoint. Box: shown on map and HUD.", 12, 18).color =
+                TabUi.OffColor;
 
             // Wingmen page
             wingmenPage = TabUi.Column(root.transform, "Wingmen page", 4);
@@ -233,8 +257,8 @@ namespace NOPings.Game
             r.Ui = GameLook.Row(parent, "Waypoint row " + index, withBox: true, () =>
             {
                 if (r.Waypoint == null) return;
-                if (r.Waypoint.Kind == PingKind.Waypoint) Waypoints.Route.MakeCurrent(r.Waypoint);
-                SettingsTab.CentreMapOn(r.Waypoint);
+                // Seb (2026-12-21): a click selects (and centres the map); a click on the selected row clears it.
+                if (Waypoints.Selection.Click(r.Waypoint)) SettingsTab.CentreMapOn(r.Waypoint);
                 Changed();
             }, rowHeight);
             r.Ui.Name.overflowMode = TextOverflowModes.Ellipsis;
@@ -330,11 +354,38 @@ namespace NOPings.Game
             Changed();
         }
 
-        /// <summary>Seb (2026-12-20): DELETE removes the current waypoint, if it is the player's own.</summary>
+        /// <summary>Seb (2026-12-21): DELETE removes the selected waypoint, else the current one; own waypoints only.</summary>
         private static void DeleteClicked()
         {
-            if (currentOwn != null && Waypoints.Delete(currentOwn)) Sounds.Play(PingSound.UnpingLast);
+            Ping target = deleteTarget;
+            if (target != null && Waypoints.Delete(target))
+            {
+                Sounds.Play(PingSound.UnpingLast);
+                if (Waypoints.Selection.IsSelected(target)) Waypoints.Selection.Clear();
+            }
             Changed();
+        }
+
+        /// <summary>Seb (2026-12-21): SET CURRENT makes the selected waypoint its route's current one.</summary>
+        private static void SetCurrentClicked()
+        {
+            if (setCurrentTarget != null) Waypoints.MakeCurrent(setCurrentTarget);
+            Changed();
+        }
+
+        /// <summary>A height button: the selected own waypoint's height (sent again), else the height for new waypoints.</summary>
+        private static void ChooseHeight(int index)
+        {
+            if (edit.Target == null) Plugin.WaypointHeight.Value = index;
+            else Waypoints.SetHeight(edit.Target, index);
+        }
+
+        /// <summary>A radius button: the selected own waypoint's radius (its own line), else the radius for new waypoints.</summary>
+        private static void ChooseRadius(int index)
+        {
+            double metres = PanelChoices.ArrivalRadii[index];
+            if (edit.Target == null) Plugin.ArrivalRadius.Value = (float)metres;
+            else Waypoints.SetRadius(edit.Target, metres);
         }
 
         private static void RefreshClear()
@@ -345,7 +396,8 @@ namespace NOPings.Game
             clearButton.Text = clear.Label(done, total, now).ToUpperInvariant();
             // The game's clear button: red with something to clear, grey without; the armed "clear all" in the warning yellow.
             clearButton.Paint(mode == ClearButtonMode.Disabled ? GameLook.Idle : mode == ClearButtonMode.ConfirmAll ? GameLook.Warning : GameLook.Alert);
-            deleteButton.Paint(currentOwn != null ? GameLook.Alert : GameLook.Idle);
+            deleteButton.Paint(deleteTarget != null ? GameLook.Alert : GameLook.Idle);
+            setCurrentButton.Set(setCurrentTarget != null);
         }
 
         private static void RefreshRoute()
@@ -372,7 +424,7 @@ namespace NOPings.Game
                 r.Waypoint = row.Waypoint;
                 Color owner = Wingmen.ColourOf(row.Waypoint.Sender);
                 Color text = row.Done || row.Hidden ? TabUi.OffColor : owner;
-                r.Ui.Icon.sprite = row.Waypoint.Kind == PingKind.Follow ? Ui.Ring : waypointIcon;
+                r.Ui.Icon.sprite = waypointIcon;
                 r.Ui.Icon.preserveAspect = true;
                 // The current one: its icon in the game's colour for a selected friendly icon, the row tinted.
                 r.Ui.Icon.color = row.Current ? GameLook.Selected : text;
@@ -382,9 +434,14 @@ namespace NOPings.Game
                 r.Ui.Right.color = text;
                 r.Ui.SetBox(!row.Hidden);
                 r.Ui.SetCurrent(row.Current);
+                r.Ui.SetSelected(Waypoints.Selection.IsSelected(row.Waypoint));
             }
-            WaypointRow current = rows.Find(w => w.Current);
-            currentOwn = current != null && current.Own ? current.Waypoint : null;
+            WaypointRow currentOwnRow = rows.Find(w => w.Current && w.Own);
+            Ping selected = edit.Target;
+            deleteTarget = WaypointEdit.DeleteTarget(selected, currentOwnRow?.Waypoint, PingService.Self);
+            setCurrentTarget = selected != null
+                ? WaypointEdit.SetCurrentTarget(selected, Waypoints.Route.Current(Waypoints.Listed(), selected.Sender))
+                : null;
             routeEmpty.gameObject.SetActive(rows.Count == 0);
             RefreshClear();
             routeList.Fit(rows.Count);

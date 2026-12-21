@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -47,7 +48,7 @@ namespace NOPings.Core
                 // The server's markers have their own bound, not a player's cap.
                 if (kv.Key == PingRules.ServerSender) continue;
                 List<Ping> list = kv.Value;
-                foreach (PingKind representative in new[] { PingKind.Ground, PingKind.Waypoint, PingKind.Follow })
+                foreach (PingKind representative in new[] { PingKind.Ground, PingKind.Waypoint })
                 {
                     int group = CapGroup(representative);
                     int cap = Limits.CapFor(representative);
@@ -78,14 +79,20 @@ namespace NOPings.Core
         {
             dropped = null;
             if (ping == null || ping.Sender == 0 || !PingRules.Carried(ping.Kind)) return AddResult.Rejected;
-            if (ping.Kind == PingKind.Follow && ping.UnitId == 0) return AddResult.Rejected;
             if (IsExpired(ping, now)) return AddResult.Expired;
             if (!bySender.TryGetValue(ping.Sender, out List<Ping> list))
                 bySender[ping.Sender] = list = new List<Ping>();
             int existing = list.FindIndex(p => p.Id == ping.Id);
-            if (existing >= 0) list.RemoveAt(existing);
-            list.Add(ping);
-            // Each cap group on its own: pings (ground and target together), waypoints, the one follow waypoint.
+            // An edit (the same creation time within half a second, also when rebuilt from a line's age: a waypoint's new
+            // height, phase 8) keeps its place, so it does not become the newest for the cap; a newer copy of the same id
+            // moves to the end as before.
+            if (existing >= 0 && Math.Abs(list[existing].Created - ping.Created) < 0.5) list[existing] = ping;
+            else
+            {
+                if (existing >= 0) list.RemoveAt(existing);
+                list.Add(ping);
+            }
+            // Each cap group on its own: pings (ground and target together) and waypoints.
             int group = CapGroup(ping.Kind);
             int inGroup = 0;
             foreach (Ping p in list) if (CapGroup(p.Kind) == group) inGroup++;
@@ -101,7 +108,7 @@ namespace NOPings.Core
 
         public AddResult Add(Ping ping, double now) => Add(ping, now, out _);
 
-        private static int CapGroup(PingKind kind) => kind == PingKind.Follow ? 2 : kind == PingKind.Waypoint ? 1 : 0;
+        private static int CapGroup(PingKind kind) => kind == PingKind.Waypoint ? 1 : 0;
 
         /// <summary>Removes and returns the sender's most recently placed ping (not a waypoint), or null when he has none.</summary>
         public Ping RemoveLast(ulong sender)

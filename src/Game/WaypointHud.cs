@@ -13,8 +13,7 @@ namespace NOPings.Game
     // waypoint system). Both HUD modes build their marker list in GetAllPositions (ObjectiveOverlayManager for the
     // classic HUD, PhysicalObjectiveOverlay for the physical one, 0.35 IL): the mission's active objectives as
     // MissionPosition.PositionResult, one marker each, with the game's off-screen pointer. A postfix appends one result
-    // per route: its current waypoint (MissionPosition.ResultForPosition, no objective), plus the follow waypoints of
-    // the selected wingmen. The game draws a result without an objective as "Waypoint 2.1nm"; the text postfixes
+    // per route: its current waypoint (MissionPosition.ResultForPosition, no objective). The game draws a result without an objective as "Waypoint 2.1nm"; the text postfixes
     // rename the mod's to "WP1 - 2.1nm" ("WP2 Seb - 2.1nm" for a wingman's) with the game's own distance reading.
     // Only the HUD's local lists change: the mission's objectives, their order and the server stay as they are.
     // When the game's overlay does not run (no mission runner, HUD off), CockpitOverlay draws these itself.
@@ -45,7 +44,7 @@ namespace NOPings.Game
         /// <summary>Whether the game's objective overlay took the waypoints in the last moment.</summary>
         internal static bool VanillaActive => Time.unscaledTime - lastVanilla < 1f;
 
-        /// <summary>What the HUD shows: each route's current waypoint and the follow waypoints of the wingmen.</summary>
+        /// <summary>What the HUD shows: each route's current waypoint (the wingmen's follow markers are retired in 0.7.0).</summary>
         internal static List<Ping> Targets()
         {
             if (targetsFrame == Time.frameCount) return targets;
@@ -58,8 +57,6 @@ namespace NOPings.Game
                 Ping c = Waypoints.CurrentOf(owner, drawn);
                 if (c != null) targets.Add(c);
             }
-            foreach (Ping p in drawn)
-                if (p.Kind == PingKind.Follow && p.Sender != PingService.Self) targets.Add(p);
             return targets;
         }
 

@@ -563,7 +563,7 @@ while it is selected changes that waypoint.
 1. **A row click only selects** (the buttons show its values; the map centres on it). A **SET CURRENT** button next to
    DELETE makes the selected waypoint the current one.
 2. **DELETE deletes the selected waypoint**; with nothing selected, the current one, as before.
-3. **The radius is shared with wingmen:** a separate new wire line (say `R`: sender, id, radius) after the `W` line,
+3. **The radius is shared with wingmen:** a separate new wire line (built as `D`, decision 72; `R` is the remove line) after the `W` line,
    so wingmen complete the owner's waypoints at the owner's radius. 0.4-0.6 clients do not know the line and drop
    it; they keep using their own radius. The server path relays it like the waypoint and drops it with the waypoint.
 4. **After placing a new waypoint the selection clears**, so the buttons show the values for new waypoints again.
@@ -647,6 +647,56 @@ Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen 
 - **Server:** `ServerCopies` drops `L` copies ("follow waypoints are retired", a debug line); `WaypointView.Follow` and
   PingApi v1's `WaypointInfo.Follow` stay, always false.
 
+## Phase 10 (plan, Seb 2026-12-21): one tab per page
+
+Seb: pings, settings, route and wingmen each on their own button; settings and wingmen merged into one tab.
+
+- **Buttons** (the side buttons are counted from the top; the faction buttons are the game's and stay):
+  - left: faction, MAP, HUD, `-`, **PNG**, **WING**;
+  - right: faction, TGT, MIS, `-`, **WP**, `-`.
+  The fourth button stays empty on both sides; the right sixth stays empty too (Seb: a distance tool "DIST" comes
+  later, nothing for now). PNG and WP move from the sixth button (0.5.0) to the fifth; WING takes the left sixth.
+  `MfdTabs` installs each tab on its fixed button, falling back to the next free one if the game ever uses it.
+- **PNG:** the ping list only (phase 11's TGT-tab look); its Settings page moves to WING.
+- **WING**, title "GROUP MANAGEMENT AND SETTINGS": the wingman list, requests (ASK, ACCEPT, DECLINE, REMOVE), the Team
+  switch and "Wingman names on the HUD", then all of PNG's settings (show toggles, lifetime, pings per player, sounds,
+  outdated enemies).
+- **WP:** the route only (heights, the list, SET CURRENT, DELETE, CLEAR, reached within, route lines).
+- The page bars (PINGS/SETTINGS, ROUTE/WINGMEN) go.
+
+## Phase 11 (plan, Seb 2026-12-21): pings like the game's target lock
+
+Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
+
+- **Three kinds:** ground ping, enemy unit ping, and new, the friendly unit ping. Any friendly unit, players included,
+  gets it (Seb). So a ping on a friendly player no longer asks him to be a wingman; requests go only through ASK in
+  WING. Incoming requests from older clients are still accepted.
+- **No wire change:** a unit ping stays the `T` line with the unit's id. Each viewer decides friendly or enemy from the
+  unit's side. Older clients show a friendly unit ping as their target diamond.
+- **Labels on the HUD and the map, like the target lock:** the name or type above, the range below (instead of
+  "Gerry 4.7nm" beside).
+  - **Ground ping:** the ring as now, the pinging player's name above, the range below.
+  - **Enemy unit ping:** the unit's own NATO icon (`UnitDefinition.hostileIcon` on the HUD, its map icon on the map),
+    bigger and highlighted, with a thick ORANGE border; the unit's short code above (`UnitDefinition.code`, e.g.
+    "MBT" for the Type-12, "SAM R" for the Boltstrike), the range below.
+  - **Friendly unit ping:** the same with `friendlyIcon` and a thick BLUE border.
+  - The label text keeps the sender's colour, so one sees who pinged (an assumption for Seb to confirm on the
+    screenshots).
+- **The PNG tab like the TGT tab:**
+  - the title;
+  - a green box with a CLEAR PINGS button that copies CLEAR TARGETS, and the grey hint text beside it;
+  - a second green box with the list, rows like TGT rows:
+    - enemy unit: the box with checkmark, the NATO icon with the orange border, the short code, distance, time;
+    - ground: the box, the circle icon, the player's name, distance, time;
+    - friendly unit: as enemy, with the blue border.
+  - **The checkmark** (replaces phase 7's "no box"): unticking an own ping removes it for everyone (as unping);
+    unticking someone else's hides it for oneself only, and it stays in the list unticked until it expires, so
+    ticking shows it again.
+- **Tests:** the kind rules (friendly unit and player give a friendly ping, no request), the viewer-side
+  friendly/enemy decision, the label layout, the hide-vs-remove rule, `code` lookups with a fallback when a
+  definition has none.
+- **Order:** after 0.7.0 (phases 8 and 9), phases 10 and 11 together as 0.8.0.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -668,6 +718,10 @@ Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen 
    0.7.0 with phase 9, in-game test open.
 9. Retire "follow me" (plan above, Seb 2026-12-21): a ping on the own aircraft is a ground ping; built 2026-12-21 as
    0.7.0 with phase 8, in-game test open.
+10. One tab per page (plan above, Seb 2026-12-21): PNG and WP on the fifth buttons, WING (wingmen and settings) on the
+    left sixth; the right sixth stays empty for the distance tool later.
+11. Pings like the game's target lock (plan above, Seb 2026-12-21): name or code above, range below; unit pings as the
+    unit's NATO icon with an orange or blue border; the PNG tab like the TGT tab. With phase 10 as 0.8.0.
 
 ## Decisions
 

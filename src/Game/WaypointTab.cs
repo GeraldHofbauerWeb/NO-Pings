@@ -130,12 +130,14 @@ namespace NOPings.Game
         {
             refreshers.Clear();
             waypointRows.Clear();
-            GameObject root = TabUi.Root(content, "NO-Pings waypoint screen");
-            GameLook.Title(root.transform, source, "WAYPOINTS");
+            // 0.10.0: the boxes at the TGT tab's places (TgtLayout).
+            GameObject root = TgtLayout.Root(content, "NO-Pings waypoint screen", out TgtLayout.Measures m);
+            GameLook.Title(root.transform, source, "WAYPOINTS", m != null ? m.TitleHeight : -1);
+            TgtLayout.Gap(root.transform, m, m != null ? m.TitleToBox : 0);
             rowHeight = GameLook.RowHeight(26);
 
             // One green box with every control, as the TGT tab's filter box (Seb, 2026-12-21).
-            GameObject box = GameLook.Group(root.transform, "Route box", refreshers);
+            GameObject box = TgtLayout.TopBox(root.transform, "Route box", m, refreshers);
             editCaption = TabUi.Label(box.transform, "", 14, 18);
             refreshers.Add(() =>
             {
@@ -147,19 +149,22 @@ namespace NOPings.Game
                 () => edit.HeightIndex, ChooseHeight, refreshers, Changed, editable: () => edit.Editable);
             GameLook.Choice(box.transform, "Reached within", PanelChoices.ArrivalRadii.Length, i => PanelChoices.ArrivalRadiusLabel(i, TabUi.Imperial),
                 () => edit.RadiusIndex, ChooseRadius, refreshers, Changed, editable: () => edit.Editable);
-            GameObject buttons = GameLook.HRow(box.transform, "Buttons", 34);
-            setCurrentButton = GameLook.Button(buttons.transform, "SET CURRENT", 34, SetCurrentClicked);
+            float buttonHeight = m != null && m.ClearSize.y > 10 ? m.ClearSize.y : 34;
+            GameObject buttons = GameLook.HRow(box.transform, "Buttons", buttonHeight);
+            // CLEAR in the TGT clear button's place and size, two lines (0.10.0), then SET CURRENT and NEXT.
+            clearButton = GameLook.ClearStyle(buttons.transform, PingRows.TwoLines("CLEAR WAYPOINTS"), buttonHeight, ClearClicked,
+                m != null ? m.ClearSize : (Vector2?)null);
+            setCurrentButton = GameLook.Button(buttons.transform, "SET CURRENT", buttonHeight, SetCurrentClicked);
             // Seb (2026-12-21): DELETE became NEXT; deleting is unticking a row or CLEAR.
-            nextButton = GameLook.Button(buttons.transform, "NEXT", 34, NextClicked);
-            clearButton = GameLook.ClearStyle(buttons.transform, "CLEAR WAYPOINTS", 34, ClearClicked);
-            LayoutElement clearSize = clearButton.Go.GetComponent<LayoutElement>();
-            if (clearSize != null) clearSize.flexibleWidth = 1.4f;
+            nextButton = GameLook.Button(buttons.transform, "NEXT", buttonHeight, NextClicked);
             // Seb (2026-12-20): the lines between waypoints can be switched off; the markers stay.
             GameLook.Switches(box.transform, "Map", new[] { ("ROUTE LINES", Plugin.RouteLines) }, refreshers, Changed);
-            TextMeshProUGUI hint = TabUi.Label(root.transform, "", 12, 30);
+            // The hint inside the box (0.10.0), so the list box runs to the bottom like the TGT list.
+            TextMeshProUGUI hint = TabUi.Label(box.transform, "", 12, 30);
             hint.color = TabUi.OffColor;
             refreshers.Add(() => hint.text = "Heights in " + (TabUi.Imperial ? "ft" : "m") + ", GRD = on the ground. Ping modifier + right click on " +
                                              "the map: a waypoint. Click a row to change it; untick it to delete it.");
+            TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
 
             routeList = GameLook.List(root.transform, "Waypoint list", MinRows, rowHeight, 4, fill: true);
             revealed = default;
@@ -254,7 +259,7 @@ namespace NOPings.Game
             (int done, int total) = Waypoints.OwnCounts();
             float now = Time.unscaledTime;
             ClearButtonMode mode = clear.Mode(done, total, now);
-            clearButton.Text = clear.Label(done, total, now).ToUpperInvariant();
+            clearButton.Text = PingRows.TwoLines(clear.Label(done, total, now).ToUpperInvariant());
             // The game's clear button: red with something to clear, grey without; the armed "clear all" in the warning yellow.
             clearButton.Paint(mode == ClearButtonMode.Disabled ? GameLook.Idle : mode == ClearButtonMode.ConfirmAll ? GameLook.Warning : GameLook.Alert);
             setCurrentButton.Set(setCurrentTarget != null);

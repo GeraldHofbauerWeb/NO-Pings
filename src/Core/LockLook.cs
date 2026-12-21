@@ -1,0 +1,111 @@
+using System;
+using System.Globalization;
+using System.Linq;
+
+namespace NOPings.Core
+{
+    /// <summary>
+    /// Phase 12 (Seb, 2026-12-21): a pinged unit on the HUD looks like a locked target in its side colour; the player's own
+    /// lock wins. The look is the game's (HUDUnitMarker.SelectMarker, PhysicalHUDMarkerManager.SetupMarkerForUnit's
+    /// selected branch), the label is built like CombatHUD.targetInfo (CombatHUD.ShowTargetInfo, 0.35 IL).
+    /// </summary>
+    public static class PingLock
+    {
+        /// <summary>
+        /// The HUD label's colour: false (the default since 0.10.0, Seb: "keeping the red/blue color") takes the unit's HUD
+        /// side colour, true the sender's. The map and the PNG list keep the sender's (<see cref="PingStyle.LabelInSenderColour"/>).
+        /// </summary>
+        public const bool HudLabelInSenderColour = false;
+
+        /// <summary>
+        /// Lock wins: NO-Pings shows its lock look only for a pinged unit this client knows and the player has not locked
+        /// or selected himself; while he has, the game's own lock shows alone, and the ping's comes back when it ends.
+        /// </summary>
+        public static bool ShowsPingLook(bool pinged, bool unitKnown, bool lockedByPlayer) => pinged && unitKnown && !lockedByPlayer;
+
+        /// <summary>
+        /// The label as CombatHUD.ShowTargetInfo writes targetInfo: a player's name and a line break for an aircraft with a
+        /// player, then the code, three line breaks (the marker sits between), the range.
+        /// </summary>
+        public static string LabelText(string playerName, string code, string range) =>
+            (string.IsNullOrEmpty(playerName) ? "" : playerName + "\n") + (code ?? "") + "\n\n\n" + (range ?? "");
+
+        public static string LabelColour(string sideColour, string senderColour) => HudLabelInSenderColour ? senderColour : sideColour;
+    }
+
+    /// <summary>
+    /// The game's HUD size settings (0.35 IL), for the cockpit overlay's labels and icons:
+    /// - the legacy (canvas) HUD: its target label CombatHUD.targetInfo takes PlayerSettings.hmdTextSize
+    ///   (CombatHUD.RefreshSettings), its unit markers hmdIconSize (HUDUnitMarker.CustomizeIcon: scale * hmdIconSize);
+    /// - the physical HUD: its texts hudTextSize (HUDApp.RefreshSettings for the HUD app), its unit icons
+    ///   Clamp(unitIconScaling, 75, 150) / 100 (PhysicalHUDScaling.UnitIconFactor).
+    /// Defaults (PlayerSettings.LoadPrefs): hmdIconSize 30, hudTextSize 40, hmdTextSize 40, unitIconScaling 100.
+    /// </summary>
+    public static class HudSizes
+    {
+        public const double DefaultHmdIconSize = 30, DefaultTextSize = 40, DefaultUnitIconScaling = 100;
+
+        /// <summary>The text size in the HUD's own units: hmdTextSize on the legacy HUD, hudTextSize on the physical one.</summary>
+        public static double TextSize(bool physical, double hudTextSize, double hmdTextSize)
+        {
+            double v = physical ? hudTextSize : hmdTextSize;
+            return double.IsNaN(v) || v <= 0 ? DefaultTextSize : v;
+        }
+
+        /// <summary>The icon factor against the defaults: hmdIconSize / 30 on the legacy HUD, the physical UnitIconFactor there.</summary>
+        public static double IconFactor(bool physical, double hmdIconSize, double unitIconScaling)
+        {
+            if (physical) return Math.Max(75, Math.Min(150, double.IsNaN(unitIconScaling) ? DefaultUnitIconScaling : unitIconScaling)) / 100;
+            return double.IsNaN(hmdIconSize) || hmdIconSize <= 0 ? 1 : hmdIconSize / DefaultHmdIconSize;
+        }
+    }
+
+    /// <summary>Which colour a PNG row's icon takes (phase 12: no frame; a unit's icon in its HUD side colour, as on the HUD).</summary>
+    public enum RowIconTint
+    {
+        Sender,
+        Hostile,
+        Friendly,
+    }
+
+    public static class PingRows
+    {
+        public static RowIconTint IconTint(PingLookKind kind) =>
+            kind == PingLookKind.EnemyUnit ? RowIconTint.Hostile : kind == PingLookKind.FriendlyUnit ? RowIconTint.Friendly : RowIconTint.Sender;
+
+        /// <summary>
+        /// The PNG tab's one line next to CLEAR PINGS (Seb, 2026-12-21: the rest of the grey text goes): where the own
+        /// pings go.
+        /// </summary>
+        public static string ShareLine(bool wholeTeam, int selectedWingmenOnline) =>
+            wholeTeam ? "Pings: whole team"
+            : selectedWingmenOnline > 0 ? "Pings: wingmen (" + selectedWingmenOnline.ToString(CultureInfo.InvariantCulture) + ")"
+            : "Pings: wingmen (none yet)";
+
+        /// <summary>
+        /// A label on two lines like the game's CLEAR / TARGETS button: broken at the space nearest the middle ("CLEAR\nPINGS",
+        /// "CLICK AGAIN\nTO CLEAR ALL"); one word stays on one line.
+        /// </summary>
+        public static string TwoLines(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return text ?? "";
+            string t = text.Trim();
+            int best = -1;
+            for (int i = 0; i < t.Length; i++)
+                if (t[i] == ' ' && (best < 0 || Math.Abs(i - t.Length / 2.0) < Math.Abs(best - t.Length / 2.0))) best = i;
+            return best < 0 ? t : t.Substring(0, best) + "\n" + t.Substring(best + 1);
+        }
+    }
+
+    /// <summary>
+    /// Which map icons a ping can pick (0.10.0, Seb's bug): the game's own click (DynamicMap.SelectFromMap) also wants the
+    /// icon's image to be a raycast target, but the game turns that off for a selected icon (MapIcon.SelectIcon) and a
+    /// highlighted one (HighlightIcon, which UpdateColor uses for the local player's aircraft), so it does not click them
+    /// again. A ping must hit a locked target and the own aircraft (then a ground ping there, phase 9), so the raycast
+    /// flag is not asked: an active icon with an image and a living unit counts.
+    /// </summary>
+    public static class MapPickRules
+    {
+        public static bool Pickable(bool iconActive, bool hasImage, bool unitDisabled) => iconActive && hasImage && !unitDisabled;
+    }
+}

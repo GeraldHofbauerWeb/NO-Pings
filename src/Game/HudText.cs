@@ -250,14 +250,38 @@ namespace NOPings.Game
             }
         }
 
-        /// <summary>The objective label's size on screen: (int) PlayerSettings.overlayTextSize in HUD layer units.</summary>
+        /// <summary>
+        /// The cockpit labels' size on screen (phase 12, the game's rules, Core.HudSizes): PlayerSettings.hmdTextSize on the
+        /// legacy HUD (CombatHUD.targetInfo's size), hudTextSize on the physical HUD, in HUD layer units. Until 0.9.0 the
+        /// objective labels' overlayTextSize.
+        /// </summary>
         internal static float PixelSize
         {
             get
             {
-                float size = (int)PlayerSettings.overlayTextSize;
-                if (size < 6f) size = 18f;
-                return Mathf.Clamp(size * HudScale, 9f, 90f);
+                float size = (float)Core.HudSizes.TextSize(PhysicalHud, PlayerSettings.hudTextSize, PlayerSettings.hmdTextSize);
+                return Mathf.Clamp(size * HudScale, 9f, 120f);
+            }
+        }
+
+        /// <summary>The icon factor against the defaults (hmdIconSize on the legacy HUD, unitIconScaling on the physical one).</summary>
+        internal static float IconFactor =>
+            (float)Core.HudSizes.IconFactor(PhysicalHud, PlayerSettings.hmdIconSize, PlayerSettings.unitIconScaling);
+
+        /// <summary>Whether the physical (3D) HUD draws the unit markers.</summary>
+        internal static bool PhysicalHud
+        {
+            get
+            {
+                try
+                {
+                    NuclearOption.PhysicalHUD.PhysicalHUDMarkerManager m = NuclearOption.PhysicalHUD.PhysicalHUDMarkerManager.i;
+                    return m != null && m.isActiveAndEnabled;
+                }
+                catch
+                {
+                    return false;
+                }
             }
         }
 

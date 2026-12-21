@@ -66,12 +66,12 @@ namespace NOPings.Core
             list.Add(new ColourSlot
             {
                 Id = EnemyFrame, Name = "NO-Pings Enemy Unit Ping", Default = PingStyle.EnemyFrame,
-                Tooltip = "Color of the frame around a pinged enemy unit on the HUD and the map.",
+                Tooltip = "Color of the frame around a pinged enemy unit on the map.",
             });
             list.Add(new ColourSlot
             {
                 Id = FriendlyFrame, Name = "NO-Pings Friendly Unit Ping", Default = PingStyle.FriendlyFrame,
-                Tooltip = "Color of the frame around a pinged friendly unit on the HUD and the map.",
+                Tooltip = "Color of the frame around a pinged friendly unit on the map.",
             });
             list.Add(new ColourSlot
             {

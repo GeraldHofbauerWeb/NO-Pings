@@ -16,7 +16,7 @@ anchors:
   - path: tests/RouteTests.cs
   - path: tests/ServerTests.cs
 tags: [test]
-updated: 2026-12-21T01:10:27Z
+updated: 2026-12-21T01:33:09Z
 author: claude
 ---
 
@@ -34,3 +34,6 @@ Run with `scripts/build.sh` (through lowcpu). They need no game files, so CI can
 
 ## 0.9.0
 549 tests: `ColourTests.cs` (slots, names, defaults, commander by source, the derived outdated default, JSON round trip, broken files, hex parsing, file naming, JSON-only writing, the wingman migration and install defaults).
+
+## 0.10.0
+587 tests: `LockTests.cs` (lock wins, the targetInfo label, the HUD size rules, the side-colour default, the row tint, the sharing line, two-line labels, the map pick rule).

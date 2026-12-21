@@ -272,7 +272,8 @@ namespace NOPings.Game
         // ---- titles ----
 
         /// <summary>The screen's title in the game's style: a copy of <paramref name="source"/>'s, centred, new text.</summary>
-        internal static TMP_Text Title(Transform parent, MFDScreen source, string text)
+        /// <param name="height">The TGT title's height (TgtLayout), else the template's within 20 to 44.</param>
+        internal static TMP_Text Title(Transform parent, MFDScreen source, string text, float height = -1)
         {
             try
             {
@@ -289,8 +290,7 @@ namespace NOPings.Game
                     title.enableAutoSizing = true;
                     title.fontSizeMax = template.fontSize;
                     title.fontSizeMin = template.fontSize * TitleMinScale;
-                    float height = template.rectTransform.rect.height;
-                    Size(copy, Mathf.Clamp(height, 20, 44), 1);
+                    Size(copy, height > 0 ? height : Mathf.Clamp(template.rectTransform.rect.height, 20, 44), 1);
                     Logged("title", "a copy of \"" + template.text.Trim() + "\" (" + source.name + ", " + template.fontSize.ToString("0") + " pt)");
                     return title;
                 }
@@ -300,7 +300,7 @@ namespace NOPings.Game
             {
                 Logged("title", "copying the game's failed (" + e.Message + "), the mod's own");
             }
-            TextMeshProUGUI own = TabUi.Label(parent, text, 22, 30);
+            TextMeshProUGUI own = TabUi.Label(parent, text, 22, height > 0 ? height : 30);
             own.alignment = TextAlignmentOptions.Center;
             own.color = On;
             return own;
@@ -328,7 +328,7 @@ namespace NOPings.Game
         }
 
         /// <summary>The topmost text of the screen that belongs to no button, no list and not the tab button.</summary>
-        private static TMP_Text FindTitle(MFDScreen screen)
+        internal static TMP_Text FindTitle(MFDScreen screen)
         {
             Transform root = screen.displayPanel != null ? screen.displayPanel.transform : screen.transform;
             TMP_Text best = null;
@@ -414,7 +414,7 @@ namespace NOPings.Game
             }
         }
 
-        private sealed class ButtonTemplate
+        internal sealed class ButtonTemplate
         {
             internal GameObject Root;
             internal Image Outline;
@@ -456,7 +456,7 @@ namespace NOPings.Game
         }
 
         /// <summary>The TGT tab's CLEAR TARGETS button: the smallest object holding its image and label.</summary>
-        private static ButtonTemplate FindClearTemplate()
+        internal static ButtonTemplate FindClearTemplate()
         {
             if (clearTemplate != null && clearTemplate.Root != null) return clearTemplate;
             if (clearSearched && clearTemplate == null) return null;
@@ -489,12 +489,26 @@ namespace NOPings.Game
             FromTemplate(parent, text, height, onClick, Safe(FindButtonTemplate, "outlined buttons"), "outlined buttons", false);
 
         /// <summary>A button in the CLEAR TARGETS style; <see cref="LookButton.Paint"/> it <see cref="Alert"/> or <see cref="Idle"/>.</summary>
-        internal static LookButton ClearStyle(Transform parent, string text, float height, Action onClick)
+        /// <param name="size">The TGT clear button's size (TgtLayout): a fixed square two-line button like CLEAR / TARGETS.</param>
+        internal static LookButton ClearStyle(Transform parent, string text, float height, Action onClick, Vector2? size = null)
         {
             ButtonTemplate t = Safe(FindClearTemplate, "clear buttons");
-            if (t != null) return FromTemplate(parent, text, height, onClick, t, "clear buttons", true);
-            Logged("clear buttons", "the TGT tab's clear button was not found, outlined buttons in red");
-            return Button(parent, text, height, onClick);
+            LookButton b;
+            if (t != null) b = FromTemplate(parent, text, height, onClick, t, "clear buttons", true);
+            else
+            {
+                Logged("clear buttons", "the TGT tab's clear button was not found, outlined buttons in red");
+                b = Button(parent, text, height, onClick);
+            }
+            if (size.HasValue && size.Value.x > 10 && size.Value.y > 10)
+            {
+                LayoutElement le = b.Go.GetComponent<LayoutElement>() ?? b.Go.AddComponent<LayoutElement>();
+                le.minWidth = le.preferredWidth = size.Value.x;
+                le.flexibleWidth = 0;
+                le.minHeight = le.preferredHeight = size.Value.y;
+                b.Label.textWrappingMode = TextWrappingModes.Normal;
+            }
+            return b;
         }
 
         private static LookButton FromTemplate(Transform parent, string text, float height, Action onClick, ButtonTemplate t, string element, bool keepWrap)
@@ -687,7 +701,7 @@ namespace NOPings.Game
 
         // ---- lists ----
 
-        private sealed class ListTemplate
+        internal sealed class ListTemplate
         {
             internal Transform Box;
             internal ScrollRect Scroll;
@@ -707,7 +721,7 @@ namespace NOPings.Game
         internal static string ListMargins { get; private set; } = "not measured";
 
         /// <summary>A rectangle of <paramref name="rt"/> in <paramref name="space"/>'s local units.</summary>
-        private static Rect RectIn(RectTransform space, RectTransform rt)
+        internal static Rect RectIn(RectTransform space, RectTransform rt)
         {
             var c = new Vector3[4];
             rt.GetWorldCorners(c);
@@ -750,7 +764,7 @@ namespace NOPings.Game
                          " px, the game's padding " + gameLeft + "/" + gameRight + ", gap " + RowGap.ToString("0") + ")";
         }
 
-        private static ListTemplate FindListTemplate()
+        internal static ListTemplate FindListTemplate()
         {
             TargetListSelector tgt = Tgt();
             Transform content = tgt != null ? Read(tgtContainer, tgt) : null;

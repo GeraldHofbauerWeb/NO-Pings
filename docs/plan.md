@@ -504,7 +504,8 @@ checkmark as the selection).
    - arrival radius: 0.5, 1, 2, 3 nm, default 2 nm (metric labels in km follow the game's unit setting); since 0.8.0
      1, 3, 5, 8 nm, default 3 nm (Seb, 2026-12-21; decision 87);
    - existing configs with other values snap to the nearest offered value.
-3. **Help lines:** keep them for now (small, grey), refine later.
+3. **Help lines:** keep them for now (small, grey), refine later. Refined for PNG in 0.10.0 (Seb, 2026-12-21): only the
+   sharing line ("Pings: wingmen (2)") next to CLEAR PINGS and "No active pings." in the list; WP and WING keep theirs.
 4. **Ping list:** no selection box; shape, kind and sender, distance and time; a click centres the map, own pings keep
    their delete control.
 
@@ -853,6 +854,47 @@ like a lock.
    `HudUnitFriendly` blue, "keeping the red/blue color"), not new slots; the phase 5 frame slots (`#FF7A00` /
    `#2F5BFF`) stay, now for the map frame only. So point 1's renaming does not happen.
 
+### Built (0.10.0, 2026-12-21)
+
+- **What the IL says:**
+  - **`SelectMarker` (legacy HUD):** a friendly unit gets `GameAssets.targetUnitSpriteFriendly`; a hostile one keeps
+    its own `icon` (`targetUnitSpriteOld` only while outdated). The size is `customScale * distanceScale`, the same as an
+    unselected marker in range (`UpdateMaximized`), with `customScale = scale * PlayerSettings.hmdIconSize`
+    (`CustomizeIcon`); then `UpdateColor` (HudUnitSelected while selected). So on the legacy HUD the lock look of a
+    hostile is its own icon at full size, plus `targetInfo`.
+  - **Physical HUD:** the selected branch of `SetupMarkerForUnit` (`WeaponManager.CheckIsTarget`) picks the sprite
+    (`targetUnitSpriteJammed` while jammed, `targetUnitSpriteOld` when the position is not accurate,
+    `targetUnitSpriteFriendly` for FactionMode.Friendly, else `definition.hostileIcon`), the size `definition.iconSize`
+    (never minimized) and the selected colour. `isSelected` itself only stops a selected marker flashing
+    (`FindMarkersJob`), so setting it alone would show nothing. NO-Pings therefore sets `iconIndex`
+    (`PhysicalHUDMarkerAtlas.GetSliceIndex`), `baseIconSize`, `isMinimized` and `isSelected`, in the side colour.
+  - **`targetInfo`:** `ShowTargetInfo` places it on the marker image and writes the player's name and a line break for
+    a piloted aircraft, then `code + "\n\n\n" + DistanceReading`. Its size is `PlayerSettings.hmdTextSize`
+    (`CombatHUD.RefreshSettings`); `targetText` takes `overlayTextSize`.
+  - **Sizes:** the game's HMD settings belong to the legacy canvas HUD (markers `hmdIconSize`, `targetInfo` and ally
+    names `hmdTextSize`). The HUD settings belong to the physical HUD (`HUDApp` of type HUD: `hudTextSize`; icons
+    `Clamp(unitIconScaling, 75, 150) / 100`, `PhysicalHUDScaling.UnitIconFactor`). Defaults (`LoadPrefs`):
+    hmdIconSize 30, hudTextSize and hmdTextSize 40, overlayTextSize 32, unitIconScaling 100.
+- **`PingLocks`:**
+  - **Legacy HUD:** a pinged, known unit's marker gets `SelectMarker`'s sprite and size with `maximized` on, then the
+    game's `UpdateColor`, so it shows the marker's own colour (side or wingman) at full alpha. A postfix on
+    `UpdateMaximized` keeps the look when the game recomputes; `UpdateVisibility` and `UpdateColor` give it back when
+    the ping ends.
+  - **Physical HUD:** the selected branch's fields, in the side colour (`HudUnitHostile`/`HudUnitFriendly`, linear).
+  - **Lock wins:** a unit in `CombatHUD.targetList`, with `HUDUnitMarker.selected`, or that `WeaponManager.CheckIsTarget`
+    reports, gets nothing from NO-Pings.
+- **Cockpit overlay:** for a known unit only the label, like `targetInfo` centred on the marker, in the HUD side colour
+  (`PingLock.HudLabelInSenderColour` false; the map and the PNG list keep the sender's); off screen the arrow with
+  "MBT 7.3nm"; nothing while locked. No frame on the HUD. Every label takes hmdTextSize or hudTextSize and every icon
+  hmdIconSize or unitIconScaling, depending on which HUD draws the markers.
+- **PNG rows:** the unit's icon without a frame, in the HUD side colour. **Map:** unchanged, its frame stays; the frame
+  slots' tooltips now say "on the map".
+- **Also in 0.10.0** (Seb's later notes):
+  - the TGT-exact layout (`TgtLayout`: the boxes of PNG, WP and WING at the TGT tab's places, measured live, the TGT
+    background on PNG and WING, CLEAR / PINGS two-line at the TGT clear button's size);
+  - PNG's grey text reduced to one sharing line ("Pings: wingmen (2)");
+  - the map pick that ignores the raycast flag (a locked target and the own aircraft can be pinged).
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -883,7 +925,7 @@ like a lock.
     phase 10, in-game test open.
 12. Unit pings in the game's own lock look (plan above, Seb 2026-12-21): no frame; the unit's own marker in the lock
     look in red or blue; labels like the lock's; HUD text and icon settings; the player's own lock wins; the map keeps its frame.
-    Building as 0.10.0.
+    Built 2026-12-21 as 0.10.0 with the TGT-exact layout, the shorter PNG text and the map pick fix, in-game test open.
 
 ## Decisions
 
@@ -984,3 +1026,13 @@ like a lock.
 | 92 | Commander colours | The client paints the commander's markers with the slot of their kind; the server keeps sending its colour hint (`ServerViews.ServerColour`, PingApi) (Seb, 2026-12-20; 0.9.0) |
 | 93 | Applying colours | On Save, as the game's own colours (no live preview); one place hands the colours out, markers rebuild, map icons and HUD markers repaint (0.9.0) |
 | 94 | Colour menu dump | `BepInEx/NO-Pings-colours.txt`, the first time the menu builds its rows in a game start, behind `Debug.PanelDump` (0.9.0) |
+| 95 | Legacy HUD lock look | A pinged, known unit's marker in `SelectMarker`'s look without selecting it: the friendly lock sprite or the hostile's own icon (`targetUnitSpriteOld` while outdated), full size, the marker's own colour (the side's or the wingman colour); given back by the game's own `UpdateVisibility`/`UpdateColor` (Seb, 2026-12-21; 0.10.0) |
+| 96 | Physical HUD lock look | The selected branch's sprite, size and flags on the pinged unit's `MarkerInput` (setting `isSelected` alone only stops flashing), in the HUD side colour (0.10.0) |
+| 97 | HUD ping label | Like `CombatHUD.targetInfo` (player name, code, three line breaks, range), centred on the marker, in the HUD side colour by default (`PingLock.HudLabelInSenderColour`); off screen one line at the arrow (Seb: keep red/blue; 0.10.0) |
+| 98 | HUD sizes | The game's rules: on the legacy HUD text `hmdTextSize` and icons `hmdIconSize`, on the physical HUD `hudTextSize` and `unitIconScaling` (the IL shows the HMD settings drive the legacy canvas HUD; the brief had them the other way round); `overlayTextSize` no longer used (0.10.0) |
+| 99 | Lock wins | A unit the player has locked or selected gets nothing from NO-Pings on either HUD; the ping look returns when the lock ends while the ping lives (Seb, 2026-12-21; 0.10.0) |
+| 100 | Frames | No frame on the HUD or in the PNG rows (it drew a black box); the map keeps it; the slots' tooltips say "on the map" (Seb, 2026-12-21; 0.10.0) |
+| 101 | TGT-exact layout | PNG, WP and WING place title, top box and list box at the TGT tab's places, measured live from its screen (insets, title height, gaps, the filter box's height and outline, the clear button's size and inset, the background), with no layout spacing of their own; logged and in the panel dump; without the TGT screen the old layout (Seb, 2026-12-21; 0.10.0) |
+| 102 | Clear buttons | CLEAR / PINGS and CLEAR / WAYPOINTS two-line at the TGT clear button's size and place; the WP clear button's changing labels break at the middle space (Seb, 2026-12-21; 0.10.0) |
+| 103 | PNG text | Only "Pings: whole team" / "Pings: wingmen (2)" / "Pings: wingmen (none yet)" beside CLEAR PINGS, and "No active pings." in the list; the other grey lines are gone (Seb, 2026-12-21; 0.10.0) |
+| 104 | Map pick | The ping pick takes the nearest active unit icon with an image and a living unit within 100 px, without the game's raycast condition, so a selected (locked) icon and the highlighted own aircraft count (`MapPickRules`; Seb's bug, 0.10.0) |

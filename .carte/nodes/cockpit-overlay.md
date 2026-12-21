@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [29, 446]
-    hash: sha256:bcd6f31bb5a61c80
+    lines: [29, 478]
+    hash: sha256:3f0c1e66905e4524
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-21T01:10:27Z
+updated: 2026-12-21T01:33:08Z
 author: claude
 ---
 
@@ -39,3 +39,6 @@ On screen the name or code above the icon and the range below; a unit ping shows
 
 ## 0.9.0
 Markers rebuild on `ColourStore.Signature`; commander markers by kind.
+
+## 0.10.0 (phase 12)
+A known unit's ping draws only the label, like `CombatHUD.targetInfo`, centred on the marker, in the HUD side colour, and the arrow off screen; nothing while the player has it locked (the game's lock alone). No frame and no NATO icon of ours on the HUD. Sizes: `HudText.PixelSize` (hmdTextSize or hudTextSize) and `HudText.IconFactor`.

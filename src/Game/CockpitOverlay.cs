@@ -44,6 +44,12 @@ namespace NOPings.Game
             public TextMeshProUGUI Top;
             public Image Frame;
             public PingLookKind Kind;
+            /// <summary>
+            /// A known unit's ping (phase 12): the game's own marker shows the lock look (PingLocks); this overlay draws only
+            /// the label, built like CombatHUD.targetInfo and centred on the marker, and the arrow off screen.
+            /// </summary>
+            public bool LockLabel;
+            public string PlayerName;
             public float NextLook;
             /// <summary>Half the icon's (or frame's) height in the marker's units, to clear it with the labels.</summary>
             public float IconHalf = IconSize / 2;
@@ -124,8 +130,9 @@ namespace NOPings.Game
             if (builtRevision != PingService.Book.Revision || builtWaypoints != signature) Rebuild(now, waypoints, signature);
 
             float scale = Screen.height / 1080f;
-            // The objective label's size, read live, so the game's text-size setting applies at once.
+            // The game's text size for this HUD (phase 12: hmdTextSize or hudTextSize), read live, and its icon scaling.
             float fontSize = HudText.PixelSize / scale;
+            float iconFactor = HudText.IconFactor;
             bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
             List<(ulong, uint)> stale = null;
             foreach (KeyValuePair<(ulong, uint), Marker> kv in markers)
@@ -142,16 +149,27 @@ namespace NOPings.Game
                     m.NextLook = Time.unscaledTime + 1f;
                     if (PingMarks.Of(p, "", "", listStyle: false, hud: true).Layout.Kind != m.Kind) (stale = stale ?? new List<(ulong, uint)>()).Add(kv.Key);
                 }
+                if (m.LockLabel)
+                {
+                    // Lock wins: while the player has the unit locked or selected, only the game's lock shows.
+                    Unit unit = PingPositions.UnitOf(p);
+                    if (unit == null || PingLocks.LockedByPlayer(unit))
+                    {
+                        m.Go.SetActive(false);
+                        continue;
+                    }
+                }
                 GlobalPosition world = PingPositions.World(p);
                 Vector3 local = world.ToLocalPosition();
                 m.Rect.localScale = Vector3.one * scale;
+                m.Shape.rectTransform.localScale = Vector3.one * iconFactor;
                 if (Mathf.Abs(m.Label.fontSize - fontSize) > 0.05f) SizeLabel(m, fontSize, scale);
                 bool offScreen = false;
                 if (m.Vanilla && VanillaPin(local, out Vector2 at, out bool off, out float angle))
                 {
                     m.Rect.anchoredPosition = at;
                     offScreen = off;
-                    m.Shape.enabled = !off;
+                    m.Shape.enabled = !off && !m.LockLabel;
                     m.Arrow.enabled = off;
                     if (off)
                     {
@@ -166,8 +184,9 @@ namespace NOPings.Game
                     EdgePin pin = ScreenEdge.Pin(screen.x, screen.y, screen.z, Screen.width, Screen.height, EdgeMargin * scale);
                     m.Rect.anchoredPosition = new Vector2((float)pin.X, (float)pin.Y);
                     offScreen = !pin.OnScreen;
-                    m.Shape.enabled = true;
+                    m.Shape.enabled = !m.LockLabel;
                     m.Arrow.enabled = !pin.OnScreen;
+                    m.Arrow.rectTransform.localScale = Vector3.one * iconFactor;
                     if (!pin.OnScreen) m.Arrow.rectTransform.localEulerAngles = new Vector3(0, 0, (float)pin.Angle);
                     PlaceLabel(m, false, scale);
                 }
@@ -191,7 +210,9 @@ namespace NOPings.Game
                 m.Arrow.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, Mathf.Max(alpha, 0.6f) * labelAlpha);
                 m.Label.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, labelAlpha);
                 // Phase 11: on screen the name or code above, the range below; off screen and for waypoints one line.
-                bool split = !waypointMarker && !offScreen;
+                // Phase 12: a known unit's label is one block centred on the game's marker, like CombatHUD.targetInfo.
+                bool split = !waypointMarker && !offScreen && !m.LockLabel;
+                if (m.LockLabel && !offScreen && !m.LabelAtTail) m.Label.rectTransform.anchoredPosition = Vector2.zero;
                 if (m.Top != null)
                 {
                     if (m.Top.enabled != split) m.Top.enabled = split;
@@ -207,13 +228,16 @@ namespace NOPings.Game
                 {
                     double metres = Distance.Metres(viewer.x, viewer.z, world.x, world.z);
                     // Rewrite the text only when the shown value changes (100 m steps) or the label moves to the arrow.
-                    int shown = (int)(metres / 100) * 2 + (split ? 1 : 0);
+                    int shown = (int)(metres / 100) * 4 + (split ? 1 : 0) + (offScreen ? 2 : 0);
                     if (shown != m.ShownMetres)
                     {
                         m.ShownMetres = shown;
                         string range = TabUi.DistanceText(metres);
-                        // One line like the game's objective label ("WP1 - 2.1nm", off screen "MBT 7.3nm"), else the range.
-                        m.Label.text = waypointMarker ? m.Name + " - " + range : split ? range : m.Name + " " + range;
+                        // One line like the game's objective label ("WP1 - 2.1nm", off screen "MBT 7.3nm"), else the range;
+                        // a known unit on screen as the game's target label (code, three line breaks, range).
+                        m.Label.text = waypointMarker ? m.Name + " - " + range
+                            : m.LockLabel && !offScreen ? PingLock.LabelText(m.PlayerName, m.Name, range)
+                            : split ? range : m.Name + " " + range;
                     }
                 }
                 else if (m.ShownMetres != -2)
@@ -241,7 +265,8 @@ namespace NOPings.Game
         private static void SizeLabel(Marker m, float fontSize, float scale)
         {
             m.Label.fontSize = fontSize;
-            m.Label.rectTransform.sizeDelta = new Vector2(Mathf.Max(360f, fontSize * 18f), fontSize * 1.5f);
+            // The target label's block holds up to five lines (name, code, three breaks, range).
+            m.Label.rectTransform.sizeDelta = new Vector2(Mathf.Max(360f, fontSize * 18f), fontSize * (m.LockLabel ? 7f : 1.5f));
             if (!m.LabelAtTail) m.Label.rectTransform.anchoredPosition = UnderIcon(m.Label.rectTransform, scale, m.IconHalf);
         }
 
@@ -382,19 +407,25 @@ namespace NOPings.Game
             if (!waypoint) color = mark.LabelColour;
             // A waypoint has the game's waypoint sprite; a ping its mark (phase 11: the ring, or the unit's HUD icon).
             Sprite shapeSprite = !waypoint ? mark.Icon : WaypointMap.WaypointSprite != null ? WaypointMap.WaypointSprite : Ui.Box;
-            float iconSize = IconSize * (waypoint ? 1f : (float)mark.Layout.IconScale);
+            // Phase 12: no bigger NATO icon of our own on the HUD (the game's marker shows the lock look).
+            float iconSize = IconSize;
+            bool lockLabel = !waypoint && mark.Layout.UnitIcon && mark.Unit != null;
+            string playerName = null;
+            if (lockLabel)
+            {
+                // The label in the unit's HUD side colour (Seb: keep red/blue; the wingman colour for a wingman), or the
+                // sender's per Core.PingLock.HudLabelInSenderColour.
+                Color side = WingmanUnits.Contains(mark.Unit) ? WingmanUnits.Colour : mark.Friendly ? GameLook.HudFriendly : GameLook.HudHostile;
+                color = PingLock.HudLabelInSenderColour ? Wingmen.ColourOf(p) : side;
+                if (mark.Unit is Aircraft a && a.Player != null) playerName = GameContext.NameOf(a.Player.SteamID);
+            }
             Image shape = Ui.Image(go.transform, "Shape", shapeSprite, new Vector2(iconSize, iconSize));
             shape.preserveAspect = true;
             Color iconColour = waypoint ? color : mark.IconColour;
             shape.color = iconColour;
+            // Phase 12 (Seb): no frame on the HUD (it drew a black box); the map keeps it.
             Image frame = null;
             float iconHalf = iconSize / 2;
-            if (!waypoint && mark.Frame.HasValue)
-            {
-                frame = Ui.Image(go.transform, "Frame", Ui.Frame, Vector2.one * iconSize * 1.3f);
-                frame.color = mark.Frame.Value;
-                iconHalf = iconSize * 1.3f / 2;
-            }
             Image arrow;
             Transform tail = null;
             if (vanilla != null)
@@ -421,8 +452,8 @@ namespace NOPings.Game
             float scale = Screen.height / 1080f;
             HudText.Apply(label, scale);
             label.color = color;
-            label.rectTransform.sizeDelta = new Vector2(Mathf.Max(360f, label.fontSize * 18f), label.fontSize * 1.5f);
-            label.rectTransform.anchoredPosition = UnderIcon(label.rectTransform, scale, iconHalf);
+            label.rectTransform.sizeDelta = new Vector2(Mathf.Max(360f, label.fontSize * 18f), label.fontSize * (lockLabel ? 7f : 1.5f));
+            label.rectTransform.anchoredPosition = lockLabel ? Vector2.zero : UnderIcon(label.rectTransform, scale, iconHalf);
             string name = waypoint ? Waypoints.Title(p) : mark.Layout.Top;
             label.text = name;
             TextMeshProUGUI top = null;
@@ -440,6 +471,7 @@ namespace NOPings.Game
             {
                 Ping = p, Go = go, Rect = rect, Shape = shape, Arrow = arrow, Label = label, Group = group, Name = name,
                 Vanilla = vanilla != null, Tail = tail, Colour = color, Top = top, Frame = frame, IconHalf = iconHalf,
+                LockLabel = lockLabel, PlayerName = playerName,
                 IconColour = iconColour, FrameColour = mark.Frame ?? Color.clear, Kind = waypoint ? PingLookKind.Ground : mark.Layout.Kind,
             };
         }

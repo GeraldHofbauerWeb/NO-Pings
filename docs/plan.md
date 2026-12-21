@@ -1636,7 +1636,7 @@ Seb's 0.14.2 test, so far:
   exactly that. The map keeps "RNG -", as the game's map lock box does (and as our ping box does now).
 - **(3) The gap after the unit icon:** the TGT row keeps a space between the icon and the name for its "lased" and
   incoming-missile indicators. PNG does not need it: the code goes right behind the icon, which leaves more room for the
-  sender and the timer.
+  sender and the timer. The same in the WP tab ("WP1", "WP2" right behind the icon; Seb).
 - **(4) Order like TGT:** "sender | timer | grid | range": our own information first, grid and range last as in the TGT
   row.
 
@@ -1660,15 +1660,16 @@ Seb's 0.14.2 test, so far:
    no range only without an own aircraft or a known position, as the game. This revises phase 19's single "?".
    Unchanged: the map box's "RNG -" (phase 17, the game's map lock box) and the HUD without a range line for outdated
    contacts (phase 17, Seb).
-3. **PNG: the code right behind the icon:** the main label starts at the icon's right edge plus the TGT row's own gap
-   between its checkbox and its icon (measured in the row), instead of the name placeholder's left edge. Only the PNG
-   rows (WP and WING keep theirs unless Seb asks). The lased / missile indicator space of the TGT row stays unused.
+3. **PNG and WP: the label right behind the icon:** the main label (PNG: the unit's code; WP: "WP1", "WP2", ...) starts at
+   the icon's right edge plus the TGT row's own gap between its checkbox and its icon (measured in the row), instead of
+   the name placeholder's left edge. Seb: neither tab needs the TGT row's lased / incoming-missile indicator space.
+   WING keeps its layout unless Seb asks.
 4. **PNG order:** the right group becomes sender | timer | grid | range (`PingsTab` `Line.Set(sender, time, grid,
    range)` and the column samples in that order). The sender is still cut first ("…"); the code is never cut.
    Outdated: "Seb | 0:41 | ? | 6.0nm".
 5. **Tests:** Core: the visible edge (the smallest of row, viewport and box), re-measuring on a size change, the PNG
    order, the outdated row ("?" and the range to the known position, own side never "?"), the main label's start after
-   the icon.
+   the icon (PNG and WP).
 6. Version 0.14.3.
 
 ## Phases
@@ -1728,8 +1729,8 @@ Seb's 0.14.2 test, so far:
     ground-ping and waypoint labels on the map in the lock box's text style; map waypoints labelled "WP1" without height.
     Built 2026-12-21 as 0.14.1, in-game test open.
 20. PNG rows like the TGT rows (plan above, Seb 2026-12-21, 0.14.2 test): the right group ends at the visible edge; an
-    outdated contact "?" for the grid with its range kept; the code right behind the icon; sender | timer | grid |
-    range.
+    outdated contact "?" for the grid with its range kept; the label right behind the icon (PNG and WP); sender | timer |
+    grid | range.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under

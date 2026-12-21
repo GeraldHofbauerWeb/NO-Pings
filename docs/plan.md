@@ -895,6 +895,46 @@ like a lock.
   - PNG's grey text reduced to one sharing line ("Pings: wingmen (2)");
   - the map pick that ignores the raycast flag (a locked target and the own aircraft can be pinged).
 
+## Phase 13 (plan, Seb 2026-12-21): row info, titles, right edge
+
+Seb's 0.10.0 test (screenshot "ui 2" pending):
+1. the PNG rows end with "Player or You | grid | range | time", and a long name is cut to "Player…" instead of
+   running over the border;
+2. every tab title exactly like "TARGET SELECTION" (it is smaller today);
+3. the range at a row's right end still runs into the right border in PNG and WP (the checkbox is fixed).
+
+### Causes (0.10.0 code)
+
+- **Title:** the copy of the TGT title runs with auto-sizing on (`fontSizeMin = template.fontSize × TitleMinScale`) in
+  a box that is not the TGT title's, so it shrinks.
+- **Right edge:** only the row's name field shortens (`TextOverflowModes.Ellipsis`); the right field
+  (`DistanceLabel | RemainingLabel` in PNG, height and range in WP) has no width limit and no inset for the list's
+  padding and the scrollbar.
+
+### Plan
+
+1. **PNG row:**
+   - the box, the icon, the main label (unit pings: the code, e.g. "MBT"; ground pings: see the open question);
+   - right-aligned: sender | grid | range | time, e.g. "You | Hc76 | 4.7nm | 0:41";
+   - the sender is "You" for one's own; a long name is cut with "…" to a fixed share of the row;
+   - the grid is the game's own grid label for the ping's position (the TGT row's "Hc76" format, from the game's
+     grid code, not a mod one).
+2. **Row columns that cannot overflow:**
+   - the right group is laid out from the right edge inward with fixed widths for grid, range and time (measured for
+     the longest value in the unit system: "15.2nm", "28.3km", "4:59");
+   - the sender takes what is left up to its share and is cut first; the main label is cut next;
+   - the right edge keeps the list's inner padding plus the scrollbar's width whenever the bar is shown;
+   - the same for WP rows (height | range or "done") and WING rows.
+3. **Titles:** every tab title copies the TGT title's text settings exactly: font, material, size, style, spacing,
+   alignment, rect; auto-sizing as the TGT title has it (off, if it is off there). WING's long title switches to
+   "GROUP AND SETTINGS" when it does not fit at the TGT size, instead of shrinking.
+4. **Tests:** Core: the row text and column widths (long names, both unit systems, own as "You", the cut order), the
+   title fit rule; in the game: PNG/WP/WING next to TGT with long player names and long ranges.
+
+### Open for Seb
+
+1. A ground ping's main label (the sender moves to the end): "GND" like the TGT filter's ground label, or "GROUND"?
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -926,6 +966,8 @@ like a lock.
 12. Unit pings in the game's own lock look (plan above, Seb 2026-12-21): no frame; the unit's own marker in the lock
     look in red or blue; labels like the lock's; HUD text and icon settings; the player's own lock wins; the map keeps its frame.
     Built 2026-12-21 as 0.10.0 with the TGT-exact layout, the shorter PNG text and the map pick fix, in-game test open.
+13. Row info, titles, right edge (plan above, Seb 2026-12-21): sender | grid | range | time at a PNG row's end with
+    long names cut; titles exactly like TGT's; no text into the right border. One open question.
 
 ## Decisions
 

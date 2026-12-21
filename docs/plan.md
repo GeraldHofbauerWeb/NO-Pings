@@ -599,9 +599,9 @@ Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen 
 5. **Tests:** the rules (own aircraft no longer gives Follow), decoding an `L` line and dropping it, no follow row,
    the server drops it; the old follow tests go.
 
-### Open for Seb
+### Seb's answer (2026-12-21)
 
-1. A ping with the cursor on the own aircraft: a ground ping at that spot, or nothing?
+1. **A ping on the own aircraft is a ground ping at that spot** (the ground below it), like anywhere else.
 
 ## Phases
 
@@ -620,8 +620,8 @@ Seb: the ping on one's own aircraft that sets a follow waypoint for the wingmen 
 7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-20): built 2026-12-21 as 0.6.0 from the
    game's TGT and HUD pieces found by type and field, with the panel dump for the in-game check (open).
 8. Editing a waypoint (plan above, Seb 2026-12-21): select a row, the height and radius rows show and change it;
-   SET CURRENT and DELETE act on the selection; the radius goes to wingmen in its own line. Answers in, ready to build.
-9. Retire "follow me" (plan above, Seb 2026-12-21): one open question.
+   SET CURRENT and DELETE act on the selection; the radius goes to wingmen in its own line. Built with phase 9 as 0.7.0.
+9. Retire "follow me" (plan above, Seb 2026-12-21): answer in; built with phase 8 as 0.7.0.
 
 ## Decisions
 

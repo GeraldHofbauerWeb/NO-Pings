@@ -342,7 +342,10 @@ namespace NOPings.Game
 
         private static readonly HashSet<string> swapLogged = new HashSet<string>();
 
-        /// <summary>`isinst Aircraft; brfalse` to PassesGearFilter, `isinst PilotDismounted; brtrue/brfalse` to HiddenPilot.</summary>
+        /// <summary>
+        /// `isinst Aircraft; brfalse` to PassesGearFilter, `isinst PilotDismounted; brtrue/brfalse` to HiddenPilot. The physical
+        /// HUD's LateUpdate has each test twice (tracked contacts, own side), the map's UpdateIcon the pilot test once.
+        /// </summary>
         private static IEnumerable<HarmonyLib.CodeInstruction> SwapTypeTests(IEnumerable<HarmonyLib.CodeInstruction> instructions, string where, bool allowAircraft)
         {
             List<HarmonyLib.CodeInstruction> list = instructions.ToList();
@@ -362,7 +365,10 @@ namespace NOPings.Game
                     list[i].operand = passes;
                     aircraft++;
                 }
-                else if (t == typeof(PilotDismounted) && pilots == 0)
+                // The physical HUD tests twice, in the loop over tracked contacts and in the one over the own side's units,
+                // both "pilot icons off: skip" (`brtrue`); the map once (`brfalse` over its pilot block).
+                else if (t == typeof(PilotDismounted) &&
+                         (allowAircraft ? next == System.Reflection.Emit.OpCodes.Brtrue || next == System.Reflection.Emit.OpCodes.Brtrue_S : pilots == 0))
                 {
                     list[i].opcode = System.Reflection.Emit.OpCodes.Call;
                     list[i].operand = pilot;
@@ -371,7 +377,8 @@ namespace NOPings.Game
             }
             if (swapLogged.Add(where))
                 Plugin.Log.LogInfo("Pinged units visible on the " + where + ": " + (allowAircraft ? aircraft + " gear/landing test(s), " : "") + pilots +
-                                   " pilot test(s) swapped" + ((allowAircraft ? aircraft == 1 : true) && pilots == 1 ? "." : " (expected one each; the game's hiding may win)."));
+                                   " pilot test(s) swapped" + ((allowAircraft ? aircraft == 2 && pilots == 2 : pilots == 1)
+                                       ? "." : allowAircraft ? " (expected 2 and 2, 0.35 IL; the game's hiding may win)." : " (expected 1, 0.35 IL; the game's hiding may win)."));
             return list;
         }
 

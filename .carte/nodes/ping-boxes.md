@@ -5,11 +5,11 @@ summary: "Copies of the game's map lock box (DynamicMap.targetMarker) for unit p
 anchors:
   - path: src/Game/PingBoxes.cs
     symbol: PingBoxes
-    lines: [22, 194]
-    hash: sha256:7206e1fe70d17fdb
+    lines: [22, 211]
+    hash: sha256:35c60a8256168fa9
     quote: internal static class PingBoxes
 tags: [client, phase-16]
-updated: 2026-12-21T14:52:29Z
+updated: 2026-12-21T15:26:30Z
 author: claude
 ---
 
@@ -22,3 +22,6 @@ author: claude
 
 ## 0.14.0
 `LockBoxState(box)`: the game box's texts shown (`infoName` on) and masked (`infoRange` off).
+
+## 0.14.1 (phase 19)
+`MakeTexts(map, name, kind)`: the lock box copy without its square and top line, for ground pings and waypoints; `Box.Kind`.

@@ -5,11 +5,11 @@ summary: 'The "PNG" tab (PingsTab) on the left button 4: the active pings like t
 anchors:
   - path: src/Game/PingsTab.cs
     symbol: PingsTab
-    lines: [23, 270]
-    hash: sha256:f287892e73d31788
+    lines: [24, 276]
+    hash: sha256:560f44509f371f54
     quote: internal static class PingsTab
 tags: [client]
-updated: 2026-12-21T14:52:29Z
+updated: 2026-12-21T15:26:30Z
 author: claude
 ---
 
@@ -57,3 +57,6 @@ The top box holds, under CLEAR PINGS and the sharing line, "Pings to WHOLE TEAM"
 
 ## 0.14.0 (phase 18)
 Top box: PING ENTIRE TEAM, PING SOUNDS (full width, no captions), Lifetime, Per player, then CLEAR PINGS with its line at the bottom.
+
+## 0.14.1 (phase 19)
+A unit ping of another side whose position fails the 100 m test shows "?" in the grid column and no range (`GameRange.Accurate(p, 100)`, `GameRange.OwnSide`).

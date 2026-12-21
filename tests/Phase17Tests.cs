@@ -60,21 +60,14 @@ public class OutdatedRangeTests
     }
 
     [Fact]
-    public void TheList_ShowsADash()
-    {
-        Assert.Equal("-", PingRange.List(false, "4.7nm"));
-        Assert.Equal("4.7nm", PingRange.List(true, "4.7nm"));
-        Assert.Equal("", PingRange.List(true, null));
-    }
-
-    [Fact]
     public void TheRange_ComesBackWithTheContact()
     {
         // The test is asked at every update: outdated, then accurate again.
         bool accurate = false;
-        Assert.Equal("-", PingRange.List(accurate, "4.7nm"));
+        Assert.Equal("RNG -", PingRange.Map(accurate, "4.7nm"));
+        Assert.Null(PingRange.Hud(accurate, "4.7nm"));
         accurate = true;
-        Assert.Equal("4.6nm", PingRange.List(accurate, "4.6nm"));
         Assert.Equal("RNG 4.6nm", PingRange.Map(accurate, "4.6nm"));
+        Assert.Equal("4.6nm", PingRange.Hud(accurate, "4.6nm"));
     }
 }

@@ -43,6 +43,8 @@ namespace NOPings.Game
             public Text Label;
             public TextMeshProUGUI TmpLabel;
             public string Text;
+            /// <summary>Phase 19: the label as a copy of the lock box's name text (PingBoxes.MakeTexts), null without the prefab.</summary>
+            public PingBoxes.Box Texts;
         }
 
         private static GameObject root;
@@ -93,9 +95,11 @@ namespace NOPings.Game
                 if (!markers.TryGetValue((p.Sender, p.Id), out Marker m)) continue;
                 bool visible = !Waypoints.Route.IsHidden(p);
                 if (m.Go.activeSelf != visible) m.Go.SetActive(visible);
+                if (m.Texts != null && m.Texts.Go == null) m.Texts = null;
                 if (!visible)
                 {
                     if (m.Line != null && m.Line.activeSelf) m.Line.SetActive(false);
+                    if (m.Texts != null && m.Texts.Go.activeSelf) m.Texts.Go.SetActive(false);
                     continue;
                 }
                 GlobalPosition at = PingPositions.Map(p);
@@ -107,7 +111,7 @@ namespace NOPings.Game
                 // Seb (2026-12-20): the lines can be switched off on the WP tab; the markers stay.
                 bool line = hasPrevious && Plugin.RouteLines.Value;
                 if (m.Line != null && m.Line.activeSelf != line) m.Line.SetActive(line);
-                Style(m, p, currents.Contains((p.Sender, p.Id)), Waypoints.Route.IsDone(p), maximized);
+                Style(m, p, currents.Contains((p.Sender, p.Id)), Waypoints.Route.IsDone(p), maximized, at);
             }
         }
 
@@ -137,7 +141,7 @@ namespace NOPings.Game
             m.Go.transform.rotation = Quaternion.identity;
         }
 
-        private static void Style(Marker m, Ping p, bool current, bool done, bool maximized)
+        private static void Style(Marker m, Ping p, bool current, bool done, bool maximized, GlobalPosition at)
         {
             Color c = Wingmen.ColourOf(p.Sender);
             if (done)
@@ -152,10 +156,24 @@ namespace NOPings.Game
                 foreach (Graphic g in m.LineGraphics)
                     if (g != null) g.color = new Color(c.r, c.g, c.b, c.a * 0.8f);
             if (current && !done) m.Go.transform.localScale *= CurrentScale;
-            string text = Waypoints.Title(p);
-            string height = Waypoints.HeightText(p);
-            if (height.Length > 0) text += " " + height;
-            if (done) text += " (done)";
+            // Phase 19 (Seb): the title only ("WP1"), " (done)" kept; the height is on the WP tab.
+            string text = MapTextSpec.WaypointLabel(Waypoints.Title(p), done);
+            if (m.Texts == null && boundMap != null && PingBoxes.Ready(boundMap))
+                m.Texts = PingBoxes.MakeTexts(boundMap, "NO-Pings WP texts " + p.Sender + "/" + p.Id, MapTextKind.Waypoint);
+            if (m.Texts != null)
+            {
+                // Phase 19 (Seb: one text style): the lock box's name text, at its offset, scaled like the lock box.
+                if (m.Label != null && m.Label.enabled) m.Label.enabled = false;
+                if (m.TmpLabel != null && m.TmpLabel.enabled) m.TmpLabel.enabled = false;
+                if (m.Texts.Go.activeSelf != maximized) m.Texts.Go.SetActive(maximized);
+                if (!maximized) return;
+                PingBoxes.Place(m.Texts, null, at, boundMap, true);
+                if (m.Texts.Name.text != text) m.Texts.Name.text = text;
+                if (!m.Texts.Name.enabled) m.Texts.Name.enabled = true;
+                m.Texts.Name.color = c;
+                m.Texts.Name.fontStyle = MapTextSpec.WaypointBold(current, done) ? FontStyle.Bold : FontStyle.Normal;
+                return;
+            }
             if (m.Text != text)
             {
                 m.Text = text;
@@ -175,6 +193,8 @@ namespace NOPings.Game
 
         private static void Bind(DynamicMap map)
         {
+            // The lock-box copies live in the info layer, outside root (phase 16/19): they go with their markers.
+            foreach (Marker m in markers.Values) Destroy(m);
             if (root != null) Object.Destroy(root);
             markers.Clear();
             boundMap = map;
@@ -246,6 +266,7 @@ namespace NOPings.Game
         {
             if (m.Go != null) Object.Destroy(m.Go);
             if (m.Line != null) Object.Destroy(m.Line);
+            if (m.Texts != null && m.Texts.Go != null) Object.Destroy(m.Texts.Go);
         }
 
         private static Marker Create(Ping p)

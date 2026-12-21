@@ -5,21 +5,21 @@ summary: "Core rules of 0.10.1: the PNG row text, the column samples, the right-
 anchors:
   - path: src/Core/RowColumns.cs
     symbol: RowColumns
-    lines: [119, 189]
+    lines: [136, 206]
     hash: sha256:e2351ec986434f79
     quote: public static class RowColumns
   - path: src/Core/RowColumns.cs
     symbol: PingRowText
-    lines: [13, 24]
-    hash: sha256:1ab42bd845041fe2
+    lines: [13, 41]
+    hash: sha256:b721f7541a30aa05
     quote: public static class PingRowText
   - path: src/Core/RowColumns.cs
     symbol: PanelTitle
-    lines: [195, 202]
+    lines: [212, 219]
     hash: sha256:28b1e63dd1fea4f1
     quote: public static class PanelTitle
 tags: [core, phase-13]
-updated: 2026-12-21T03:39:54Z
+updated: 2026-12-21T15:26:30Z
 author: claude
 ---
 
@@ -31,3 +31,6 @@ author: claude
 
 ## 0.11.1
 `RowSpace.MainFixed`: the main label keeps its width; the sender takes what is left, at least `SenderMin` ("…"), else nothing. `PingRowText.MainLabel` (renamed from `Main`).
+
+## 0.14.1 (phase 19)
+`PingRowText.Columns(unknown, grid, range)`, `UnknownPosition(unitPing, ownSide, accurate100)`, `RowAccuracyMetres` 100 (the TGT row's "?").

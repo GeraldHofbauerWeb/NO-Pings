@@ -1585,6 +1585,48 @@ WP tab; the range on the HUD stays as it is.
      route lines.
   3. **Tests:** Core: the map label text per state (open, current, done) without the height.
 
+### Built (0.14.1, 2026-12-21)
+
+- **The game's hiding rules (0.35 IL):**
+  - Legacy HUD, `HUDUnitMarker.UpdateHidden(gearExtended)` (on `Aircraft.onSetGear` and `onShowTypesChanged`): with the
+    gear down `hidden = !alwaysMaximized` (aircraft only stay); with the gear up a `PilotDismounted` is hidden while
+    `MapOptions.showPilotIcons` is off. Hidden: `image.enabled = false`, and `UpdatePosition` returns at once.
+  - Physical HUD, `PhysicalHUDMarkerManager.LateUpdate`: over the tracked units, `(gearDeployed || landingMode)` skips
+    every unit that fails `isinst Aircraft`, and `!showPilotIcons` skips every `isinst PilotDismounted`; a skipped unit
+    gets no `MarkerInput` at all.
+  - Map: one rule only, the pilot icons. `UnitMapIcon.UpdateIcon` (run for every icon by `DynamicMap.UpdateIcons`,
+    active or not, a fifth per frame) switches a `PilotDismounted`'s GameObject off while `showPilotIcons` is off (and
+    back on when it is on); `SetIcon` and `MapOptions.ToggleShowPilotIcons` do the same. The other options behind
+    `ShowTypeChanged` (objectives, target info, jamming) hide no unit icons; there is no gear rule on the map, and
+    airbase icons are not units.
+- **Forced visible** (`Core.PingVisibilityRules`; the unit pinged, the ping drawn = not unticked, the unit known; the
+  same set as the ping colour):
+  - Legacy HUD: a postfix on `UpdateHidden` clears `hidden` for a pinged unit and puts its own sprite back; each frame a
+    pinged unit's marker still hidden gets `UpdateHidden(gearDeployed)` run again, and one whose ping ended or was
+    unticked gets it run again too, so the game's state returns at once.
+  - Physical HUD: a transpiler swaps `LateUpdate`'s `isinst Aircraft` for `PingLocks.PassesGearFilter` (aircraft or
+    pinged) and its `isinst PilotDismounted` for `PingLocks.HiddenPilot` (a pilot not pinged), so a pinged unit's marker
+    is built the game's way; the swap counts are logged.
+  - Map: the same swap on `UpdateIcon`'s pilot test, and a postfix that switches a pinged pilot's icon back on (hidden
+    before by `SetIcon` or the toggle); when the ping ends the game's next `UpdateIcon` hides it again.
+- **Never a label without its icon:** a known unit's HUD label goes with the game's marker; where the game draws none
+  on screen, our own icon of the unit (in the ping colour) shows at the ping's point. On the map our box or our icon
+  is always under the texts; an unticked ping now hides its info-layer copies too.
+- **PNG "?"** (`PingRowText.Columns`, `UnknownPosition`): a unit ping of another side failing
+  `IsTargetPositionAccurate(unit, 100)` shows "?" in the grid's place and no range (sender and time stay); back once
+  accurate (the list's 0.5 s refresh). Phase 17's "-" is gone; the HUD, map, colour and "?" icon keep 20 m.
+- **One text style on the map** (`Core.MapTextSpec`, `PingBoxes.MakeTexts`):
+  - ground pings: the sender and range as copies of the lock box's `infoName` / `infoRange` (no square, no top line);
+  - waypoints: the title as a copy of `infoName`;
+  - both placed in the info layer at the mark's point and scaled like `TargetMarker.Update`, so the texts keep the
+    lock box's offsets from the centre;
+  - colours, the bold current waypoint, the masking and no minimap labels are unchanged; our dark outline is gone;
+    without the prefab the old labels stay.
+  - The objective-marker copies NO-Pings draws for waypoints keep their icons; the mission's own objective markers are
+    not touched.
+- **Map waypoint labels:** the title only ("WP1", "WP2 Seb"), " (done)" kept; the HUD labels and the WP rows unchanged.
+- **Not touched:** the tab row text sizing (open point 0, Gerry's).
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1640,6 +1682,7 @@ WP tab; the range on the HUD stays as it is.
     HUDs and the map despite the game's hiding (gear down, landing mode, pilot icons, map filters); the game's rules
     again when the ping ends; never our label without its icon; the PNG row of an outdated contact a single "?" as in TGT;
     ground-ping and waypoint labels on the map in the lock box's text style; map waypoints labelled "WP1" without height.
+    Built 2026-12-21 as 0.14.1, in-game test open.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT
@@ -1776,7 +1819,7 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 123 | Box texts | The copy's `infoName` (the code) and `infoRange` ("RNG " + the game's 3D range); no player, SPD, ALT, HDG; only with "show target info" on the maximized map (Seb, 2026-12-21; 0.12.0) |
 | 124 | Lock wins on the map | While the unit has the game's lock box our box and texts hide (Seb, 2026-12-21; 0.12.0) |
 | 125 | Map masking | A ping's mark within 80 units of a newer ping's mark or any game lock box is masked: half strength, the name dimmed, no RNG (a ground ping: no range); replaces the map's 2e rule; the HUD keeps it (Seb, 2026-12-21; 0.12.0) |
-| 126 | Outdated pings without a range | The viewer side's `IsTargetPositionAccurate(unit, 20)` at every label update: map "RNG -", HUD no range (the lines in place), PNG "-"; back once accurate (Seb, 2026-12-21; 0.13.0) |
+| 126 | Outdated pings without a range (the PNG "-" superseded by 138) | The viewer side's `IsTargetPositionAccurate(unit, 20)` at every label update: map "RNG -", HUD no range (the lines in place), PNG "-"; back once accurate (Seb, 2026-12-21; 0.13.0) |
 | 127 | No flash | The fresh-ping flash is removed; the ping colour from the first frame; supersedes 112 (Seb, 2026-12-21; 0.13.0) |
 | 128 | Top line (the "none while locked" part superseded by 133) | "TGT" over an enemy unit ping's code, "PNG" over a friendly's, none on ground pings; the game's lock text layout kept on the HUD (a balancing line below), a copy of `infoName` one line up on the map; masked and dimmed with the code; none while locked (Seb, 2026-12-21; 0.13.0) |
 | 129 | Box-only map pings | The unit's map icon keeps the game's colours (selected > wingman > outdated > side); only the ping box and its texts take the ping colour (Seb, 2026-12-21; 0.13.0) |
@@ -1787,3 +1830,7 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 134 | Waypoints 1 to 10 | At most 10 own waypoints; the first free number searching from the last placed one (WP5 unticked: the next is WP5); all taken: the oldest goes and its number is reused; none left: WP1; the server keeps 50 (Seb, 2026-12-21; 0.14.0) |
 | 135 | Route by placement | The route (current, NEXT, SET CURRENT, reach, list, route lines) follows placement order; the number is only the label (Seb, 2026-12-21; 0.14.0) |
 | 136 | NO-Commander scope | NO-Commander scope (Seb 2026-12-21): no waypoints; commander-to-player pings only; player pings stay between players; the integration is refined after the main UI. |
+| 137 | Pinged units always visible | While a unit ping is shown, the unit's icon shows on both HUDs and the map despite the game's hiding (legacy `UpdateHidden` postfix, physical and map transpilers on the gear / landing-mode and pilot-icon tests); the game's rules again at once when it ends or is unticked; never our label without an icon (Seb, 2026-12-21; 0.14.1) |
+| 138 | PNG "?" | A unit ping of another side whose position fails `IsTargetPositionAccurate(unit, 100)` (the TGT row's test) shows one "?" instead of grid and range; replaces 0.13.0's "-" (Seb, 2026-12-21; 0.14.1) |
+| 139 | One map text style | Ground-ping and waypoint labels are copies of the lock box's `infoName` / `infoRange` (font, size, style, offsets), scaled like `TargetMarker.Update`; no outline of ours; the old labels without the prefab (Seb, 2026-12-21; 0.14.1) |
+| 140 | Map waypoint labels | The title only ("WP1"), " (done)" kept for now; the HUD and the WP rows keep the height (Seb, 2026-12-21; 0.14.1) |

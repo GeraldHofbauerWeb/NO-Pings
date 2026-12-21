@@ -5,11 +5,11 @@ summary: "Draws the active pings on the maximized map: markers under DynamicMap.
 anchors:
   - path: src/Game/MapLayer.cs
     symbol: MapLayer
-    lines: [36, 467]
-    hash: sha256:aaa3b79f0975354b
+    lines: [36, 503]
+    hash: sha256:663bcd06249f9aff
     quote: internal static class MapLayer
 tags: [client]
-updated: 2026-12-21T14:52:29Z
+updated: 2026-12-21T15:26:30Z
 author: claude
 ---
 
@@ -52,3 +52,6 @@ No flash and no map icon repaint (the icon keeps the game's colours). The box's 
 
 ## 0.14.0 (phase 18)
 While the game's lock box is on the unit our box stays placed like it with square, name and range off; the top line shows above the game's name per `PingBoxes.LockBoxState` (`LockedTopLine`).
+
+## 0.14.1 (phase 19)
+Ground pings: the sender and range as `PingBoxes.MakeTexts` copies placed like the lock box; masked like the boxes. An unticked ping hides its info-layer copies; rebinding destroys them.

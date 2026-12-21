@@ -19,7 +19,8 @@ namespace NOPings.Game
     // removes it for everyone, someone else's hides it here until it expires (Core.PingVisibility); a row click centres
     // the map on it (DynamicMap.SetMapTarget). Phase 17/18 (Seb): the top box holds PING ENTIRE TEAM and PING SOUNDS
     // (full-name buttons, no captions), Lifetime and Per player, and CLEAR PINGS with its line at the bottom; the other
-    // settings stay on WING. An outdated contact's range column reads "-".
+    // settings stay on WING. A unit ping whose position the side does not know to 100 m shows "?" instead of grid and
+    // range, like the TGT row (phase 19).
     internal static class PingsTab
     {
         private const string ShortName = "PNG";
@@ -128,7 +129,7 @@ namespace NOPings.Game
             List<PingRow> list = PingList.Rows(PingService.Book, PingService.Now, PingService.Self,
                 p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); }, GameContext.NameOf,
                 haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, PingService.Shows, TabUi.DistanceText,
-                GameRange.ListText);
+                GameRange.Text);
             while (rows.Count < list.Count) rows.Add(PingRowUi(pingList.Content, rows.Count));
             var lines = new List<RowLine>();
             for (int i = 0; i < rows.Count; i++)
@@ -153,7 +154,12 @@ namespace NOPings.Game
                 // Phase 13 (Seb): the unit's code (a ground ping has none), then "You | Hc76 | 4.7nm | 0:41" at the end.
                 r.Ui.Name.text = PingRowText.MainLabel(mark.Layout);
                 r.Ui.Name.color = mark.LabelColour;
-                r.Ui.Line.Set(row.Sender, TabUi.GridText(PingPositions.Map(row.Ping)), row.DistanceLabel, row.RemainingLabel);
+                // Phase 19 (Seb): like the TGT row, one "?" instead of grid and range while the side does not know the unit's
+                // position to 100 m (own-side units never); grid and range back when it does.
+                bool unknown = PingRowText.UnknownPosition(row.Ping.Kind == PingKind.Target, GameRange.OwnSide(row.Ping),
+                    GameRange.Accurate(row.Ping, PingRowText.RowAccuracyMetres));
+                (string grid, string range) = PingRowText.Columns(unknown, TabUi.GridText(PingPositions.Map(row.Ping)), row.DistanceLabel);
+                r.Ui.Line.Set(row.Sender, grid, range, row.RemainingLabel);
                 r.Ui.Line.SetColour(mark.LabelColour);
                 r.Ui.SetBox(!PingService.Hidden.IsHidden(row.Ping));
                 lines.Add(r.Ui.Line);

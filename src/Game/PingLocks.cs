@@ -37,14 +37,16 @@ namespace NOPings.Game
     //   own (IsTargetPositionAccurate(unit, 20), buildings, scenery and containers never).
     internal static class PingLocks
     {
-        private static AccessTools.FieldRef<HUDUnitMarker, bool> maximized, flashing;
+        private static AccessTools.FieldRef<HUDUnitMarker, bool> maximized, flashing, hiddenField;
         private static AccessTools.FieldRef<HUDUnitMarker, float> customScale, distanceScale, opacity;
         private static AccessTools.FieldRef<HUDUnitMarker, Sprite> icon;
         private static AccessTools.FieldRef<HUDUnitMarker, Color> markerColour;
         private static AccessTools.FieldRef<HUDUnitMarker, Transform> markerTransform;
         private static AccessTools.FieldRef<CombatHUD, List<Unit>> targetList;
         private static AccessTools.FieldRef<CombatHUD, Dictionary<Unit, HUDUnitMarker>> markerLookup;
-        private static MethodInfo updateColor;
+        private static MethodInfo updateColor, updateHidden;
+        /// <summary>Phase 19: legacy markers kept visible against the game's hiding while their unit is pinged.</summary>
+        private static readonly HashSet<HUDUnitMarker> forced = new HashSet<HUDUnitMarker>();
         private static bool ready, failed, warned;
 
         /// <summary>The drawn unit pings of this frame by unit: the newest one of each (its flash counts).</summary>
@@ -77,6 +79,8 @@ namespace NOPings.Game
                 targetList = AccessTools.FieldRefAccess<CombatHUD, List<Unit>>("targetList");
                 markerLookup = AccessTools.FieldRefAccess<CombatHUD, Dictionary<Unit, HUDUnitMarker>>("markerLookup");
                 updateColor = AccessTools.Method(typeof(HUDUnitMarker), "UpdateColor");
+                hiddenField = AccessTools.FieldRefAccess<HUDUnitMarker, bool>("hidden");
+                updateHidden = AccessTools.Method(typeof(HUDUnitMarker), "UpdateHidden");
                 ready = updateColor != null;
                 if (!ready) throw new MissingMethodException("HUDUnitMarker.UpdateColor");
                 Plugin.Log.LogInfo("HUD marker colours: pings, outdated contacts and the flash on the game's own markers, both HUDs.");
@@ -196,6 +200,7 @@ namespace NOPings.Game
                 painted.Clear();
                 outdated.Clear();
                 questioned.Clear();
+                forced.Clear();
                 return;
             }
             try
@@ -203,6 +208,7 @@ namespace NOPings.Game
                 Dictionary<Unit, HUDUnitMarker> markers = markerLookup(hud);
                 if (markers == null) return;
                 Refresh();
+                KeepVisible(hud, markers);
                 // The lock's size for pinged markers; the game's own again when the ping ends or the player locks it.
                 foreach (HUDUnitMarker m in sized.ToList())
                 {
@@ -244,6 +250,129 @@ namespace NOPings.Game
             {
                 Warn(e);
             }
+        }
+
+        /// <summary>
+        /// Phase 19 (Seb): a pinged unit's legacy marker is never hidden by the game (HUDUnitMarker.UpdateHidden: the gear
+        /// down hides every non-aircraft, pilot icons off hide downed pilots; hidden = image off and no positioning). The
+        /// postfix below clears `hidden` for a pinged unit; here a marker hidden before its ping gets the game's
+        /// UpdateHidden run again (the postfix then keeps it visible), and one whose ping ended gets it run again too, so
+        /// the game's rule applies at once.
+        /// </summary>
+        private static void KeepVisible(CombatHUD hud, Dictionary<Unit, HUDUnitMarker> markers)
+        {
+            if (hiddenField == null || updateHidden == null) return;
+            bool gear = hud.aircraft != null && hud.aircraft.gearDeployed;
+            var now = new HashSet<HUDUnitMarker>();
+            foreach (Unit u in pinged.Keys)
+            {
+                if (!markers.TryGetValue(u, out HUDUnitMarker m) || m == null || m.image == null) continue;
+                now.Add(m);
+                if (hiddenField(m)) updateHidden.Invoke(m, new object[] { gear });
+            }
+            foreach (HUDUnitMarker m in forced)
+                if (PingVisibilityRules.Restore(true, now.Contains(m)) && m != null && m.image != null && m.unit != null)
+                    updateHidden.Invoke(m, new object[] { gear });
+            forced.Clear();
+            forced.UnionWith(now);
+        }
+
+        [HarmonyPatch(typeof(HUDUnitMarker), "UpdateHidden")]
+        internal static class ForceVisible
+        {
+            /// <summary>The game hid a marker (gear down, pilot icons off): not while its unit is pinged.</summary>
+            private static void Postfix(HUDUnitMarker __instance)
+            {
+                try
+                {
+                    if (hiddenField == null || !hiddenField(__instance) || !IsPinged(__instance.unit)) return;
+                    hiddenField(__instance) = false;
+                    // The game's own not-hidden branch: its own sprite; UpdatePosition switches the image on again.
+                    Sprite own = icon != null ? icon(__instance) : null;
+                    if (own != null && __instance.image != null) __instance.image.sprite = own;
+                }
+                catch (Exception e)
+                {
+                    Warn(e);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Phase 19, the physical HUD and the map: the game's "gear down / landing mode: aircraft only" filter lets a pinged
+        /// unit through (PhysicalHUDMarkerManager.LateUpdate's `isinst Aircraft`).
+        /// </summary>
+        internal static bool PassesGearFilter(Unit unit) => unit is Aircraft || IsPinged(unit);
+
+        /// <summary>The game's "pilot icons off" test, except for a pinged pilot (LateUpdate's and UnitMapIcon.UpdateIcon's `isinst PilotDismounted`).</summary>
+        internal static bool HiddenPilot(Unit unit) => unit is PilotDismounted && !IsPinged(unit);
+
+        /// <summary>
+        /// The physical HUD builds no marker for a non-aircraft while the gear is down or in landing mode, nor for a downed
+        /// pilot with pilot icons off (0.35 IL). Those two type tests are swapped for the same tests that let a pinged unit
+        /// through, so its marker is built the game's way (tracking, outdated, colours, lock).
+        /// </summary>
+        [HarmonyPatch(typeof(PhysicalHUDMarkerManager), "LateUpdate")]
+        internal static class PhysicalFilter
+        {
+            private static IEnumerable<HarmonyLib.CodeInstruction> Transpiler(IEnumerable<HarmonyLib.CodeInstruction> instructions) =>
+                SwapTypeTests(instructions, "physical HUD", allowAircraft: true);
+        }
+
+        [HarmonyPatch(typeof(UnitMapIcon), nameof(UnitMapIcon.UpdateIcon))]
+        internal static class MapPilotFilter
+        {
+            /// <summary>The map hides a downed pilot's icon while pilot icons are off; not a pinged one.</summary>
+            private static IEnumerable<HarmonyLib.CodeInstruction> Transpiler(IEnumerable<HarmonyLib.CodeInstruction> instructions) =>
+                SwapTypeTests(instructions, "map", allowAircraft: false);
+
+            /// <summary>A pinged pilot's icon hidden before (UnitMapIcon.SetIcon, ToggleShowPilotIcons) comes back.</summary>
+            private static void Postfix(UnitMapIcon __instance)
+            {
+                try
+                {
+                    if (__instance != null && !__instance.gameObject.activeSelf && IsPinged(__instance.unit)) __instance.gameObject.SetActive(true);
+                }
+                catch (Exception e)
+                {
+                    Warn(e);
+                }
+            }
+        }
+
+        private static readonly HashSet<string> swapLogged = new HashSet<string>();
+
+        /// <summary>`isinst Aircraft; brfalse` to PassesGearFilter, `isinst PilotDismounted; brtrue/brfalse` to HiddenPilot.</summary>
+        private static IEnumerable<HarmonyLib.CodeInstruction> SwapTypeTests(IEnumerable<HarmonyLib.CodeInstruction> instructions, string where, bool allowAircraft)
+        {
+            List<HarmonyLib.CodeInstruction> list = instructions.ToList();
+            MethodInfo passes = AccessTools.Method(typeof(PingLocks), nameof(PassesGearFilter));
+            MethodInfo pilot = AccessTools.Method(typeof(PingLocks), nameof(HiddenPilot));
+            int aircraft = 0, pilots = 0;
+            for (int i = 0; i + 1 < list.Count; i++)
+            {
+                if (list[i].opcode != System.Reflection.Emit.OpCodes.Isinst || !(list[i].operand is Type t)) continue;
+                System.Reflection.Emit.OpCode next = list[i + 1].opcode;
+                bool branch = next == System.Reflection.Emit.OpCodes.Brfalse || next == System.Reflection.Emit.OpCodes.Brfalse_S ||
+                              next == System.Reflection.Emit.OpCodes.Brtrue || next == System.Reflection.Emit.OpCodes.Brtrue_S;
+                if (!branch) continue;
+                if (allowAircraft && t == typeof(Aircraft) && (next == System.Reflection.Emit.OpCodes.Brfalse || next == System.Reflection.Emit.OpCodes.Brfalse_S))
+                {
+                    list[i].opcode = System.Reflection.Emit.OpCodes.Call;
+                    list[i].operand = passes;
+                    aircraft++;
+                }
+                else if (t == typeof(PilotDismounted) && pilots == 0)
+                {
+                    list[i].opcode = System.Reflection.Emit.OpCodes.Call;
+                    list[i].operand = pilot;
+                    pilots++;
+                }
+            }
+            if (swapLogged.Add(where))
+                Plugin.Log.LogInfo("Pinged units visible on the " + where + ": " + (allowAircraft ? aircraft + " gear/landing test(s), " : "") + pilots +
+                                   " pilot test(s) swapped" + ((allowAircraft ? aircraft == 1 : true) && pilots == 1 ? "." : " (expected one each; the game's hiding may win)."));
+            return list;
         }
 
         /// <summary>One marker by the colour order; adds it to <paramref name="now"/> when NO-Pings painted it.</summary>

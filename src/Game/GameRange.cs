@@ -35,19 +35,26 @@ namespace NOPings.Game
         /// and the map's lock box (TargetMarker.Update: "RNG -"); buildings, scenery and containers, own-side and
         /// sideless units always count as accurate. Asked at every label update, so the range is back with the contact.
         /// </summary>
-        internal static bool Accurate(Ping p)
+        /// <param name="metres">The game's threshold: 20 m (the map's lock box, the HUD, the outdated colour), or 100 m for the
+        /// PNG row (phase 19, the TGT row's own: TargetListSelector_UnitItem.ShouldShowGrid).</param>
+        internal static bool Accurate(Ping p, float metres = StaleFade.OutdatedMetres)
         {
             if (p == null || p.Kind != PingKind.Target) return true;
             Unit unit = PingPositions.UnitOf(p);
             if (unit == null || unit is Building || unit is Scenery || unit is Container) return true;
             FactionHQ hq = GameContext.LocalHQ;
             if (hq == null || unit.NetworkHQ == null || unit.NetworkHQ == hq) return true;
-            try { return hq.IsTargetPositionAccurate(unit, StaleFade.OutdatedMetres); }
+            try { return hq.IsTargetPositionAccurate(unit, metres); }
             catch { return true; }
         }
 
-        /// <summary>The PNG row's range: the reading, "-" for an outdated contact (Core.PingRange.List).</summary>
-        internal static string ListText(Ping p) => PingRange.List(Accurate(p), Text(p));
+        /// <summary>A unit ping on a unit of the viewer's own side (the TGT row always shows its grid).</summary>
+        internal static bool OwnSide(Ping p)
+        {
+            Unit unit = p != null && p.Kind == PingKind.Target ? PingPositions.UnitOf(p) : null;
+            FactionHQ hq = GameContext.LocalHQ;
+            return unit != null && hq != null && unit.NetworkHQ == hq;
+        }
 
         /// <summary>The game's reading of that distance ("4.7nm", "850m"), or "" without an own aircraft.</summary>
         internal static string Text(Ping p)

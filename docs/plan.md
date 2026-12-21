@@ -1487,6 +1487,44 @@ Seb, after 0.13.0:
   - nothing assumed unique or increasing numbers, so neither needed a change.
 - **Not touched:** the tab row text sizing (open point 0, Gerry's).
 
+## Phase 19 (plan, Seb 2026-12-21): a pinged unit is always fully visible while the ping lasts
+
+Seb: in some situations the game hides unit icons (for example most units while the landing gear is down, or by a
+client setting). A pinged ground unit whose icon the game hides is only half visible today: our text and range show,
+the icon does not. While something is pinged it must always be fully visible; when the ping ends, it disappears again
+and the game's settings apply.
+
+### What the game does (0.35 IL)
+
+- **Legacy HUD:** `HUDUnitMarker.UpdateHidden(gearExtended)`, called on `Aircraft.onSetGear` and on
+  `OnMapShowTypesChanged`: with the gear down a marker is `hidden` unless `alwaysMaximized` (set in its constructor for
+  aircraft only); with the gear up a downed pilot (`PilotDismounted`) is hidden when `MapOptions.showPilotIcons` is off.
+  Hidden means only `image.enabled = false`, which is why our label stays and the icon goes.
+- **Physical HUD:** `PhysicalHUDMarkerManager.LateUpdate` builds no marker at all for a unit that is not an `Aircraft`
+  while `gearDeployed` or `CombatHUD.landingMode`, nor for a `PilotDismounted` with `showPilotIcons` off.
+- **Map:** to be checked for the same kinds of rules (pilot icons, any type filter behind `OnMapShowTypesChanged`).
+
+### Plan
+
+1. **The rule:** while a unit ping is active and shown to this player (not unticked in the PNG list), the unit's icon
+   shows in full on both HUDs and the map, whatever the game's hiding rules say (gear down, landing mode, pilot icons
+   off, map type filters). When the ping ends, is removed or is unticked, the game's rules apply again at once.
+2. **Never a label without its icon:** our TGT / PNG line, code and range show only together with the icon; where the
+   icon cannot be shown (the unit is not known to this side), the ping falls back to its plain marker at the ping's
+   point, as today for an unknown unit.
+3. **Legacy HUD:** a postfix on `UpdateHidden` that clears `hidden` and turns the image (with its own sprite) back on
+   for a pinged unit; when its ping ends, `UpdateHidden(CombatHUD.aircraft.gearDeployed)` runs again so the game's
+   state returns.
+4. **Physical HUD:** the gear / landing-mode and pilot-icon filter in `LateUpdate` lets pinged units through (a
+   transpiler on that condition, or our own marker added for a dropped pinged unit through the game's marker path), so
+   their marker is built like any other: tracking, outdated rule, the "?" icon, colours, lock.
+5. **Map:** the same rule for any game rule that hides a unit's map icon (research list in the Built section).
+6. **Not affected:** ground pings (no unit); a unit this side does not know (no marker to show); locks (the game's look
+   as in phase 18).
+7. **Tests:** Core: the forced-visible rule (active, shown, unticked, ended), restore at the end, the label only with
+   its icon, the per-reason list (gear, landing mode, pilot icons).
+8. Version 0.14.1. The tab row text size (open point 0) stays Gerry's.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1538,6 +1576,9 @@ Seb, after 0.13.0:
 18. Full-label buttons, the TGT / PNG line kept while locked, waypoints 1 to 10 (plan above, Seb 2026-12-21): WING and
     PNG buttons without captions; CLEAR PINGS at the bottom of the PNG box; the top line stays on a locked ping; at
     most 10 waypoints with numbers reused, the route in placement order. Built 2026-12-21 as 0.14.0, in-game test open.
+19. A pinged unit always fully visible (plan above, Seb 2026-12-21): while a unit ping is shown, its icon shows on both
+    HUDs and the map despite the game's hiding (gear down, landing mode, pilot icons, map filters); the game's rules
+    again when the ping ends; never our label without its icon.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT

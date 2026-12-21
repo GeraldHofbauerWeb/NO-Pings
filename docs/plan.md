@@ -1556,19 +1556,34 @@ lock box), for one design.
   (`ObjectiveMarkerManager.markerPrefab`'s `objName`, `WaypointMap.LabelTemplate`) with a dark outline of ours; the unit
   ping box uses copies of the lock box's `infoName` / `infoRange` (`PingBoxes`, phase 16).
 - **Plan:**
-  1. Ground-ping and waypoint labels on the maximized map become copies of the lock box's texts: the top text (name or
-     WP number) from `infoName`, the bottom text (range, height) from `infoRange`: their font, size, style and effects,
+  1. Ground-ping and waypoint labels on the maximized map become copies of the lock box's texts: the top text (the
+     sender, or the WP number) from `infoName`, the ground ping's bottom text (its range) from `infoRange` (a waypoint has
+     only the top text, point 2 below): their font, size, style and effects,
      scaled like the lock box (`TargetMarker.Update`'s scale over the map image's scale), so every map text is the same
      size on screen at every zoom. Our extra dark outline goes (the lock box texts have none).
   2. **Placement:** at the same offsets from the marker's centre as `infoName` / `infoRange` from the lock square, so
      names and ranges of boxes, ground pings and waypoints line up the same way.
-  3. **Unchanged:** what the texts say (the sender, "WP3", the height and range; no "RNG " prefix unless Seb asks), their
+  3. **Unchanged:** what the texts say (the sender and the range of a ground ping; no "RNG " prefix unless Seb asks), their
      colours (the sender's colour, the route colour), the current waypoint in bold, the masking and "show target info"
      rules of phase 16 for ground pings, no labels on the minimap.
   4. The game's own waypoint objective markers (the route waypoints drawn through `ObjectiveMarkerManager`) get the same
      text style for their labels; their icons stay.
   5. Without the lock box prefab (fallback), the current look stays.
   6. **Tests:** Core: one text spec for all three kinds (box, ground ping, waypoint), the offsets, the fallback.
+
+### Added: map waypoints without the height (Seb, 2026-12-21, point 2)
+
+Seb: for waypoints on the map remove the height text next to the number; just "WP1", "WP2" is fine; the height is in the
+WP tab; the range on the HUD stays as it is.
+
+- **Today:** `WaypointMap` writes `Waypoints.Title(p)` + " " + `Waypoints.HeightText(p)` (e.g. "WP1 10k ft"), plus
+  " (done)" for a reached one.
+- **Plan:**
+  1. The map label of a waypoint is its title only: "WP1", "WP2", ... in the lock box's name style (point 1 above). The
+     " (done)" mark of a reached waypoint stays (the map shows no other sign of it); the current one stays bold.
+  2. **Unchanged:** the HUD's waypoint labels (number, height and range as now), the WP tab rows (height and range), the
+     route lines.
+  3. **Tests:** Core: the map label text per state (open, current, done) without the height.
 
 ## Phases
 
@@ -1624,7 +1639,7 @@ lock box), for one design.
 19. A pinged unit always fully visible (plan above, Seb 2026-12-21): while a unit ping is shown, its icon shows on both
     HUDs and the map despite the game's hiding (gear down, landing mode, pilot icons, map filters); the game's rules
     again when the ping ends; never our label without its icon; the PNG row of an outdated contact a single "?" as in TGT;
-    ground-ping and waypoint labels on the map in the lock box's text style.
+    ground-ping and waypoint labels on the map in the lock box's text style; map waypoints labelled "WP1" without height.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT

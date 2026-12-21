@@ -37,6 +37,22 @@ namespace NOPings.Game
 
         /// <summary>What the last layout cut (for the panel dump): the sender and the main label.</summary>
         internal bool SenderCut, MainCut;
+
+        /// <summary>
+        /// Phase 20 (Seb): the main label starts right behind the icon (PNG, WP) instead of at the TGT row's name placeholder,
+        /// which leaves room for the TGT row's lased / incoming-missile indicators that these tabs do not have.
+        /// </summary>
+        internal bool MainAfterIcon;
+        private RectTransform iconRect, boxRect;
+        private float lastLeft, lastRowRight, lastViewportRight = float.NaN, lastTgtRight, lastMargin, lastTextRight;
+
+        /// <summary>The row's icon and checkbox (LookRow), for <see cref="MainAfterIcon"/>.</summary>
+        internal void SetIcon(Graphic icon, Graphic box)
+        {
+            iconRect = icon != null ? icon.rectTransform : null;
+            boxRect = box != null ? box.rectTransform : null;
+            dirty = true;
+        }
         /// <summary>Phase 15: the main label is never cut (a PNG row's unit code); the sender gives way to "…".</summary>
         internal bool MainFixed;
         /// <summary>The TGT row's own right inset at the last layout, for the panel dump.</summary>
@@ -184,6 +200,10 @@ namespace NOPings.Game
               .Append(sender.fontSize.ToString("0.#")).Append(" pt; columns measured ");
             sb.Append(string.Join("/", measured.Select(x => x.ToString("0"))));
             sb.Append(", drawn ").Append(string.Join("/", values.Take(measured.Length).Select(v => v.gameObject.activeSelf ? v.rectTransform.rect.width.ToString("0") : "-")));
+            sb.Append("; edges (row space): row right ").Append(lastRowRight.ToString("0.#")).Append(", viewport right ")
+              .Append(float.IsNaN(lastViewportRight) ? "-" : lastViewportRight.ToString("0.#")).Append(", TGT text right ").Append(lastTgtRight.ToString("0.#"))
+              .Append(" (its right margin ").Append(lastMargin.ToString("0.#")).Append("), last text right ").Append(lastTextRight.ToString("0.#"))
+              .Append(", main label from ").Append(lastLeft.ToString("0.#")).Append(MainAfterIcon ? " (after the icon)" : " (the TGT name's place)");
             sb.Append("; right inset ").Append(lastInset.ToString("0.#")).Append(" px; cut: sender ").Append(SenderCut ? "yes" : "no").Append(", main ").Append(MainCut ? "yes" : "no");
             return sb.ToString();
         }
@@ -227,8 +247,31 @@ namespace NOPings.Game
             foreach ((RectTransform rt, float width) in buttons)
                 if (rt != null && rt.gameObject.activeSelf) reserved = Math.Max(reserved, width + 6);
             float left = nameSlot != null ? GameLook.RectIn(row, nameSlot.rectTransform).xMin - r.xMin : 0;
+            // Phase 20 (Seb): in PNG and WP the label goes right behind the icon.
+            if (MainAfterIcon && iconRect != null && iconRect.gameObject.activeInHierarchy)
+            {
+                Rect icon = GameLook.RectIn(row, iconRect);
+                double? boxRight = boxRect != null && boxRect.gameObject.activeInHierarchy ? GameLook.RectIn(row, boxRect).xMax : (double?)null;
+                left = (float)RowEdges.AfterIcon(icon.xMin, icon.xMax, boxRight) - r.xMin;
+            }
             // Phase 15: the right group ends at the TGT row's own inner right inset (its distance text to the row's edge).
-            float inset = rightSlot != null ? (float)RowInset.Right(r.xMax, GameLook.RectIn(row, rightSlot.rectTransform).xMax) : 0;
+            // Phase 20 (Seb's 0.14.2 test: the last column clipped again): less that text's own right margin, which the copies
+            // do not have, and counted from the visible edge when the list's viewport cuts the row.
+            float viewportRight = float.NaN;
+            if (scroll == null) scroll = GetComponentInParent<ScrollRect>();
+            if (scroll != null)
+            {
+                RectTransform vp = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+                viewportRight = GameLook.RectIn(row, vp).xMax;
+            }
+            float tgtRight = rightSlot != null ? GameLook.RectIn(row, rightSlot.rectTransform).xMax : r.xMax;
+            float margin = rightSlot != null ? rightSlot.margin.z * Ratio(rightSlot.transform, row) : 0;
+            float inset = rightSlot != null ? (float)RowEdges.RightInset(r.xMax, viewportRight, tgtRight, margin) : 0;
+            lastLeft = left;
+            lastRowRight = r.xMax;
+            lastViewportRight = viewportRight;
+            lastTgtRight = tgtRight;
+            lastMargin = margin;
             var key = new Vector4(r.width, bar, left, reserved + inset * 1000);
             if (mainText != Main.text)
             {
@@ -240,6 +283,13 @@ namespace NOPings.Game
             lastKey = key;
             lastInset = inset;
             Lay(r, Mathf.Clamp(left, 0, r.width), bar, reserved + inset);
+        }
+
+        /// <summary>A transform's x scale relative to another's (a margin in one's units in the other's); 1 when unknown.</summary>
+        private static float Ratio(Transform of, Transform to)
+        {
+            float a = Mathf.Abs(of.lossyScale.x), b = Mathf.Abs(to.lossyScale.x);
+            return a > 1e-6f && b > 1e-6f ? a / b : 1f;
         }
 
         /// <summary>How far a shown scrollbar reaches into the row, plus a small gap; 0 while it is hidden or beside the row.</summary>
@@ -288,6 +338,11 @@ namespace NOPings.Game
             }
             SenderCut = l.SenderCut;
             MainCut = l.MainCut;
+            double last = 0;
+            if (hasSender && senderText.Length > 0 && l.Sender.Width > 0.5) last = Math.Max(last, l.Sender.Right);
+            for (int i = 0; i < n; i++)
+                if (valueTexts[i].Length > 0 && l.Columns[i].Width > 0.5) last = Math.Max(last, l.Columns[i].Right);
+            lastTextRight = (float)last + r.xMin;
             // The buttons keep off the scrollbar (not the text inset, which they sit in).
             foreach ((RectTransform rt, float _) in buttons)
                 if (rt != null) rt.anchoredPosition = new Vector2(-3 - bar, rt.anchoredPosition.y);

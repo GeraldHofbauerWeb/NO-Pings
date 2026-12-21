@@ -15,7 +15,7 @@ namespace NOPings.Game
     // MfdTabs), laid out like the TGT tab (phase 11): the title, a green box with CLEAR PINGS (a copy of CLEAR TARGETS)
     // and the hint beside it, and the list box filling the rest. A row: the checkmark, the icon (a ground ping's ring; a
     // unit ping's NATO icon, friend or foe from this viewer's side), the unit's short code (none for a ground ping), and
-    // at the end "sender | grid | range | time" in the sender's colour (phase 13, RowLine). Unticking an own ping
+    // at the end "sender | time | grid | range" (phase 20, like the TGT row: grid and range last) (phase 13, RowLine). Unticking an own ping
     // removes it for everyone, someone else's hides it here until it expires (Core.PingVisibility); a row click centres
     // the map on it (DynamicMap.SetMapTarget). Phase 17/18 (Seb): the top box holds PING ENTIRE TEAM and PING SOUNDS
     // (full-name buttons, no captions), Lifetime and Per player, and CLEAR PINGS with its line at the bottom; the other
@@ -151,21 +151,22 @@ namespace NOPings.Game
                 // Phase 14 (Seb): a unit ping's icon in the ping colour, orange or teal, as on the HUD and the map.
                 r.Ui.Icon.color = mark.Frame ?? mark.IconColour;
                 r.Ui.SetIconFrame(null);
-                // Phase 13 (Seb): the unit's code (a ground ping has none), then "You | Hc76 | 4.7nm | 0:41" at the end.
+                // Phase 13 (Seb): the unit's code (a ground ping has none), then "You | 0:41 | Hc76 | 4.7nm" at the end (phase 20).
                 r.Ui.Name.text = PingRowText.MainLabel(mark.Layout);
                 r.Ui.Name.color = mark.LabelColour;
-                // Phase 19 (Seb): like the TGT row, one "?" instead of grid and range while the side does not know the unit's
-                // position to 100 m (own-side units never); grid and range back when it does.
+                // Phase 20 (Seb): exactly the TGT row: "?" in the grid's place while the side does not know the unit's position
+                // to 100 m (own-side units never), the range to the known position kept; our own information first, grid and
+                // range last: sender | timer | grid | range.
                 bool unknown = PingRowText.UnknownPosition(row.Ping.Kind == PingKind.Target, GameRange.OwnSide(row.Ping),
                     GameRange.Accurate(row.Ping, PingRowText.RowAccuracyMetres));
                 (string grid, string range) = PingRowText.Columns(unknown, TabUi.GridText(PingPositions.Map(row.Ping)), row.DistanceLabel);
-                r.Ui.Line.Set(row.Sender, grid, range, row.RemainingLabel);
+                r.Ui.Line.Set(row.Sender, row.RemainingLabel, grid, range);
                 r.Ui.Line.SetColour(mark.LabelColour);
                 r.Ui.SetBox(!PingService.Hidden.IsHidden(row.Ping));
                 lines.Add(r.Ui.Line);
             }
-            // The grid, range and time columns as wide as their longest value in the unit system, the same in every row.
-            RowLine.Columns("PNG", lines, ColumnSamples.Grid(), ColumnSamples.Range(TabUi.DistanceText), ColumnSamples.Time());
+            // The time, grid and range columns as wide as their longest value in the unit system, the same in every row.
+            RowLine.Columns("PNG", lines, ColumnSamples.Time(), ColumnSamples.Grid(), ColumnSamples.Range(TabUi.DistanceText));
             emptyText.gameObject.SetActive(list.Count == 0);
             pingList.Fit(list.Count);
         }
@@ -240,6 +241,8 @@ namespace NOPings.Game
         {
             var r = new PingListRow();
             r.Ui = GameLook.Row(parent, "Ping row " + index, withBox: true, () => CentreMapOn(r.Ping), rowHeight);
+            // Phase 20 (Seb): the code right behind the icon (no room for the TGT row's lased / missile indicators).
+            if (r.Ui.Line != null) r.Ui.Line.MainAfterIcon = true;
             // Phase 15 (Seb): the unit's code is never cut; the sender gives way first, to "…".
             r.Ui.Line.MainFixed = true;
             // Phase 11 (Seb, 2026-12-21): the checkmark, as in the TGT list.

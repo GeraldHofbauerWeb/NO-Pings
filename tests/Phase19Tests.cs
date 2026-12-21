@@ -55,9 +55,10 @@ public class ForcedVisibilityTests
 public class UnknownPositionRowTests
 {
     [Fact]
-    public void AnOutdatedUnit_ShowsOneQuestionMark()
+    public void AnOutdatedUnit_ShowsAQuestionMarkForTheGrid_AndKeepsTheRange()
     {
-        Assert.Equal(("?", ""), PingRowText.Columns(true, "Hc76", "4.7nm"));
+        // Phase 20 (Seb): like the TGT row, "?" only replaces the grid; the range to the known position stays.
+        Assert.Equal(("?", "4.7nm"), PingRowText.Columns(true, "Hc76", "4.7nm"));
         Assert.Equal(("Hc76", "4.7nm"), PingRowText.Columns(false, "Hc76", "4.7nm"));
     }
 

@@ -77,6 +77,36 @@ namespace NOPings.Core
         }
     }
 
+    /// <summary>
+    /// Phase 20 (Seb's 0.14.2 test, 2026-12-21: the last column clipped at the box's right edge again; the code and "WP1"
+    /// right behind the icon): where a row's texts may end and where its main label starts.
+    /// </summary>
+    public static class RowEdges
+    {
+        /// <summary>
+        /// The right inset from the row's right edge: the TGT row's own, from its distance text's right edge LESS that text's
+        /// right margin (TMP margin; 0.10.1 to 0.14.2 measured the rect only and set the copies' margins to zero), counted
+        /// from the visible edge when the list's viewport cuts the row (<paramref name="viewportRight"/> NaN: none known).
+        /// </summary>
+        public static double RightInset(double rowRight, double viewportRight, double tgtTextRight, double tgtTextRightMargin)
+        {
+            double own = RowInset.Right(rowRight, tgtTextRight - Math.Max(0, tgtTextRightMargin));
+            double cut = double.IsNaN(viewportRight) ? 0 : Math.Max(0, rowRight - viewportRight);
+            return cut + own;
+        }
+
+        /// <summary>
+        /// The main label's start right behind the icon: the icon's right edge plus the row's own gap between its checkbox
+        /// and its icon (at least 2, at most 12); 4 without a checkbox. The TGT row's lased / incoming-missile space between
+        /// icon and name is not needed in PNG and WP (Seb).
+        /// </summary>
+        public static double AfterIcon(double iconLeft, double iconRight, double? boxRight)
+        {
+            double gap = boxRight.HasValue ? iconLeft - boxRight.Value : 4;
+            return iconRight + Math.Max(2, Math.Min(12, gap));
+        }
+    }
+
     /// <summary>The TGT row's own inner right inset: from its distance text's right edge to the row's (0 to 30 px).</summary>
     public static class RowInset
     {

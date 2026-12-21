@@ -1026,6 +1026,7 @@ namespace NOPings.Game
                 }
                 r.selection.enabled = false;
                 r.Line = RowLine.Attach(go, name, right, r.highlight, r.selection);
+                r.Line.SetIcon(icon, box);
                 r.Name = r.Line.Main;
                 return r;
             }

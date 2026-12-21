@@ -1728,6 +1728,36 @@ that fill up the list.
    arrival in any order of senders), no duplicate from the cockpit press.
 7. Version 0.14.4.
 
+## Phase 22 (plan, Seb 2026-12-21): holding "Unping last" clears all your pings, like the game's unlock
+
+Seb: the game's target lock clears ALL locked targets when the unlock key is held for a while; holding the "remove ping"
+key should remove the whole list of your own pings the same way.
+
+- **What the game does (0.35 IL, `ExtraUiInput.Update`):** on its "Cancel" action,
+  `GetButtonTimedPressDown("Cancel", PlayerSettings.pressDelay)` calls `CombatHUD.DeselectAll(true)` (with
+  `deselectAllSound`) and `DynamicMap.DeselectAllIcons()`; otherwise `GetButtonUp("Cancel")` calls
+  `CombatHUD.DeselectLast()`. The single deselect fires on RELEASE, the clear-all once the hold reaches the player's
+  press delay.
+- **NO-Pings today:** the default config bindings already work that way: "Mod+Cancel" (unping last) and
+  "Mod+Cancel:hold" (clear all) on the same chord, `Core.ChordTracker` firing "short" on release only when the hold did
+  not fire. But the mod's own actions in the game's Controls menu (`RewiredActions`: "Unping last", "Clear all pings")
+  are bound without a hold (`Binding.Direct(action)`), so a key bound to "Unping last" there removes one ping on the press
+  and does nothing on a hold. Seb tested exactly that key.
+
+### Plan
+
+1. The Controls action "Unping last" gets a hold binding on itself: `Binding.Direct(RewiredActions.UnpingLast, hold:
+   true)` for `PingAction.ClearAll`, so its chord group has both: a short press removes the last own ping on RELEASE, a
+   hold to the player's press delay (`PlayerSettings.pressDelay`, the game's) removes all own pings once
+   (`PingService.ClearOwn`, the "clear all" sound); the release after a hold does nothing.
+2. **Pings only:** waypoints stay (the WP tab's CLEAR is theirs), as the default "Mod+Cancel:hold" does.
+3. **Unchanged:** the default config chords; the separate Controls action "Clear all pings" (clears on the press).
+4. **Note for players:** a key bound to "Unping last" now removes the last ping on release instead of on the press (the
+   game's Cancel does the same).
+5. **Tests:** Core: a game action with a short and a hold binding forms one chord group (short on release, hold once at
+   the delay, no short after the hold); the "Unping last" action's group has both.
+6. Folded into 0.14.4 with phase 21 (Seb decides).
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1789,6 +1819,8 @@ that fill up the list.
     grid | range. Built 2026-12-21 as 0.14.3, in-game test open.
 21. No duplicate pings of one unit (plan above, Seb 2026-12-21): a press pings the nearest unpinged unit within the game's
     100 px first, else refreshes the pinged one; one ping per unit across senders, the newest wins.
+22. Holding "Unping last" clears all your pings (plan above, Seb 2026-12-21): the Controls action gets the game's
+    press-and-hold: release removes the last ping, a hold to the press delay removes all own pings.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under

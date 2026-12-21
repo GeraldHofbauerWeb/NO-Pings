@@ -14,6 +14,11 @@ namespace NOPings.Core
         Rejected,
         /// <summary>Its age already exceeds the lifetime of its kind.</summary>
         Expired,
+        /// <summary>
+        /// Phase 21 (Seb, 2026-12-21: one ping per unit): a newer player ping on the same unit is already there; this one
+        /// is not kept.
+        /// </summary>
+        Superseded,
     }
 
     /// <summary>
@@ -78,8 +83,26 @@ namespace NOPings.Core
         public AddResult Add(Ping ping, double now, out Ping dropped)
         {
             dropped = null;
+            LastMerged.Clear();
             if (ping == null || ping.Sender == 0 || !PingRules.Carried(ping.Kind)) return AddResult.Rejected;
             if (IsExpired(ping, now)) return AddResult.Expired;
+            // Phase 21 (Seb, 2026-12-21): one player ping per unit. Of two on the same unit (two senders, or a sender's
+            // duplicates from an older client) the newest stays, on every client and the server half alike, whatever
+            // order they arrive in; no wire message is needed.
+            if (OnePerUnit(ping))
+            {
+                var same = new List<Ping>();
+                foreach (List<Ping> l in bySender.Values)
+                    foreach (Ping p in l)
+                        if (OnePerUnit(p) && p.UnitId == ping.UnitId && !(p.Sender == ping.Sender && p.Id == ping.Id) && !IsExpired(p, now))
+                            same.Add(p);
+                if (same.Any(p => p.Created > ping.Created)) return AddResult.Superseded;
+                foreach (Ping p in same)
+                {
+                    bySender[p.Sender].Remove(p);
+                    LastMerged.Add(p);
+                }
+            }
             if (!bySender.TryGetValue(ping.Sender, out List<Ping> list))
                 bySender[ping.Sender] = list = new List<Ping>();
             int existing = list.FindIndex(p => p.Id == ping.Id);
@@ -107,6 +130,27 @@ namespace NOPings.Core
         }
 
         public AddResult Add(Ping ping, double now) => Add(ping, now, out _);
+
+        /// <summary>The pings the last <see cref="Add"/> took out because the new one is on the same unit (phase 21).</summary>
+        public List<Ping> LastMerged { get; } = new List<Ping>();
+
+        /// <summary>A player's ping on a unit (not a server marker): one per unit (phase 21).</summary>
+        public static bool OnePerUnit(Ping p) => p != null && p.Kind == PingKind.Target && !p.IsServer && p.UnitId != 0;
+
+        /// <summary>The sender's active ping on that unit, or null (phase 21: a press on it refreshes it).</summary>
+        public Ping OnUnit(ulong sender, uint unitId, double now) =>
+            unitId == 0 || !bySender.TryGetValue(sender, out List<Ping> list) ? null
+                : list.LastOrDefault(p => OnePerUnit(p) && p.UnitId == unitId && !IsExpired(p, now));
+
+        /// <summary>The units with an active player ping from anyone (phase 21: the map pick prefers the others).</summary>
+        public HashSet<uint> PingedUnits(double now)
+        {
+            var set = new HashSet<uint>();
+            foreach (List<Ping> l in bySender.Values)
+                foreach (Ping p in l)
+                    if (OnePerUnit(p) && !IsExpired(p, now)) set.Add(p.UnitId);
+            return set;
+        }
 
         private static int CapGroup(PingKind kind) => kind == PingKind.Waypoint ? 1 : 0;
 

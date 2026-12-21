@@ -86,6 +86,19 @@ namespace NOPings.Game
         {
             ulong self = Self;
             if (self == 0 || !PingRules.IsPing(kind)) return false;
+            // Phase 21 (Seb, 2026-12-21: duplicates filled the list): a press on a unit that already has my active ping
+            // refreshes it: the same id, the timer from now, the current point, to the top of the list and to everyone
+            // again (they replace it by id and move it to the newest). Another sender's ping on it is taken over by the new
+            // one (PingBook keeps one ping per unit, the newest).
+            if (kind == PingKind.Target && unitId != 0)
+            {
+                Ping mine = Book.OnUnit(self, unitId, Now);
+                if (mine != null)
+                {
+                    Plugin.Debug("refreshing own ping " + mine + " (a press on the same unit)");
+                    return AddOwn(new Ping(self, mine.Id, kind, at.x, at.z, unitId, Now));
+                }
+            }
             return AddOwn(new Ping(self, NextId(), kind, at.x, at.z, kind == PingKind.Target ? unitId : 0, Now));
         }
 
@@ -93,7 +106,8 @@ namespace NOPings.Game
         internal static bool AddOwn(Ping ping)
         {
             AddResult result = Book.Add(ping, Now, out Ping dropped);
-            Plugin.Debug("own " + ping + ": " + result + (dropped != null ? ", dropped " + dropped : ""));
+            Plugin.Debug("own " + ping + ": " + result + (dropped != null ? ", dropped " + dropped : "") +
+                         (Book.LastMerged.Count > 0 ? ", took over " + string.Join(", ", Book.LastMerged) : ""));
             if (result != AddResult.Added && result != AddResult.Replaced) return false;
             List<ulong> to = Receivers(ping.Category);
             string line = PingWire.Encode(ping, Now);

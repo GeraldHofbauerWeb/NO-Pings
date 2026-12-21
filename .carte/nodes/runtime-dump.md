@@ -5,11 +5,11 @@ summary: "Phase 0: writes what only the running game shows (map layout, side pan
 anchors:
   - path: src/Game/RuntimeDump.cs
     symbol: RuntimeDump
-    lines: [29, 369]
-    hash: sha256:fad855f260e4363a
+    lines: [29, 372]
+    hash: sha256:83d9a4fcbc770c06
     quote: internal static class RuntimeDump
 tags: [debug, phase-0]
-updated: 2026-12-20T23:07:09Z
+updated: 2026-12-21T00:54:45Z
 author: claude
 ---
 
@@ -31,3 +31,6 @@ Each part catches its own errors, so one broken part does not cost the others.
 
 ## Panel dump (phase 7, 0.6.0)
 `PanelsBuilt()` (after the tabs' install) arms it; the next driver tick waits 2 s and writes `BepInEx/NO-Pings-panels.txt`, once per game start, while `Debug.PanelDump` is on (default on in 0.6.x): the theme's colours, the TGT, MAP and HUD screens, the TGT row and button prefabs, the HUD button prefab and both NO-Pings panels, each object with anchors, rect, layout settings, sprites with borders, fonts and sizes, colours, appliers with style labels, stored listeners and the game scripts' references. Log: "Panel dump written to BepInEx/NO-Pings-panels.txt".
+
+## 0.8.0
+The panel dump has the list margins and the WING panel too.

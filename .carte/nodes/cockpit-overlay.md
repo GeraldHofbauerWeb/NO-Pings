@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [25, 373]
-    hash: sha256:4d9dbea04cfc4a0c
+    lines: [29, 446]
+    hash: sha256:773e16351d98bdd7
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-20T03:39:55Z
+updated: 2026-12-21T00:54:44Z
 author: claude
 ---
 
@@ -33,3 +33,6 @@ The game has two HUD modes (legacy canvas and physical 3D). The physical one is 
 **0.3.9:** shown only in the cockpit view while flying (`GameContext.InCockpitView`: camera mode cockpit, own aircraft alive and on the combat HUD, flight controls on); it had shown in the aircraft selection.
 
 **0.4.0:** server pings show with their label ("Commander" without one) in the server colour; lifetimes per ping (a server ping's TTL).
+
+## 0.8.0 (phase 11)
+On screen the name or code above the icon and the range below; a unit ping shows its HUD icon (`hostileIcon`/`friendlyIcon`) half again as big in the HUD's side colour with the frame; off screen one line at the arrow's tail; waypoints unchanged. Hidden pings are not drawn; a marker is rebuilt when its look changes.

@@ -94,6 +94,14 @@ namespace NOPings.Game
             Route.MakeCurrent(p);
         }
 
+        /// <summary>NEXT (0.8.0): the owner's current waypoint done, the next one in order current; null when there is none.</summary>
+        internal static Ping Next(ulong owner)
+        {
+            Ping next = Route.Next(Listed(), owner);
+            if (next != null) Plugin.Debug("next waypoint: " + next.Name + (owner == PingService.Self ? "" : " (" + GameContext.NameOf(owner) + ")"));
+            return next;
+        }
+
         /// <summary>An own waypoint's radius line (it has one from placing), or null.</summary>
         internal static string RadiusLine(Ping p) =>
             p != null && p.Kind == PingKind.Waypoint && Route.HasRadius(p) ? PingWire.Radius(p.Sender, p.Id, Route.RadiusOf(p, NewRadius)) : null;
@@ -222,8 +230,8 @@ namespace NOPings.Game
         /// <summary>"WP2", a wingman's "WP2 Seb".</summary>
         internal static string Title(Ping p) => WaypointList.Title(p, PingService.Self, GameContext.NameOf);
 
-        /// <summary>"30k ft", "GRD", or the game's altitude reading for other heights.</summary>
+        /// <summary>"30k ft", "GRD", or another height in the same short style ("3k m").</summary>
         internal static string HeightText(Ping p) =>
-            WaypointHeights.ShortLabel(p.Altitude, TabUi.Imperial) ?? TabUi.AltitudeText(p.Altitude ?? 0);
+            WaypointHeights.ShortText(p.Altitude, TabUi.Imperial);
     }
 }

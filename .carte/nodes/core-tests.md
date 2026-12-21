@@ -16,7 +16,7 @@ anchors:
   - path: tests/RouteTests.cs
   - path: tests/ServerTests.cs
 tags: [test]
-updated: 2026-12-21T00:32:53Z
+updated: 2026-12-21T00:54:45Z
 author: claude
 ---
 
@@ -28,3 +28,6 @@ Run with `scripts/build.sh` (through lowcpu). They need no game files, so CI can
 
 ## 0.7.0
 474 tests. `EditTests.cs` (selection, edit view, own-only, height replace by id, DELETE and SET CURRENT targets, per-waypoint radius and auto-complete, the radius receive rule), wire tests for `D` and the old `L`, server-copy tests for radius and follow, the book's edit-in-place; the follow tests are gone.
+
+## 0.8.0
+516 tests: `LookPhase11Tests.cs` (unit ping kinds, friend or foe, layouts, code fallback, frame colours in Lab, hide vs remove, NEXT, height text), the button plan, the new radius set and migration, the WP checkmark and NEXT owner.

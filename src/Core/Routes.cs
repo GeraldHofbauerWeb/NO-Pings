@@ -81,7 +81,38 @@ namespace NOPings.Core
             return now;
         }
 
-        /// <summary>Shows or hides a waypoint (the checkbox); a hidden one is skipped as current.</summary>
+        /// <summary>
+        /// The waypoint NEXT would make current (0.8.0, Seb 2026-12-21): the first open one after the owner's current one
+        /// in route order; null without a current one or when it is the last open one.
+        /// </summary>
+        public Ping NextOf(IEnumerable<Ping> waypoints, ulong owner)
+        {
+            List<Ping> all = waypoints as List<Ping> ?? waypoints.ToList();
+            Ping now = Current(all, owner);
+            if (now == null) return null;
+            return Ordered(all, owner).FirstOrDefault(p => p.Number > now.Number && Open(p));
+        }
+
+        /// <summary>
+        /// NEXT: the owner's current waypoint is done and the next open one in order becomes current (local route state,
+        /// so it works on a wingman's route as this client sees it). Returns the new current one, or null when there is no
+        /// next (nothing changes then).
+        /// </summary>
+        public Ping Next(IEnumerable<Ping> waypoints, ulong owner)
+        {
+            List<Ping> all = waypoints as List<Ping> ?? waypoints.ToList();
+            Ping now = Current(all, owner);
+            Ping next = NextOf(all, owner);
+            if (now == null || next == null) return null;
+            done.Add((now.Sender, now.Id));
+            current[owner] = (next.Id, next.Number);
+            return next;
+        }
+
+        /// <summary>
+        /// Hides or shows a waypoint for this viewer only; a hidden one is skipped as current. Since 0.8.0 only a wingman's
+        /// waypoint is hidden (unticking an own one deletes it, Seb 2026-12-21).
+        /// </summary>
         public void SetVisible(Ping p, bool visible)
         {
             if (visible) hidden.Remove((p.Sender, p.Id));
@@ -192,6 +223,25 @@ namespace NOPings.Core
                 if (Math.Abs(Metres(i, imperial).Value - metres.Value) < 1) return Label(i, imperial) + (imperial ? " ft" : " m");
             }
             return null;
+        }
+
+        /// <summary>
+        /// A waypoint's height for the WP list, the same style in every row (Seb, 2026-12-21: "3048m" stood next to "9k m"):
+        /// the preset label when it is one in the player's system, else thousands with at most one decimal ("3k m",
+        /// "9.1k m", "10k ft"), below a thousand tens ("800 m").
+        /// </summary>
+        public static string ShortText(double? metres, bool imperial)
+        {
+            string preset = ShortLabel(metres, imperial);
+            if (preset != null) return preset;
+            double value = imperial ? metres.Value / MetresPerFoot : metres.Value;
+            string unit = imperial ? " ft" : " m";
+            if (Math.Abs(value) >= 999.5)
+            {
+                double thousands = Math.Round(value / 1000, 1);
+                return thousands.ToString("0.#", CultureInfo.InvariantCulture) + "k" + unit;
+            }
+            return (Math.Round(value / 10) * 10).ToString("0", CultureInfo.InvariantCulture) + unit;
         }
 
         public static int Clamp(int index) => Math.Max(0, Math.Min(Count - 1, index));
@@ -364,10 +414,24 @@ namespace NOPings.Core
         public static bool NeedsReset(int storedMarker) => storedMarker < Marker;
     }
 
-    /// <summary>Which free side-panel buttons the mod's tabs take, first free first: the lowest (phase 6).</summary>
+    /// <summary>
+    /// Which side-panel buttons the mod's tabs take (phase 10, Seb 2026-12-21; counted from 0 at the top, the game's
+    /// faction button first): left PNG on 4 and WING on 5, right WP on 4; the right 5 stays empty (a later DIST tool) and
+    /// so does 3 on both sides. A tab takes its own button, or the next free one when the game ever uses it.
+    /// </summary>
     public static class PanelButtons
     {
-        public static readonly int[] Order = { 5, 4, 3 };
+        public const int First = 3, Last = 5;
+        public const int Png = 4, Wing = 5, Wp = 4;
+
+        /// <summary>The fixed button first, then the next ones after it, wrapping round within 3 to 5.</summary>
+        public static int[] Plan(int fixedIndex)
+        {
+            int n = Last - First + 1;
+            var order = new int[n];
+            for (int k = 0; k < n; k++) order[k] = First + (fixedIndex - First + k) % n;
+            return order;
+        }
 
         public static int FirstFree(IEnumerable<int> order, Func<int, bool> isFree)
         {

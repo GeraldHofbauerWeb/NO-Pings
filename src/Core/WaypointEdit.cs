@@ -95,12 +95,14 @@ namespace NOPings.Core
         public static Ping WithAltitude(Ping p, double? altitude) =>
             new Ping(p.Sender, p.Id, p.Kind, p.X, p.Z, p.UnitId, p.Created, p.Source, p.Number, altitude, p.Label, p.Ttl);
 
-        /// <summary>What DELETE removes (Seb): the selected waypoint if it is own; with none selected the current own one.</summary>
-        public static Ping DeleteTarget(Ping selected, Ping current, ulong self)
-        {
-            if (selected != null) return CanEdit(selected, self) ? selected : null;
-            return CanEdit(current, self) ? current : null;
-        }
+        /// <summary>
+        /// Whose route NEXT steps (0.8.0, Seb 2026-12-21: DELETE became NEXT): the selected waypoint's owner's, else the own
+        /// route. Deleting is by unticking a row or by CLEAR.
+        /// </summary>
+        public static ulong NextOwner(Ping selected, ulong self) => selected != null ? selected.Sender : self;
+
+        /// <summary>A row's checkmark (0.8.0, the PNG rule): an own waypoint is deleted for everyone, a wingman's hidden here only.</summary>
+        public static PingCheck Check(Ping p, ulong self, bool hiddenNow) => PingVisibility.Click(p, self, hiddenNow);
 
         /// <summary>
         /// What SET CURRENT makes current: the selected waypoint, own or a wingman's (routes are local), unless it is its

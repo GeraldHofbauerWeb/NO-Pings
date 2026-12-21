@@ -5,11 +5,11 @@ summary: Reads the bindings each frame (the game's controls settings via the Pin
 anchors:
   - path: src/Game/PingInput.cs
     symbol: PingInput
-    lines: [22, 335]
-    hash: sha256:1de5e78152be9fc7
+    lines: [22, 333]
+    hash: sha256:bb3b3f598e66464d
     quote: internal static class PingInput
 tags: [client]
-updated: 2026-12-21T00:32:53Z
+updated: 2026-12-21T00:54:45Z
 author: claude
 ---
 
@@ -39,3 +39,6 @@ Gerry (2026-12-20): the controls are not map-only; Alt+Select also pings in the 
 
 ## 0.7.0 (phase 9)
 `Place` takes the own aircraft's position for a `Self` hover (map and cockpit) and places a ground ping; the follow case is gone.
+
+## 0.8.0 (phase 11)
+A friendly unit or player gives a unit ping (`Target`) like an enemy; the wingman request by ping is gone.

@@ -7,9 +7,12 @@ namespace NOPings.Core
         None,
         /// <summary>Empty ground: a ping for the team.</summary>
         Ground,
-        /// <summary>An enemy unit: designates it as a target for the team.</summary>
+        /// <summary>
+        /// A unit ping (the `T` line with the unit's id): an enemy designated as a target, or since 0.8.0 a friendly unit,
+        /// players included. Each viewer decides friend or foe from the unit's side.
+        /// </summary>
         Target,
-        /// <summary>A friendly player: asks him to become a wingman (both sides confirm).</summary>
+        /// <summary>No ping kind since 0.8.0: a ping on a friendly player asked him to be a wingman until then.</summary>
         Wingman,
         /// <summary>
         /// Retired in 0.7.0 (phase 9, Seb 2026-12-21): what the follow waypoint of a 0.4-0.6 client (its `L` line) decodes
@@ -39,9 +42,10 @@ namespace NOPings.Core
     }
 
     /// <summary>
-    /// The hover rule from Seb's spec (2026-12-19): ground pings the team, an enemy is designated, a friendly player
-    /// becomes a wingman. The own aircraft gave a follow waypoint until 0.7.0; since then a ping there is a ground ping at
-    /// that spot, like anywhere else (Seb, 2026-12-21).
+    /// The hover rule: ground pings the team; a unit is pinged as a unit (phase 11, Seb 2026-12-21): an enemy, and any
+    /// friendly unit, players included, so a ping on a friendly player asks him nothing any more (requests go through ASK
+    /// on the WING tab). Each viewer tells friend from foe by the unit's side (<see cref="PingStyle.SideOf"/>). The own
+    /// aircraft gives a ground ping at that spot (phase 9).
     /// </summary>
     public static class PingRules
     {
@@ -57,11 +61,11 @@ namespace NOPings.Core
             {
                 case HoverTarget.Ground: return PingKind.Ground;
                 case HoverTarget.EnemyUnit: return PingKind.Target;
-                case HoverTarget.FriendlyPlayer: return PingKind.Wingman;
+                // Phase 11: a friendly unit ping, the same wire line as an enemy's.
+                case HoverTarget.FriendlyPlayer: return PingKind.Target;
                 // Phase 9 (Seb, 2026-12-21): the own aircraft is no ping target; the press marks the ground below it.
                 case HoverTarget.Self: return PingKind.Ground;
-                // A friendly AI unit is no wingman; the press marks the ground under it instead.
-                case HoverTarget.FriendlyAiUnit: return PingKind.Ground;
+                case HoverTarget.FriendlyAiUnit: return PingKind.Target;
                 default: return PingKind.None;
             }
         }

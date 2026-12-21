@@ -461,7 +461,8 @@ checkmark as the selection).
 2. **Segmented rows and values:**
    - one lifetime row for ground and target pings together (one setting for both): 15S, 30S, 1M, 5M, default 30S;
    - pings per player: 1, 3, 5, 10, default 5;
-   - arrival radius: 0.5, 1, 2, 3 nm, default 2 nm (metric labels in km follow the game's unit setting);
+   - arrival radius: 0.5, 1, 2, 3 nm, default 2 nm (metric labels in km follow the game's unit setting); since 0.8.0
+     1, 3, 5, 8 nm, default 3 nm (Seb, 2026-12-21; decision 87);
    - existing configs with other values snap to the nearest offered value.
 3. **Help lines:** keep them for now (small, grey), refine later.
 4. **Ping list:** no selection box; shape, kind and sender, distance and time; a click centres the map, own pings keep
@@ -552,7 +553,9 @@ while it is selected changes that waypoint.
 6. **Looks:**
    - the selected row gets the game's selection look (outline or brighter row);
    - the current one keeps its bold name and tinted icon;
-   - a waypoint can be both selected and current.
+   - a waypoint can be both selected and current;
+   - since 0.8.0 the WP tab is laid out like the TGT tab: one green box with all controls, the list box below filling
+     the rest, rows with a measured margin inside it (decisions 84, 85).
 7. **Tests:**
    - Core: the selection rules, the per-waypoint radius in auto-complete, the replace-by-id for a changed height,
      own-only editing;
@@ -567,6 +570,22 @@ while it is selected changes that waypoint.
    so wingmen complete the owner's waypoints at the owner's radius. 0.4-0.6 clients do not know the line and drop
    it; they keep using their own radius. The server path relays it like the waypoint and drops it with the waypoint.
 4. **After placing a new waypoint the selection clears**, so the buttons show the values for new waypoints again.
+
+### Seb's later answers (2026-12-21, built in 0.8.0)
+
+Seb saw 0.6.1 in a mission (metric units, WP1-WP6) and changed the route list:
+
+1. **Unticking a row deletes the waypoint** (parity with the PNG and TGT lists): an own one for everyone, a wingman's
+   hidden here only, ticking it again shows it. The checkbox no longer means shown/hidden for own waypoints.
+2. **DELETE became NEXT** (the game's outlined style, green while it can act): the current waypoint done, the next one
+   in order current; greyed without a current one or when it is the last; on a selected wingman's waypoint it steps my
+   view of his route. Deleting is only by unticking or CLEAR.
+3. **Layout like the TGT tab:** one green box under the title with every control (the values caption, HEIGHT, REACHED
+   WITHIN, SET CURRENT, NEXT, CLEAR, ROUTE LINES), the hint under it, the list box filling the rest.
+4. **Clipping:** the rows' checkbox sat on the box's left outline and the right text ran under the right one ("3048m |
+   don"). The rows now keep a measured margin inside the copied list box (decision 85).
+5. **Heights in one style:** the preset label, else thousands with one decimal ("3k m", "9.1k m"), never "3048m".
+6. **Reached within:** 1, 3, 5, 8 nm, default 3 nm.
 
 ### Built (0.7.0, 2026-12-21)
 
@@ -664,6 +683,18 @@ Seb: pings, settings, route and wingmen each on their own button; settings and w
 - **WP:** the route only (heights, the list, SET CURRENT, DELETE, CLEAR, reached within, route lines).
 - The page bars (PINGS/SETTINGS, ROUTE/WINGMEN) go.
 
+### Built (0.8.0, 2026-12-21)
+
+- **Buttons:** `PanelButtons.Plan(fixed)`: the fixed button, then the next ones, wrapping within 3 to 5. PNG `{4, 5, 3}`,
+  WING `{5, 3, 4}`, WP `{4, 5, 3}`; installed in that order, each taking the first free one (`MfdTabs.Install`).
+- **PNG** (`PingsTab`, a copy of the HUD screen): the ping list only (phase 11).
+- **WING** (`WingTab`, a copy of the HUD screen): the title "GROUP MANAGEMENT AND SETTINGS", auto-sized down to 80 % of
+  the game's title size; when it needs more than that once laid out, "GROUP AND SETTINGS" (logged as "Panels: wing
+  title"). Then WHOLE TEAM and WINGMAN NAMES, the players (swatch, box, REMOVE, ASK), the requests, and the former PNG
+  settings in an outlined group.
+- **WP** (`WaypointTab`, a copy of the TGT screen): the route only, in Seb's layout (phase 8, later answers).
+- The page bars are gone; every tab keeps the phase 7 game look and its fallbacks.
+
 ## Phase 11 (plan, Seb 2026-12-21): pings like the game's target lock
 
 Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
@@ -697,6 +728,32 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
   definition has none.
 - **Order:** after 0.7.0 (phases 8 and 9), phases 10 and 11 together as 0.8.0.
 
+### Built (0.8.0, 2026-12-21)
+
+- **What the game does (0.35 IL):** the map's target marker (`TargetMarker`, a `UnitMapMarker`) frames the unit's map
+  icon with `GameAssets.targetUnitSprite` (friendly: `targetUnitSpriteFriendly`) and writes `infoName` =
+  `UnitDefinition.code`, `infoRange` ("RNG ..."); the legacy HUD marker shows `definition.friendlyIcon` or
+  `hostileIcon` by side (`HUDUnitMarker.SetFactionIcon`); the TGT row takes an aircraft's `mapIcon`, else the side's icon.
+- **Rules (Core):** `PingRules.KindFor` gives `Target` for enemies, friendly players and friendly AI, `Ground` for the
+  own aircraft and the ground; `PingKind.Wingman` is no ping any more. `PingStyle.SideOf(known, sameSide)`: friendly on
+  the viewer's side, an enemy on any other or none, unknown when this client does not know the unit (it keeps the
+  diamond, with the orange frame). `PingStyle.Layout`: the name above a ground ping, the code above a unit ping
+  (`UnitCode`: code, else the unit's name, else "UNIT"), the range below, the frame colour, the 1.5 icon scale.
+  `PingStyle.LabelInSenderColour` (true) is the one place for the label colour.
+- **Colours:** enemy frame `#FF7A00`, friendly frame `#2F5BFF` (decision 80).
+- **HUD** (`CockpitOverlay`): on screen the name or code above, the range below; a unit ping's HUD icon half again as
+  big, in the HUD's side colour (`HudUnitHostile`/`HudUnitFriendly`), with the frame; off screen one line at the game
+  arrow's tail ("MBT 7.3nm"); waypoints unchanged ("WP1 - 2.1nm").
+- **Map** (`MapLayer`): the same labels (the waypoint label's text style, maximized map only); a known unit's frame
+  around the game's own map icon (`DynamicMap.iconLookup`: at the icon's world position, its size times 1.35, kept
+  between 0.8 and 3 marker sizes), or around the unit's own NATO icon drawn by the mod when the map shows none.
+- **PNG list** (`PingsTab`): the title; a green box with CLEAR PINGS (the CLEAR TARGETS copy) and the status hint beside
+  it; the list box filling the rest. Rows with the checkmark: unticking an own ping removes it for everyone (the
+  unping sound), someone else's hides it here (`PingVisibility`; not drawn on the map or the HUD, still listed until it
+  expires, ticking shows it). Icons: the ring, or the unit's icon in the map's side colour with the frame.
+- **Markers follow the unit:** a marker is rebuilt when its look changes (the unit becomes known or changes sides),
+  checked once a second.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -719,9 +776,11 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
 9. Retire "follow me" (plan above, Seb 2026-12-21): a ping on the own aircraft is a ground ping; built 2026-12-21 as
    0.7.0 with phase 8, in-game test open.
 10. One tab per page (plan above, Seb 2026-12-21): PNG and WP on the fifth buttons, WING (wingmen and settings) on the
-    left sixth; the right sixth stays empty for the distance tool later.
+    left sixth; the right sixth stays empty for the distance tool later. Built 2026-12-21 as 0.8.0 with phase 11 and Seb's
+    later WP answers, in-game test open.
 11. Pings like the game's target lock (plan above, Seb 2026-12-21): name or code above, range below; unit pings as the
-    unit's NATO icon with an orange or blue border; the PNG tab like the TGT tab. With phase 10 as 0.8.0.
+    unit's NATO icon with an orange or blue border; the PNG tab like the TGT tab. Built 2026-12-21 as 0.8.0 with
+    phase 10, in-game test open.
 
 ## Decisions
 
@@ -746,7 +805,7 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
 | 16 | PNG tab | Two pages: "Pings" (default; the active pings, centre the map, remove own) and "Settings" (what shows, lifetimes, pings per player, sounds) (Gerry, 2026-12-20) |
 | 17 | Lifetime | One lifetime per kind for every ping on a client, own ones included; a change applies to the pings already there (Gerry, 2026-12-20) |
 | 18 | Modifier defaults | Left Alt and Right Alt, as before, added once at run time; removing them on purpose sticks, "Restore defaults" brings them back; the other three keys stay unbound (Gerry, 2026-12-20) |
-| 19 | Tab positions | PNG and WP take the lowest free side-panel button (`{5, 4, 3}`, phase 6; Seb 2026-12-20), so WP sits bottom right as in Seb's first spec; 0.2.4-0.4.4 put WP on the 4th right button under MIS (Gerry, 2026-12-20) |
+| 19 | Tab positions | Since 0.8.0 (decision 76): PNG on the left 4, WING on the left 5, WP on the right 4. Before: PNG and WP took the lowest free side-panel button (`{5, 4, 3}`, phase 6; Seb 2026-12-20), so WP sits bottom right as in Seb's first spec; 0.2.4-0.4.4 put WP on the 4th right button under MIS (Gerry, 2026-12-20) |
 | 20 | Placing waypoints | Modifier + right click, on the map only; the game's right-click move order is skipped while the modifier is held (Gerry, 2026-12-20) |
 | 21 | Click actions | Every click action can be rebound in the game's controls: "Map ping (click)" (default left mouse button) and "Place waypoint (click)" (default right mouse button), acting only with the modifier on the map; the config texts stay as a fallback (Gerry, 2026-12-20) |
 | 22 | Deleting waypoints | In the WP tab, on own rows; Unping last and Clear my pings leave waypoints alone (Gerry, 2026-12-20) |
@@ -785,21 +844,33 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
 | 55 | Wingman info by the game's tooltip mode | No switch of the mod's: HIDE nothing extra, INFO and AMMO the game's tooltip all the time, ORDERS the name only (the copy never runs the game's Refresh, so it never asks the server) (Seb, 2026-12-20, 0.5.0) |
 | 56 | Wingman colour | `#00FFFF` for every wingman on the server, ticked or not, on the map, the legacy HUD and the physical HUD; selected icons keep the game's colour; `Display.WingmanColour` until phase 5 (Gerry, 2026-12-20, 0.5.0) |
 | 57 | Wingman colour and palette cyan | Both stay: the wingman colour `#00FFFF` and player palette colour 2 `#40FFFF`, despite their closeness; no palette change (Gerry, 2026-12-20) |
-| 58 | Wingman names on the HUD | A switch on the WP tab's Wingmen page, off by default: names under the wingmen's aircraft in the cockpit view while in view (Seb, 2026-12-20, 0.5.0) |
+| 58 | Wingman names on the HUD | A switch on the WP tab's Wingmen page (on WING since 0.8.0), off by default: names under the wingmen's aircraft in the cockpit view while in view (Seb, 2026-12-20, 0.5.0) |
 | 59 | "?" rows in the TGT tab | A hostile row showing "?" (the game's 100 m test) takes the outdated colour on name and text; the game's colours come back with a grid (Seb, 2026-12-20, 0.5.0) |
 | 60 | One ping lifetime | `Pings.Lifetime` (15, 30, 60, 300 s; 30 s) for ground pings and target designations; `GroundLifetime` and `TargetLifetime` go. Migration: both still at the old defaults (90/300 s) gives 30 s, else the value the player changed (the ground ping's first), snapped (Seb, 2026-12-20; 0.6.0) |
 | 61 | Pings per player | 1, 3, 5, 10, default 5; other values snap to the nearest at every start, on a tie to the smaller (Seb, 2026-12-20; 0.6.0) |
-| 62 | Arrival radius | 0.5, 1, 2, 3 nm (926, 1852, 3704, 5556 m), default 2 nm; labels in km with one decimal under metric units; the old default 1.5 km becomes 2 nm, other values snap (Seb, 2026-12-20; 0.6.0) |
+| 62 | Arrival radius | Superseded by decision 87 (0.8.0: 1, 3, 5, 8 nm, default 3 nm). Was 0.5, 1, 2, 3 nm (926, 1852, 3704, 5556 m), default 2 nm; labels in km with one decimal under metric units; the old default 1.5 km becomes 2 nm, other values snap (Seb, 2026-12-20; 0.6.0) |
 | 63 | Server lifetimes | Seb, 2026-12-21: aligned with the players' default. The server's `PingLimits` defaults are the one 30 s lifetime (`PanelChoices.DefaultLifetime`) for its copies and the remaining time it reports to NO-Commander's web map (was 90 s ground, 300 s target); a client with another lifetime still shows its pings for its own time (0.6.1) |
-| 64 | Deleting waypoints | No delete per row; DELETE in the clear button's style removes the current waypoint, own ones only (grey otherwise). Clear: red, the armed "clear all" in the warning yellow (`ColorTheme.Warning`, the RESET FILTER colour), grey without own waypoints (Seb, 2026-12-20; 0.6.0) |
+| 64 | Deleting waypoints | Since 0.8.0 unticking a row deletes (decision 82) and DELETE is NEXT (decision 83). Before: no delete per row; DELETE in the clear button's style removed the current waypoint, own ones only (grey otherwise). Clear: red, the armed "clear all" in the warning yellow (`ColorTheme.Warning`, the RESET FILTER colour), grey without own waypoints (Seb, 2026-12-20; 0.6.0) |
 | 65 | Current waypoint | The TGT list highlights no row; the current waypoint gets a faint green tint, a bold name and its icon in `MapIconFriendlySelected` (0.6.0) |
 | 66 | Button template | The TGT tab's LASER button rather than `HUDOptions.buttonPrefab`: `SetTextIcon` swaps that prefab's image for a unit icon, so the stored prefab may be an icon layout; the HUD buttons and both prefabs are fallbacks (0.6.0) |
 | 67 | Panel dump | `Debug.PanelDump` on by default while the look is tuned (once per game start, a text file); off before a public release (0.6.0) |
 | 68 | Theme appliers on copies | Kept, the MfdTabs frame's too, so the panels follow every theme; the state colours come back on the next tick after a theme change (0.6.0) |
 | 69 | Selecting a waypoint | A row click selects (and centres the map), a second click clears; deleting or clearing it, leaving the WP tab and placing a waypoint clear it too; selected and current are separate and can both apply (Seb, 2026-12-21; 0.7.0) |
-| 70 | Editing a waypoint | HEIGHT and REACHED WITHIN show and change the selected waypoint, else the values for new waypoints; only own waypoints change, a wingman's shows read only and greyed; a new height is the waypoint again with the same id (replaced everywhere); SET CURRENT makes the selected one current (a wingman's too, routes are local); DELETE removes the selected own one, else the current own one, and nothing for a selected wingman's (Seb, 2026-12-21; 0.7.0) |
+| 70 | Editing a waypoint | HEIGHT and REACHED WITHIN show and change the selected waypoint, else the values for new waypoints; only own waypoints change, a wingman's shows read only and greyed; a new height is the waypoint again with the same id (replaced everywhere); SET CURRENT makes the selected one current (a wingman's too, routes are local); DELETE removed the selected own one, else the current own one, and nothing for a selected wingman's (Seb, 2026-12-21; 0.7.0; DELETE became NEXT in 0.8.0, decision 83) |
 | 71 | Radius per waypoint | Each waypoint keeps its arrival radius (set from "radius for new waypoints" at placing); auto-complete reads the current waypoint's own; one without completes at the receiver's radius for new waypoints (Seb, 2026-12-21; 0.7.0) |
 | 72 | Radius line | `NOP1\|D\|sender\|id\|metres` (whole metres 200-20000), after the waypoint line, to the same receivers and the server; `R` was taken (remove). 0.4-0.6 receivers drop it as an unknown type with a debug line and nothing else (checked in the 0.4.0 and 0.6.1 sources); the server keeps it with the copy and does not relay it (0.7.0) |
 | 73 | Edits keep their place | The book keeps a replacement with the same creation time (within 0.5 s) where it was, so an edited waypoint is not the newest for the cap; a newer copy of an id moves to the end (0.7.0) |
 | 74 | Selected row look | The buttons' outline sprite around the row in the theme green (a brighter row without the sprite); the current row keeps its tint, bold name and selected-colour icon (0.7.0) |
 | 75 | Follow me retired | A ping on the own aircraft is a ground ping at its position, on the map and in the cockpit; no follow rows, HUD markers, tracking or messages; `L` lines are decoded and dropped (clients and server), never sent; PingApi v1 `WaypointInfo.Follow` stays, always false (Seb, 2026-12-21; 0.7.0) |
+| 76 | One tab per page | Left: faction, MAP, HUD, empty, PNG (4), WING (5); right: faction, TGT, MIS, empty, WP (4), empty (5, a later DIST tool). Each tab takes its button or the next free one (`PanelButtons.Plan`); the page bars are gone (Seb, 2026-12-21; 0.8.0) |
+| 77 | WING tab | "GROUP MANAGEMENT AND SETTINGS" (auto-sized to 80 % at least, else "GROUP AND SETTINGS"): WHOLE TEAM, WINGMAN NAMES, the players with REMOVE and ASK, the requests, then all former PNG settings (Seb, 2026-12-21; 0.8.0) |
+| 78 | Unit pings | Any unit gives a unit ping, friendly ones and players included; no wingman request by ping (ASK on WING; requests from older clients still arrive). The wire is unchanged (`T` with the unit id); each viewer decides friend or foe by the unit's side; an unknown unit keeps the diamond (Seb, 2026-12-21; 0.8.0) |
+| 79 | Ping labels | Name (ground) or the unit's code (`UnitDefinition.code`, else its name) above, the range below, on the HUD and the map; the label in the sender's colour (`PingStyle.LabelInSenderColour`, to check on screenshots); unit pings show the unit's own icon half again as big with a thick frame (Seb, 2026-12-21; 0.8.0) |
+| 80 | Frame colours | Enemy `#FF7A00`, friendly `#2F5BFF`: at least ΔE 30 (CIE Lab) from the hostile reds, the selected and designation yellows, the outdated red, the map's friendly blue, the wingman cyan, the HUD green, Primeva's orange and the palette; only Boscali's spectator violet is nearer to the blue (25). Future phase 5 colour slots (0.8.0) |
+| 81 | PNG list | Like the TGT tab: the title, a green box with CLEAR PINGS and the hint, the list box filling the rest; rows with the checkmark: unticking an own ping removes it for everyone, someone else's hides it here until it expires, ticking shows it (Seb, 2026-12-21; 0.8.0) |
+| 82 | WP checkmark | Unticking deletes an own waypoint for everyone and hides a wingman's here only (ticking shows it); the shown/hidden box for own waypoints is gone (Seb, 2026-12-21; 0.8.0) |
+| 83 | NEXT | Replaces DELETE: the current waypoint done, the next open one in order current; greyed without a current one or at the last; on a selected wingman's waypoint it steps my view of his route (Seb, 2026-12-21; 0.8.0) |
+| 84 | WP layout | One green box under the title with the values caption, HEIGHT, REACHED WITHIN, SET CURRENT, NEXT, CLEAR and ROUTE LINES, the hint under it, the list box filling the rest; the PNG tab the same way (Seb, 2026-12-21; 0.8.0) |
+| 85 | List margins | Rows inside a copied list box keep a measured margin: the box's widest sliced outline less the viewport's inset plus 4 px, on the right also the scrollbar where it lies over the viewport; never less than the game's padding; logged ("Panels: lists") and in the panel dump (Seb's clipping, 2026-12-21; 0.8.0) |
+| 86 | Waypoint heights | Every row in one style: the preset label, else thousands with one decimal ("3k m", "9.1k m", "10k ft"), tens below a thousand (Seb, 2026-12-21; 0.8.0) |
+| 87 | Reached within | 1, 3, 5, 8 nm (1852, 5556, 9260, 14816 m), default 3 nm, km labels with one decimal under metric units; a config at an old default (1.5 km, 2 nm) gets 3 nm, other values snap to the nearest, on a tie the smaller (ConfigVersion 6) (Seb, 2026-12-21; 0.8.0) |

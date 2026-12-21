@@ -5,16 +5,16 @@ summary: "The hover rule: what is under the cursor decides what the ping key doe
 anchors:
   - path: src/Core/PingKind.cs
     symbol: PingRules
-    lines: [46, 82]
-    hash: sha256:118ab7cd48c84c75
+    lines: [50, 86]
+    hash: sha256:496186bd42c1bdc1
     quote: public static class PingRules
   - path: src/Core/PingKind.cs
     symbol: DisplaySettings
-    lines: [85, 107]
+    lines: [89, 111]
     hash: sha256:d7fe0bcf6c76c412
     quote: public sealed class DisplaySettings
 tags: [core]
-updated: 2026-12-21T00:32:53Z
+updated: 2026-12-21T00:54:44Z
 author: claude
 ---
 
@@ -40,3 +40,6 @@ Seb's spec (2026-12-19) puts all four actions on one key. The rule is Unity-free
 
 ## 0.7.0 (phase 9)
 `KindFor(Self)` is `Ground` (a ping on the own aircraft marks the ground there); `Follow` is only `IsRetired`, no waypoint kind.
+
+## 0.8.0 (phase 11)
+`KindFor`: an enemy, a friendly player and friendly AI all give `Target` (a unit ping); no hover gives `Wingman` any more.

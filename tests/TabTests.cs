@@ -181,8 +181,8 @@ public class PanelChoicesTests
         Assert.Equal(new double[] { 15, 30, 60, 300 }, PanelChoices.Lifetimes);
         Assert.Equal(new[] { "15S", "30S", "1M", "5M" }, PanelChoices.LifetimeLabels);
         Assert.Equal(new double[] { 1, 3, 5, 10 }, PanelChoices.PingsPerPlayer);
-        Assert.Equal(new double[] { 0.5, 1, 2, 3 }, PanelChoices.ArrivalRadiiNm);
-        Assert.Equal(new[] { 926.0, 1852.0, 3704.0, 5556.0 }, PanelChoices.ArrivalRadii);
+        Assert.Equal(new double[] { 1, 3, 5, 8 }, PanelChoices.ArrivalRadiiNm);
+        Assert.Equal(new[] { 1852.0, 5556.0, 9260.0, 14816.0 }, PanelChoices.ArrivalRadii);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public class PanelChoicesTests
     {
         Assert.Equal(30, PanelChoices.DefaultLifetime);
         Assert.Equal(5, PanelChoices.DefaultPingsPerPlayer);
-        Assert.Equal(3704, PanelChoices.DefaultArrivalRadius, 6);
+        Assert.Equal(5556, PanelChoices.DefaultArrivalRadius, 6);
         Assert.True(PanelChoices.Offered(PanelChoices.Lifetimes, PanelChoices.DefaultLifetime));
         Assert.True(PanelChoices.Offered(PanelChoices.PingsPerPlayer, PanelChoices.DefaultPingsPerPlayer));
         Assert.True(PanelChoices.Offered(PanelChoices.ArrivalRadii, PanelChoices.DefaultArrivalRadius));
@@ -226,13 +226,18 @@ public class PanelChoicesTests
         Assert.Equal(expected, PanelChoices.MigrateLifetime(ground, target));
 
     [Theory]
-    [InlineData(1500, 3704)]
-    [InlineData(300, 926)]
-    [InlineData(1000, 926)]
-    [InlineData(2000, 1852)]
-    [InlineData(3000, 3704)]
-    [InlineData(5000, 5556)]
-    [InlineData(20000, 5556)]
+    [InlineData(1500, 5556)]
+    [InlineData(3704, 5556)]
+    [InlineData(300, 1852)]
+    [InlineData(926, 1852)]
+    [InlineData(1852, 1852)]
+    [InlineData(3700, 1852)]
+    [InlineData(5556, 5556)]
+    [InlineData(7408, 5556)]
+    [InlineData(8000, 9260)]
+    [InlineData(12038, 9260)]
+    [InlineData(12100, 14816)]
+    [InlineData(20000, 14816)]
     public void MigrateArrivalRadius_SnapsAndTheOldDefaultGetsTheNew(double metres, double expected) =>
         Assert.Equal(expected, PanelChoices.MigrateArrivalRadius(metres), 6);
 
@@ -246,14 +251,14 @@ public class PanelChoicesTests
     public void MigratePingsPerPlayer_Snaps(int count, int expected) => Assert.Equal(expected, PanelChoices.MigratePingsPerPlayer(count));
 
     [Theory]
-    [InlineData(0, true, "0.5NM")]
-    [InlineData(1, true, "1NM")]
-    [InlineData(2, true, "2NM")]
-    [InlineData(3, true, "3NM")]
-    [InlineData(0, false, "0.9KM")]
-    [InlineData(1, false, "1.9KM")]
-    [InlineData(2, false, "3.7KM")]
-    [InlineData(3, false, "5.6KM")]
+    [InlineData(0, true, "1NM")]
+    [InlineData(1, true, "3NM")]
+    [InlineData(2, true, "5NM")]
+    [InlineData(3, true, "8NM")]
+    [InlineData(0, false, "1.9KM")]
+    [InlineData(1, false, "5.6KM")]
+    [InlineData(2, false, "9.3KM")]
+    [InlineData(3, false, "14.8KM")]
     [InlineData(4, false, "")]
     public void ArrivalRadiusLabel_FollowsTheUnits(int index, bool imperial, string expected) =>
         Assert.Equal(expected, PanelChoices.ArrivalRadiusLabel(index, imperial));

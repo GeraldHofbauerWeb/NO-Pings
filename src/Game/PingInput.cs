@@ -241,13 +241,11 @@ namespace NOPings.Game
                 case PingKind.Ground:
                     return PingService.PlaceOwn(PingKind.Ground, ground, 0);
                 case PingKind.Target:
+                    // Phase 11 (Seb, 2026-12-21): any unit, an enemy or a friendly one, players included; a friendly
+                    // player is no longer asked to be a wingman (that is ASK on the WING tab).
                     FactionHQ hq = GameContext.LocalHQ;
                     GlobalPosition at = hq != null && hq.TryGetKnownPosition(unit, out GlobalPosition known) ? known : unit.GlobalPosition();
                     return PingService.PlaceOwn(PingKind.Target, at, unit.persistentID.Id);
-                case PingKind.Wingman:
-                    // Mod+Select on a friendly player: a wingman request (or the answer to his).
-                    ulong id = unit is Aircraft a && a.Player != null ? a.Player.SteamID : 0;
-                    return id != 0 && Wingmen.Ask(id);
                 default:
                     return false;
             }

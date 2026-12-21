@@ -38,7 +38,7 @@ namespace NOPings.Game
         /// <summary>The mod's tabs were just installed: the panel dump follows on the next driver tick.</summary>
         internal static void PanelsBuilt()
         {
-            if (!panelsDone && (SettingsTab.Screen != null || WaypointTab.Screen != null)) panelsPending = true;
+            if (!panelsDone && (PingsTab.Screen != null || WingTab.Screen != null || WaypointTab.Screen != null)) panelsPending = true;
         }
 
         internal static void Tick(MonoBehaviour host)
@@ -87,11 +87,14 @@ namespace NOPings.Game
             Part(sb, "MAP screen (MapOptions.screen)", b => ScreenTree(b, map != null ? map.screen : null, map != null ? map.transform : null));
             Part(sb, "HUD screen (HUDOptions.screen)", b => ScreenTree(b, hud != null ? hud.screen : null, hud != null ? hud.transform : null));
             Part(sb, "HUD button prefab (HUDOptions.buttonPrefab)", b => Prefab(b, hud != null ? hud.buttonPrefab : null));
-            Part(sb, "PNG panel (NO-Pings)", b => ScreenTree(b, SettingsTab.Screen, null));
+            Part(sb, "List margins (NO-Pings)", b => b.Append(GameLook.ListMargins).Append('\n'));
+            Part(sb, "PNG panel (NO-Pings)", b => ScreenTree(b, PingsTab.Screen, null));
+            Part(sb, "WING panel (NO-Pings)", b => ScreenTree(b, WingTab.Screen, null));
             Part(sb, "WP panel (NO-Pings)", b => ScreenTree(b, WaypointTab.Screen, null));
             string path = Path.Combine(Paths.BepInExRootPath, "NO-Pings-panels.txt");
             File.WriteAllText(path, sb.ToString());
-            Plugin.Log.LogInfo("Panel dump written to BepInEx/NO-Pings-panels.txt (the game's TGT, MAP and HUD screens, the TGT prefabs, the PNG and WP panels).");
+            Plugin.Log.LogInfo("Panel dump written to BepInEx/NO-Pings-panels.txt (the game's TGT, MAP and HUD screens, the TGT prefabs, the list margins, " +
+                               "the PNG, WING and WP panels).");
         }
 
         private static void ThemeColours(StringBuilder sb)

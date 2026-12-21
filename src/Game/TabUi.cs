@@ -170,11 +170,25 @@ namespace NOPings.Game
             internal float RowHeight, Spacing;
             /// <summary>Phase 7: a copy of the TGT list box adds its frame (outline, padding) to the height, and its top padding.</summary>
             internal float Extra, Top;
+            /// <summary>The box takes the rest of the screen and stays when empty (phase 10/11, the TGT list's way).</summary>
+            internal bool Fill;
             private int rows;
+
+            /// <summary>Fill mode: at least <paramref name="minRows"/> rows high, flexible, always there.</summary>
+            internal void SetFill(int minRows)
+            {
+                Fill = true;
+                float least = Math.Max(1, minRows) * RowHeight + (Math.Max(1, minRows) - 1) * Spacing + Extra;
+                Layout.minHeight = least;
+                Layout.preferredHeight = least;
+                Layout.flexibleHeight = 1;
+                if (!Go.activeSelf) Go.SetActive(true);
+            }
 
             internal void Fit(int count)
             {
                 rows = count;
+                if (Fill) return;
                 bool any = count > 0;
                 if (Go.activeSelf != any) Go.SetActive(any);
                 int shown = Math.Min(count, VisibleRows);
@@ -185,12 +199,14 @@ namespace NOPings.Game
             /// <summary>Scrolls just far enough that row <paramref name="index"/> is in view.</summary>
             internal void Reveal(int index)
             {
-                if (index < 0 || rows <= VisibleRows) return;
+                if (index < 0 || (!Fill && rows <= VisibleRows)) return;
                 // New rows get their size in the next layout pass, after ScrollRect.LateUpdate would clamp the position.
                 LayoutRebuilder.ForceRebuildLayoutImmediate(Content);
                 if (Go.transform.parent is RectTransform column) LayoutRebuilder.ForceRebuildLayoutImmediate(column);
                 float step = RowHeight + Spacing;
                 float view = VisibleRows * RowHeight + (VisibleRows - 1) * Spacing;
+                RectTransform viewport = Scroll != null ? Scroll.viewport : null;
+                if (Fill && viewport != null && viewport.rect.height > 1) view = viewport.rect.height - Top;
                 float top = Top + index * step, bottom = top + RowHeight;
                 float y = Content.anchoredPosition.y;
                 if (top < y) y = top;

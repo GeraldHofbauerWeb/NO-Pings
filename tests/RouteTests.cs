@@ -367,9 +367,10 @@ public class ClickFallbackTests
         Assert.Throws<System.ArgumentOutOfRangeException>(() => Binding.Parse("Mod+Select", k => false).OnMouse(-1));
 
     [Fact]
-    public void TheDefaultArrivalRadius_IsTwoNauticalMiles()
+    public void TheDefaultArrivalRadius_IsThreeNauticalMiles()
     {
-        Assert.Equal(3704, RouteState.DefaultArrivalRadius, 6);
+        // 0.8.0 (Seb, 2026-12-21); 2 nm in 0.6-0.7.
+        Assert.Equal(5556, RouteState.DefaultArrivalRadius, 6);
         Assert.Contains(RouteState.DefaultArrivalRadius, PanelChoices.ArrivalRadii);
     }
 }
@@ -560,12 +561,32 @@ public class Phase6Tests
     public void AnOldConfig_IsResetToTeamOffOnce(int marker, bool reset) => Assert.Equal(reset, TeamDefault.NeedsReset(marker));
 
     [Fact]
-    public void TheTabs_TakeTheLowestFreeButton()
+    public void TheTabs_HaveTheirOwnButtons()
     {
-        Assert.Equal(new[] { 5, 4, 3 }, PanelButtons.Order);
-        Assert.Equal(5, PanelButtons.FirstFree(PanelButtons.Order, i => true));
-        Assert.Equal(4, PanelButtons.FirstFree(PanelButtons.Order, i => i != 5));
-        Assert.Equal(-1, PanelButtons.FirstFree(PanelButtons.Order, i => false));
+        // Phase 10 (Seb, 2026-12-21): left PNG 4 and WING 5, right WP 4; 3 and the right 5 stay empty.
+        Assert.Equal(4, PanelButtons.Png);
+        Assert.Equal(5, PanelButtons.Wing);
+        Assert.Equal(4, PanelButtons.Wp);
+        Assert.Equal(new[] { 4, 5, 3 }, PanelButtons.Plan(PanelButtons.Png));
+        Assert.Equal(new[] { 5, 3, 4 }, PanelButtons.Plan(PanelButtons.Wing));
+        Assert.Equal(new[] { 3, 4, 5 }, PanelButtons.Plan(3));
+    }
+
+    [Fact]
+    public void ATakenButton_FallsBackToTheNextFree()
+    {
+        // PNG takes 4, then WING finds 5; were 4 ever the game's, PNG would take 5 and WING 3.
+        var taken = new HashSet<int>();
+        int png = PanelButtons.FirstFree(PanelButtons.Plan(PanelButtons.Png), i => !taken.Contains(i));
+        taken.Add(png);
+        int wing = PanelButtons.FirstFree(PanelButtons.Plan(PanelButtons.Wing), i => !taken.Contains(i));
+        Assert.Equal((4, 5), (png, wing));
+        taken = new HashSet<int> { 4 };
+        png = PanelButtons.FirstFree(PanelButtons.Plan(PanelButtons.Png), i => !taken.Contains(i));
+        taken.Add(png);
+        wing = PanelButtons.FirstFree(PanelButtons.Plan(PanelButtons.Wing), i => !taken.Contains(i));
+        Assert.Equal((5, 3), (png, wing));
+        Assert.Equal(-1, PanelButtons.FirstFree(PanelButtons.Plan(PanelButtons.Wp), i => false));
     }
 
     [Theory]

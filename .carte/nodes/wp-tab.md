@@ -1,15 +1,15 @@
 ---
 kind: component
 title: WP tab
-summary: "The WP tab on the lowest free button of the map's right side panel, in the game's look (phase 7): pages Route (height row, waypoint list with the TGT box, CLEAR and DELETE, arrival radius, route lines) and Wingmen (Team and names switches, wingman rows, requests)."
+summary: "The WP tab on the right button 4: the route only, laid out like the TGT tab (one control box, the list box filling the rest); select, untick to delete or hide, SET CURRENT, NEXT, CLEAR."
 anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
-    lines: [27, 524]
-    hash: sha256:0547932bd1c8cbc2
+    lines: [24, 317]
+    hash: sha256:966375cc8b65bde0
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-21T00:32:52Z
+updated: 2026-12-21T00:54:44Z
 author: claude
 ---
 
@@ -38,3 +38,6 @@ Built from [GameLook](../nodes/game-look.md): the TGT title as "WAYPOINTS", outl
 
 ## Phase 8 (0.7.0)
 A "Waypoint values" group: caption ("NEW WAYPOINTS", "WP3", "WP3 SEB (READ ONLY)"), HEIGHT and REACHED WITHIN from `WaypointEdit.View` (greyed and click-proof for a wingman's waypoint). The row click selects and centres the map, a second click clears; the selected row is outlined (`LookRow.SetSelected`). CLEAR, SET CURRENT and DELETE act per `WaypointEdit`; leaving the tab clears the selection. Phase 9: the ring icon and the "follow me" help are gone.
+
+## 0.8.0 (phase 10 and Seb's later answers)
+The route only, on the right button 4. One green box under the title (caption, HEIGHT, REACHED WITHIN, SET CURRENT, NEXT, CLEAR, ROUTE LINES), the hint, the list box filling the rest. Unticking a row deletes an own waypoint, hides a wingman's (`WaypointEdit.Check`); NEXT replaced DELETE (`RouteState.Next` on the selected waypoint's route, else the own). Heights in one style (`WaypointHeights.ShortText`). The wingmen moved to WING.

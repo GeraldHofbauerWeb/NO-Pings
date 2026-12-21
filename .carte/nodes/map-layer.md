@@ -5,11 +5,11 @@ summary: "Draws the active pings on the maximized map: markers under DynamicMap.
 anchors:
   - path: src/Game/MapLayer.cs
     symbol: MapLayer
-    lines: [27, 245]
-    hash: sha256:ec16640e4c7e7759
+    lines: [32, 344]
+    hash: sha256:9f3066d0a5204ce4
     quote: internal static class MapLayer
 tags: [client]
-updated: 2026-12-20T03:39:55Z
+updated: 2026-12-21T00:54:44Z
 author: claude
 ---
 
@@ -31,3 +31,6 @@ One container under `DynamicMap.iconLayer` with a marker per ping, placed like t
 **0.3.8:** labels are a copy of the waypoint labels' UI Text (the objective marker's `objName`, `WaypointMap.LabelTemplate`) at their size on screen (scale `MapBase / size`), in the owner's colour with a dark outline; the lifetime fade dims ring and dot only. Until the template is known, the mod's bold text; markers are rebuilt once it is.
 
 **0.4.0:** server pings with their label in the server colour; lifetimes per ping.
+
+## 0.8.0 (phase 11)
+Labels like the target lock: the name or code above, the range below (maximized map). A known unit ping is a thick orange or blue frame around the game's own map icon of the unit (`DynamicMap.iconLookup`, at its world position, its size times 1.35), or around the mod's NATO icon while the map shows none; an unknown unit keeps the diamond. Hidden pings (`PingService.Drawn`) are not drawn; a marker is rebuilt when its look changes.

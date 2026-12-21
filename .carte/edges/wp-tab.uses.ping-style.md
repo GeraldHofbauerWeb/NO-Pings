@@ -1,0 +1,8 @@
+---
+from: wp-tab
+to: ping-style
+type: uses
+summary: The checkmark rule via WaypointEdit.Check.
+updated: 2026-12-21T00:54:45Z
+author: claude
+---

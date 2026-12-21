@@ -92,6 +92,12 @@ namespace NOPings.Game
         internal static Color Warning => Theme(t => t.Warning, new Color(1f, 0.85f, 0.2f));
         /// <summary>The clear button without anything to clear (TargetListSelector: Color.gray).</summary>
         internal static Color Idle => Color.gray;
+        /// <summary>The map's unit icon colours (the TGT row's): a unit ping's NATO icon in the list and on the map.</summary>
+        internal static Color HostileIcon => Theme(t => t.MapIconHostile, new Color(1f, 0.25f, 0.21f));
+        internal static Color FriendlyIcon => Theme(t => t.MapIconFriendly, new Color(0.16f, 0.64f, 1f));
+        /// <summary>The HUD's unit colours: a unit ping's NATO icon in the cockpit overlay.</summary>
+        internal static Color HudHostile => Theme(t => t.HudUnitHostile, new Color(1f, 0.25f, 0.21f));
+        internal static Color HudFriendly => Theme(t => t.HudUnitFriendly, new Color(0.16f, 0.64f, 1f));
         /// <summary>A selected friendly icon on the map: the current waypoint's icon.</summary>
         internal static Color Selected => Theme(t => t.MapIconFriendlySelected, new Color(1f, 1f, 0.4f));
 
@@ -278,6 +284,11 @@ namespace NOPings.Game
                     title.text = text;
                     title.alignment = TextAlignmentOptions.Center;
                     title.raycastTarget = false;
+                    // A long title (WING's) shrinks a little rather than run over the frame.
+                    title.textWrappingMode = TextWrappingModes.NoWrap;
+                    title.enableAutoSizing = true;
+                    title.fontSizeMax = template.fontSize;
+                    title.fontSizeMin = template.fontSize * TitleMinScale;
                     float height = template.rectTransform.rect.height;
                     Size(copy, Mathf.Clamp(height, 20, 44), 1);
                     Logged("title", "a copy of \"" + template.text.Trim() + "\" (" + source.name + ", " + template.fontSize.ToString("0") + " pt)");
@@ -293,6 +304,27 @@ namespace NOPings.Game
             own.alignment = TextAlignmentOptions.Center;
             own.color = On;
             return own;
+        }
+
+        /// <summary>A title may shrink to this share of the game's title size and still read as one.</summary>
+        internal const float TitleMinScale = 0.8f;
+
+        /// <summary>
+        /// Whether <paramref name="text"/> fits the title's width at no less than <see cref="TitleMinScale"/> of its size;
+        /// null while the title has no width yet (not laid out).
+        /// </summary>
+        internal static bool? TitleFits(TMP_Text title, string text)
+        {
+            float width = title.rectTransform.rect.width;
+            if (width <= 1) return null;
+            bool auto = title.enableAutoSizing;
+            float size = title.fontSize;
+            title.enableAutoSizing = false;
+            title.fontSize = title.fontSizeMax > 0 ? title.fontSizeMax : size;
+            float needed = title.GetPreferredValues(text, float.PositiveInfinity, float.PositiveInfinity).x;
+            title.fontSize = size;
+            title.enableAutoSizing = auto;
+            return needed * TitleMinScale <= width;
         }
 
         /// <summary>The topmost text of the screen that belongs to no button, no list and not the tab button.</summary>
@@ -663,6 +695,59 @@ namespace NOPings.Game
             internal float Extra;
             internal float Spacing;
             internal float Top;
+            /// <summary>The rows' inner margin inside the box (Seb, 2026-12-21: the box and the text touched the outline).</summary>
+            internal int PadLeft, PadRight;
+            internal string Measured;
+        }
+
+        /// <summary>The gap rows keep to the list box's outline, in the box's units (a few px, as the TGT rows keep).</summary>
+        private const float RowGap = 4f;
+
+        /// <summary>What the last list copy measured, for the log and the panel dump.</summary>
+        internal static string ListMargins { get; private set; } = "not measured";
+
+        /// <summary>A rectangle of <paramref name="rt"/> in <paramref name="space"/>'s local units.</summary>
+        private static Rect RectIn(RectTransform space, RectTransform rt)
+        {
+            var c = new Vector3[4];
+            rt.GetWorldCorners(c);
+            Vector3 a = space.InverseTransformPoint(c[0]), b = space.InverseTransformPoint(c[2]);
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
+
+        /// <summary>
+        /// The rows' inner margin, measured on the live TGT list: the widest sliced outline among the box's own images,
+        /// less what the viewport is inset from the box already, plus <see cref="RowGap"/>; on the right also the
+        /// scrollbar where it lies over the viewport. Never less than the game's own layout padding.
+        /// </summary>
+        private static void MeasureMargins(ListTemplate t, VerticalLayoutGroup layout)
+        {
+            var boxRect = (RectTransform)t.Box;
+            RectTransform view = t.Scroll.viewport != null ? t.Scroll.viewport : (RectTransform)t.Scroll.transform;
+            Transform bar = t.Scroll.verticalScrollbar != null ? t.Scroll.verticalScrollbar.transform : null;
+            float border = 0;
+            foreach (Image img in t.Box.GetComponentsInChildren<Image>(true))
+            {
+                if (img.transform.IsChildOf(t.Content) || (bar != null && img.transform.IsChildOf(bar))) continue;
+                if (img.sprite == null || img.type != Image.Type.Sliced) continue;
+                float ppu = Mathf.Max(0.01f, img.pixelsPerUnit * img.pixelsPerUnitMultiplier);
+                border = Mathf.Max(border, Mathf.Max(img.sprite.border.x, img.sprite.border.z) / ppu);
+            }
+            Rect box = boxRect.rect;
+            Rect inner = RectIn(boxRect, view);
+            float insetLeft = Mathf.Max(0, inner.xMin - box.xMin), insetRight = Mathf.Max(0, box.xMax - inner.xMax);
+            float barRoom = 0;
+            if (bar is RectTransform barRect)
+            {
+                Rect b = RectIn(boxRect, barRect);
+                if (b.xMin < inner.xMax && b.xMax > inner.xMin) barRoom = inner.xMax - b.xMin + 2;
+            }
+            int gameLeft = layout != null ? layout.padding.left : 0, gameRight = layout != null ? layout.padding.right : 0;
+            t.PadLeft = Mathf.CeilToInt(Mathf.Max(gameLeft, border + RowGap - insetLeft));
+            t.PadRight = Mathf.CeilToInt(Mathf.Max(gameRight, border + RowGap - insetRight) + barRoom);
+            t.Measured = "rows padded " + t.PadLeft + " px left, " + t.PadRight + " px right (outline " + border.ToString("0.#") + " px, viewport inset " +
+                         insetLeft.ToString("0.#") + "/" + insetRight.ToString("0.#") + " px, scrollbar over the viewport " + barRoom.ToString("0.#") +
+                         " px, the game's padding " + gameLeft + "/" + gameRight + ", gap " + RowGap.ToString("0") + ")";
         }
 
         private static ListTemplate FindListTemplate()
@@ -683,7 +768,7 @@ namespace NOPings.Game
             var boxRect = (RectTransform)box;
             RectTransform view = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
             var layout = content.GetComponent<VerticalLayoutGroup>();
-            return new ListTemplate
+            var t = new ListTemplate
             {
                 Box = box,
                 Scroll = scroll,
@@ -692,6 +777,8 @@ namespace NOPings.Game
                 Spacing = layout != null ? layout.spacing : 0,
                 Top = layout != null ? layout.padding.top : 0,
             };
+            MeasureMargins(t, layout);
+            return t;
         }
 
         /// <summary>Whether the other children of <paramref name="p"/> are decoration only (no text, button, list or layout).</summary>
@@ -713,7 +800,8 @@ namespace NOPings.Game
         /// A scrolling list like the TGT tab's (a copy of its box: outline, ScrollRect, scrollbar), rows go into
         /// <see cref="TabUi.ScrollList.Content"/>; else the mod's own (0.4.4/0.5.1) with the game's scrollbar.
         /// </summary>
-        internal static TabUi.ScrollList List(Transform parent, string name, int visibleRows, float rowHeight, float fallbackSpacing)
+        /// <param name="fill">The list box takes the rest of the screen (the TGT list's way, phase 10/11) and stays there when empty.</param>
+        internal static TabUi.ScrollList List(Transform parent, string name, int visibleRows, float rowHeight, float fallbackSpacing, bool fill = false)
         {
             try
             {
@@ -741,6 +829,11 @@ namespace NOPings.Game
                     layout.childControlWidth = layout.childControlHeight = true;
                     layout.childForceExpandWidth = true;
                     layout.childForceExpandHeight = false;
+                    // The rows' width is the viewport's inner width less the measured margin (Seb's clipping, 2026-12-21).
+                    layout.padding = new RectOffset(t.PadLeft, t.PadRight, layout.padding.top, layout.padding.bottom);
+                    content.offsetMin = new Vector2(0, content.offsetMin.y);
+                    content.offsetMax = new Vector2(0, content.offsetMax.y);
+                    ListMargins = t.Measured;
                     ContentSizeFitter fit = content.GetComponent<ContentSizeFitter>() ?? content.gameObject.AddComponent<ContentSizeFitter>();
                     fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
                     fit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
@@ -762,12 +855,14 @@ namespace NOPings.Game
                     rt.pivot = new Vector2(0.5f, 1);
                     LayoutElement le = Size(copy, 0, 1);
                     Logged("lists", "copies of the TGT list box " + t.Box.name + " (outline and scrollbar), spacing " + layout.spacing.ToString("0") +
-                                    ", frame " + t.Extra.ToString("0") + " px");
-                    return new TabUi.ScrollList
+                                    ", frame " + t.Extra.ToString("0") + " px, " + t.Measured);
+                    var list = new TabUi.ScrollList
                     {
                         Go = copy, Content = content, Scroll = scroll, Layout = le, VisibleRows = visibleRows, RowHeight = rowHeight,
                         Spacing = layout.spacing, Extra = t.Extra, Top = t.Top,
                     };
+                    if (fill) list.SetFill(visibleRows);
+                    return list;
                 }
                 Logged("lists", "the TGT list was not found, the mod's own scrolling lists");
             }
@@ -775,7 +870,26 @@ namespace NOPings.Game
             {
                 Logged("lists", "copying the TGT list failed (" + e.Message + "), the mod's own scrolling lists");
             }
-            return TabUi.ScrollingList(parent, name, visibleRows, rowHeight, fallbackSpacing);
+            TabUi.ScrollList own = TabUi.ScrollingList(parent, name, visibleRows, rowHeight, fallbackSpacing);
+            if (fill) own.SetFill(visibleRows);
+            return own;
+        }
+
+        /// <summary>A grey note inside a list box (an empty list's text), above the rows and outside the layout.</summary>
+        internal static TextMeshProUGUI ListNote(TabUi.ScrollList list, string text)
+        {
+            TextMeshProUGUI note = Ui.Text(list.Go.transform, "Note", 14, TextAlignmentOptions.TopLeft, outline: false);
+            note.text = text;
+            note.color = TabUi.OffColor;
+            note.textWrappingMode = TextWrappingModes.Normal;
+            note.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rt = note.rectTransform;
+            rt.anchorMin = new Vector2(0, 1);
+            rt.anchorMax = new Vector2(1, 1);
+            rt.pivot = new Vector2(0.5f, 1);
+            rt.offsetMin = new Vector2(12, -44);
+            rt.offsetMax = new Vector2(-12, -10);
+            return note;
         }
 
         // ---- rows ----
@@ -787,7 +901,7 @@ namespace NOPings.Game
             internal Image Icon, Box, Check;
             internal TMP_Text Name, Right;
             internal bool Game;
-            private Image highlight, selection;
+            private Image highlight, selection, frame;
             private bool outlined;
             private float reserved;
             private float height;
@@ -821,6 +935,27 @@ namespace NOPings.Game
                 }
                 r.selection.enabled = false;
                 return r;
+            }
+
+            /// <summary>A unit ping's thick frame around the row's icon (phase 11: orange enemy, blue friendly), or none.</summary>
+            internal void SetIconFrame(Color? colour)
+            {
+                if (colour == null)
+                {
+                    if (frame != null && frame.enabled) frame.enabled = false;
+                    return;
+                }
+                if (frame == null)
+                {
+                    frame = Ui.Image(Icon.transform, "Frame", Ui.Frame, Vector2.zero);
+                    RectTransform rt = frame.rectTransform;
+                    rt.anchorMin = Vector2.zero;
+                    rt.anchorMax = Vector2.one;
+                    rt.offsetMin = new Vector2(-3, -3);
+                    rt.offsetMax = new Vector2(3, 3);
+                }
+                if (!frame.enabled) frame.enabled = true;
+                frame.color = colour.Value;
             }
 
             /// <summary>The selected waypoint (phase 8): outlined in the theme green, or a brighter row; current and selected can both apply.</summary>

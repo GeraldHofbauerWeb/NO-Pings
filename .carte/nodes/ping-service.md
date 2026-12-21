@@ -5,11 +5,11 @@ summary: "The client's pings: the book, own ping ids, placing and removing own p
 anchors:
   - path: src/Game/PingService.cs
     symbol: PingService
-    lines: [11, 226]
-    hash: sha256:2f58ae739a0b07fc
+    lines: [11, 238]
+    hash: sha256:3778660892f0780e
     quote: internal static class PingService
 tags: [client]
-updated: 2026-12-21T00:32:53Z
+updated: 2026-12-21T00:54:45Z
 author: claude
 ---
 
@@ -33,3 +33,6 @@ author: claude
 
 ## 0.7.0
 `OwnPingsFor` adds each waypoint's radius line after it; `OnRemote` drops a follow waypoint (debug) and hands radius lines to `Waypoints.OnRadius`.
+
+## 0.8.0
+`Hidden` (`PingVisibility`, the PNG list's unticked pings, pruned with the book, cleared with a mission) and `Drawn` (what the map and the HUD draw).

@@ -16,7 +16,7 @@ namespace NOPings.Core
         /// The main label: a unit ping's code ("MBT"); none for a ground ping (Seb, 2026-12-21: just the circle, then the
         /// info at the end) and none for a unit this client does not know (its sender is at the end already).
         /// </summary>
-        public static string Main(PingLabelLayout layout) =>
+        public static string MainLabel(PingLabelLayout layout) =>
             layout != null && (layout.Kind == PingLookKind.EnemyUnit || layout.Kind == PingLookKind.FriendlyUnit) ? layout.Top ?? "" : "";
 
         /// <summary>The values joined as the row reads them, empty ones left out: "You | Hc76 | 4.7nm | 0:41".</summary>

@@ -140,7 +140,7 @@ namespace NOPings.Game
                 r.Ui.Icon.color = mark.Frame ?? mark.IconColour;
                 r.Ui.SetIconFrame(null);
                 // Phase 13 (Seb): the unit's code (a ground ping has none), then "You | Hc76 | 4.7nm | 0:41" at the end.
-                r.Ui.Name.text = PingRowText.Main(mark.Layout);
+                r.Ui.Name.text = PingRowText.MainLabel(mark.Layout);
                 r.Ui.Name.color = mark.LabelColour;
                 r.Ui.Line.Set(row.Sender, TabUi.GridText(PingPositions.Map(row.Ping)), row.DistanceLabel, row.RemainingLabel);
                 r.Ui.Line.SetColour(mark.LabelColour);

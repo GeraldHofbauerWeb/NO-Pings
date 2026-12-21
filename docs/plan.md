@@ -1525,6 +1525,28 @@ and the game's settings apply.
    its icon, the per-reason list (gear, landing mode, pilot icons).
 8. Version 0.14.1. The tab row text size (open point 0) stays Gerry's.
 
+### Added: the PNG row of an outdated contact like the TGT row (Seb, 2026-12-21)
+
+Seb: for a ping on an outdated contact the PNG row takes exactly the style of the TGT row for a lock on such a target:
+instead of the grid and "-" for the range, a single "?"; grid and range come back when the target is revealed again.
+
+- **What the game does (IL):** `TargetListSelector_UnitItem.Update` writes `"?"` instead of the grid when its
+  `ShouldShowGrid` is false: `IsTargetPositionAccurate(unit, 100)` for a unit of another side (own-side units always show
+  the grid). It then appends `" | " + DistanceReading(` the distance to `TryGetKnownPosition )` while the side tracks the
+  unit, so the game's row can read "? | 6.0nm"; Seb wants the single "?".
+- **Plan:**
+  1. The PNG row of a unit ping: while the unit fails the TGT row's own test (`IsTargetPositionAccurate(unit, 100)`,
+     own-side units never), the grid and range columns are replaced by one "?" (no separator, no range, no "-"); sender
+     and time stay. Back to "grid | range" as soon as the test passes again (the list's refresh).
+  2. **The threshold (Seb):** 100 m for the row, like the TGT row, so the PNG row matches the TGT row for the same unit.
+     The HUD, the map ("RNG -"), the outdated colour and the "?" icon keep the 20 m test of the game's map lock box and
+     HUD; between 20 and 100 m the row still shows grid and range while the map says "RNG -" (accepted).
+  3. Phase 17's "-" in the PNG range column is replaced by this.
+  4. The "?" takes the grid column's place; the column widths stay as they are (open point 0: the row text sizing is
+     Gerry's).
+  5. **Tests:** Core: the row text for an outdated unit ("?", no range), own side never, the 100 m threshold, the
+     return of grid and range.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1578,7 +1600,7 @@ and the game's settings apply.
     most 10 waypoints with numbers reused, the route in placement order. Built 2026-12-21 as 0.14.0, in-game test open.
 19. A pinged unit always fully visible (plan above, Seb 2026-12-21): while a unit ping is shown, its icon shows on both
     HUDs and the map despite the game's hiding (gear down, landing mode, pilot icons, map filters); the game's rules
-    again when the ping ends; never our label without its icon.
+    again when the ping ends; never our label without its icon; the PNG row of an outdated contact a single "?" as in TGT.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT

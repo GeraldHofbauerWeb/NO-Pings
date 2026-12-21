@@ -36,14 +36,14 @@ namespace NOPings.Core
         /// <summary>
         /// The frame of an enemy unit ping: an orange that keeps at least ΔE 30 (CIE Lab) from the hostile reds, the
         /// selected and designation yellows, the outdated red, the wingman cyan, the player palette and the faction colours
-        /// (see the tests). A future phase 5 colour slot.
+        /// (see the tests). The default of the "NO-Pings Enemy Unit Ping" colour (phase 5).
         /// </summary>
         public const string EnemyFrame = "#FF7A00";
 
         /// <summary>
         /// The frame of a friendly unit ping: a strong blue, at least ΔE 30 from the map's friendly blue (so it stands out
         /// around a friendly icon), the wingman cyan, the palette violet and the other meaning colours; only the Boscali
-        /// spectator violet comes closer (ΔE 25). A future phase 5 colour slot.
+        /// spectator violet comes closer (ΔE 25). The default of the "NO-Pings Friendly Unit Ping" colour (phase 5).
         /// </summary>
         public const string FriendlyFrame = "#2F5BFF";
 
@@ -66,8 +66,9 @@ namespace NOPings.Core
         /// <summary>The label colour: the sender's, or the frame's (see <see cref="LabelInSenderColour"/>).</summary>
         public static string LabelColour(string senderColour, string frame) => LabelInSenderColour || frame == null ? senderColour : frame;
 
+        /// <summary>The frame's colour from the active theme's NO-Pings colours (phase 5; the constants above are the defaults).</summary>
         public static string FrameOf(PingLookKind kind) =>
-            kind == PingLookKind.Ground ? null : kind == PingLookKind.FriendlyUnit ? FriendlyFrame : EnemyFrame;
+            kind == PingLookKind.Ground ? null : kind == PingLookKind.FriendlyUnit ? PingColours.Current.FriendlyFrame : PingColours.Current.EnemyFrame;
 
         /// <summary>
         /// The unit's short code (UnitDefinition.code, "MBT", "SAM R"), else its name, else "UNIT"; trimmed, as the game's

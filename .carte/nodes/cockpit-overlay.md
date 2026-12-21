@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
     lines: [29, 446]
-    hash: sha256:773e16351d98bdd7
+    hash: sha256:bcd6f31bb5a61c80
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-21T00:54:44Z
+updated: 2026-12-21T01:10:27Z
 author: claude
 ---
 
@@ -36,3 +36,6 @@ The game has two HUD modes (legacy canvas and physical 3D). The physical one is 
 
 ## 0.8.0 (phase 11)
 On screen the name or code above the icon and the range below; a unit ping shows its HUD icon (`hostileIcon`/`friendlyIcon`) half again as big in the HUD's side colour with the frame; off screen one line at the arrow's tail; waypoints unchanged. Hidden pings are not drawn; a marker is rebuilt when its look changes.
+
+## 0.9.0
+Markers rebuild on `ColourStore.Signature`; commander markers by kind.

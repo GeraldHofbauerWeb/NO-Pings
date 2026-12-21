@@ -72,7 +72,8 @@ namespace NOPings.Core
 
         public int IndexOf(ulong id) => chosen.TryGetValue(id, out int i) ? i : PlayerColours.DefaultIndex(id);
 
-        public string Of(ulong id) => PlayerColours.Palette[IndexOf(id)];
+        /// <summary>The player's colour: his palette slot in the active theme's NO-Pings colours (phase 5).</summary>
+        public string Of(ulong id) => PingColours.Current.Player(IndexOf(id));
 
         public bool IsChosen(ulong id) => chosen.ContainsKey(id);
 
@@ -83,7 +84,7 @@ namespace NOPings.Core
             if (i == PlayerColours.DefaultIndex(id)) chosen.Remove(id);
             else chosen[id] = i;
             Revision++;
-            return PlayerColours.Palette[i];
+            return PingColours.Current.Player(i);
         }
 
         /// <summary>Takes over a colour picked before 0.3.6 (a wingman's), if it is a palette colour and nothing is chosen yet.</summary>

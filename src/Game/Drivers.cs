@@ -18,6 +18,7 @@ namespace NOPings.Game
             if (Plugin.Headless) return;
             double now = PingService.Now;
             Guard.Run("ping service", PingService.Tick);
+            Guard.Run("colours", ColourStore.Tick);
             if (!bindingsChecked && Rewired.ReInput.isReady)
             {
                 // At load Rewired was not up yet, so the game action names could not be checked.

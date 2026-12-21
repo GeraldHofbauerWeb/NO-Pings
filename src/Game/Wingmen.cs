@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NOPings.Core;
 using UnityEngine;
+using Ping = NOPings.Core.Ping;
 
 namespace NOPings.Game
 {
@@ -72,13 +73,19 @@ namespace NOPings.Game
 
         internal static bool IsSelectedOnline(ulong id) => Book.IsSelectedFriend(id) && SteamTransport.IsModded(id);
 
-        /// <summary>A player's colour as this client shows it (own colour too).</summary>
+        /// <summary>A player's colour as this client shows it (own colour too), from the active theme's palette (phase 5).</summary>
         internal static Color ColourOf(ulong id)
         {
-            // The server's markers (phase 4): the HUD's objective green, apart from the player palette.
-            if (id == PingRules.ServerSender)
-                return PlayerColours.TryParse(ServerViews.ServerColour, out (byte r, byte g, byte b) s) ? new Color32(s.r, s.g, s.b, 255) : Color.green;
-            return PlayerColours.TryParse(Colours.Of(id), out (byte r, byte g, byte b) c) ? new Color32(c.r, c.g, c.b, 255) : Color.white;
+            // The server's markers (phase 4) without their source: the mission target slot.
+            if (id == PingRules.ServerSender) return ColourStore.ToColor(PingColours.Current.Commander(PingSource.MissionTarget));
+            return ColourStore.ToColor(Colours.Of(id));
+        }
+
+        /// <summary>A ping's colour: its sender's, a commander marker's by its kind (phase 5, one slot per type, Seb).</summary>
+        internal static Color ColourOf(Ping p)
+        {
+            if (p != null && p.IsServer) return ColourStore.ToColor(PingColours.Current.Commander(p.Source));
+            return ColourOf(p != null ? p.Sender : 0);
         }
 
         /// <summary>Mod+Select on a friendly player: ask him (or accept his open request).</summary>

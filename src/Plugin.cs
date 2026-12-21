@@ -38,7 +38,6 @@ namespace NOPings
         internal static ConfigEntry<bool> StaleContacts;
         internal static ConfigEntry<bool> RouteLines;
         internal static ConfigEntry<bool> WingmanNames;
-        internal static ConfigEntry<string> WingmanColour;
         internal static ConfigEntry<int> TeamDefault;
         internal static ConfigEntry<string> FriendList;
         internal static ConfigEntry<string> PlayerColours;
@@ -188,8 +187,11 @@ namespace NOPings
             WingmanNames = Config.Bind("Wingmen", "NamesOnHud", false,
                 "Shows each wingman's name next to his aircraft in the cockpit view all the time, while the aircraft is in view " +
                 "(the game shows an ally's name only while you look at him). Switch on the WP tab's Wingmen page.");
-            WingmanColour = Config.Bind("Display", "WingmanColour", Core.WingmanColour.Default,
-                "The colour of every wingman's aircraft on the map and the HUD (#RRGGBB). Selected icons keep the game's selected colour.");
+            // Phase 5 (0.9.0): the wingman colour is "NO-Pings Map Icon Wingman" in the game's colour menu now; a colour set
+            // here moves to the install-wide default once and the entry goes.
+            ConfigEntry<string> oldWingman = Config.Bind("Display", "WingmanColour", Core.WingmanColour.Default, "Replaced by the colour menu.");
+            if (!Headless) Game.ColourStore.MigrateWingman(oldWingman.Value);
+            Config.Remove(oldWingman.Definition);
             WaypointHeight = Config.Bind("Waypoints", "Height", Core.WaypointHeights.DefaultIndex,
                 "The height new waypoints get: 0 ground, 1-5 = 10k-50k ft (imperial) or 3k-15k m (metric). Set in the WP tab.");
             RouteLines = Config.Bind("Waypoints", "RouteLines", true, "Draws the lines between a route's waypoints on the map.");
@@ -240,7 +242,6 @@ namespace NOPings
             foreach (ConfigEntry<bool> d in new[] { ShowPlayerPings, ShowMissionTargets, ShowAcceptedRequests, ShowObjectives })
                 d.SettingChanged += apply;
             StaleContacts.SettingChanged += (_, __) => Game.StaleColours.RepaintAll();
-            WingmanColour.SettingChanged += (_, __) => Game.WingmanUnits.ColourChanged();
         }
 
         // Each patch class on its own, so one that no longer finds its target after a game update costs only itself.

@@ -97,6 +97,47 @@ namespace NOPings.Game
                                "the PNG, WING and WP panels).");
         }
 
+        /// <summary>
+        /// Phase 5: the first time the colour menu builds its rows in a game start (main menu or mission), its hierarchy,
+        /// the scroll content the NO-PINGS section goes into, the colour section and the title and row prefabs, to
+        /// BepInEx/NO-Pings-colours.txt.
+        /// </summary>
+        internal static void WriteColourMenu(AccessibilityMenu menu, Transform colourSection, Transform content, NuclearOption.UI.CategoryTitle title,
+            NuclearOption.UI.ColorPicker row)
+        {
+            var sb = new StringBuilder();
+            sb.Append("NO-Pings colour menu dump ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))
+              .Append(", screen ").Append(Screen.width).Append('x').Append(Screen.height).Append(", NO-Pings ").Append(MyPluginInfo.PLUGIN_VERSION).Append("\n\n");
+            Part(sb, "Theme", ThemeColours);
+            Part(sb, "Scroll content (the sections' common parent)", b =>
+            {
+                if (content == null) { b.Append("not found\n"); return; }
+                b.Append(PathOf(content)).Append('\n');
+                PanelTree(b, content, 0, 3);
+            });
+            Part(sb, "Colour section (colorThemeTransform)", b =>
+            {
+                if (colourSection == null) { b.Append("not found\n"); return; }
+                PanelTree(b, colourSection, 0, 4);
+            });
+            Part(sb, "Category title prefab", b => Prefab(b, title != null ? title.gameObject : null));
+            Part(sb, "Colour row prefab (colorPickerPrefab)", b => Prefab(b, row != null ? row.gameObject : null));
+            Part(sb, "The whole menu (AccessibilityMenu)", b =>
+            {
+                if (menu == null) { b.Append("not found\n"); return; }
+                b.Append(PathOf(menu.transform)).Append('\n');
+                PanelTree(b, menu.transform, 0, 8);
+            });
+            Part(sb, "NO-Pings colours", b =>
+            {
+                foreach (Core.ColourSlot slot in Core.ColourSlots.All)
+                    b.Append("  ").Append(slot.Id).Append(' ').Append(Core.PingColours.Current.Get(slot.Id))
+                     .Append(Core.PingColours.Current.IsSet(slot.Id) ? " (set)" : " (default)").Append('\n');
+            });
+            File.WriteAllText(Path.Combine(Paths.BepInExRootPath, "NO-Pings-colours.txt"), sb.ToString());
+            Plugin.Log.LogInfo("Colour menu dump written to BepInEx/NO-Pings-colours.txt.");
+        }
+
         private static void ThemeColours(StringBuilder sb)
         {
             ThemeGroup group = ThemeManager.Active;
@@ -123,7 +164,9 @@ namespace NOPings.Game
             PanelTree(sb, prefab.transform, 0);
         }
 
-        private static void PanelTree(StringBuilder sb, Transform t, int depth)
+        private static void PanelTree(StringBuilder sb, Transform t, int depth) => PanelTree(sb, t, depth, PanelDepth);
+
+        private static void PanelTree(StringBuilder sb, Transform t, int depth, int maxDepth)
         {
             string pad = new string(' ', depth * 2);
             sb.Append(pad).Append(t.name);
@@ -139,8 +182,8 @@ namespace NOPings.Game
                 if (c == null || c is Transform) continue;
                 sb.Append(pad).Append("  - ").Append(Describe(c)).Append('\n');
             }
-            if (depth >= PanelDepth) { if (t.childCount > 0) sb.Append(pad).Append("  (").Append(t.childCount).Append(" children below max depth)\n"); return; }
-            for (int i = 0; i < t.childCount && i < PanelChildren; i++) PanelTree(sb, t.GetChild(i), depth + 1);
+            if (depth >= maxDepth) { if (t.childCount > 0) sb.Append(pad).Append("  (").Append(t.childCount).Append(" children below max depth)\n"); return; }
+            for (int i = 0; i < t.childCount && i < PanelChildren; i++) PanelTree(sb, t.GetChild(i), depth + 1, maxDepth);
             if (t.childCount > PanelChildren) sb.Append(pad).Append("  (").Append(t.childCount - PanelChildren).Append(" more)\n");
         }
 

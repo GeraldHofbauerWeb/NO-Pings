@@ -19,12 +19,12 @@ namespace NOPings.Game
 
         internal static int Revision { get; private set; }
 
-        /// <summary>The wingman colour (sRGB), from Display.WingmanColour.</summary>
+        /// <summary>The wingman colour (sRGB): the "NO-Pings Map Icon Wingman" colour of the active theme (phase 5).</summary>
         internal static Color Colour
         {
             get
             {
-                string hex = Plugin.WingmanColour != null ? Plugin.WingmanColour.Value : Core.WingmanColour.Default;
+                string hex = Core.PingColours.Current.WingmanColour;
                 if (hex != parsedFrom)
                 {
                     parsedFrom = hex;

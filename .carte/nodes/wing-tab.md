@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/WingTab.cs
     symbol: WingTab
     lines: [18, 315]
-    hash: sha256:07e15f4f4e0809e0
+    hash: sha256:312d2b65e2655cba
     quote: internal static class WingTab
 tags: [client, phase-10]
-updated: 2026-12-21T00:54:44Z
+updated: 2026-12-21T01:10:34Z
 author: claude
 ---
 
@@ -17,3 +17,6 @@ author: claude
 - A copy of the HUD screen like PNG; title "GROUP MANAGEMENT AND SETTINGS", auto-sized to at least 80 % of the game's title size, else "GROUP AND SETTINGS" once laid out (`GameLook.TitleFits`).
 - WHOLE TEAM, WINGMAN NAMES; the players (you, the wingmen on the server with swatch, box and REMOVE, the other modded teammates with ASK); the requests (ACCEPT, DECLINE). ASK is the only way to ask since 0.8.0 (a ping on a friendly player is a unit ping).
 - The former PNG settings in an outlined group: SHOW, ENEMIES, LIFETIME, PER PLAYER, SOUND.
+
+## 0.8.0 cleanup
+An unused field went (0b2c0c8); the swatches show the active theme's palette since 0.9.0.

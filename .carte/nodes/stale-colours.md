@@ -5,11 +5,11 @@ summary: Enemy map icons that are no longer observed fade from the game's hostil
 anchors:
   - path: src/Game/StaleColours.cs
     symbol: StaleColours
-    lines: [26, 201]
-    hash: sha256:fae30e7fb1414c09
+    lines: [26, 215]
+    hash: sha256:dd731d7de7d46a89
     quote: internal static class StaleColours
 tags: [client]
-updated: 2026-12-21T02:33:47Z
+updated: 2026-12-21T03:43:33Z
 author: claude
 ---
 
@@ -30,3 +30,6 @@ An outdated contact takes the "NO-Pings Map Icon Outdated" colour once set, else
 
 ## 0.11.0
 `OutdatedColour()`: the slot's colour once set, else the theme's Map Icon Hostile mixed half with light grey; the HUD's outdated contacts use it.
+
+## 0.12.0 (phase 16)
+`GetColorPatch` decides by `HudColours.PickAt`: the selected colour (lock) > ping colour (with its flash, `PingLocks.PingOn`) > wingman > outdated > side.

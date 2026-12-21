@@ -93,13 +93,27 @@ namespace NOPings.Game
             {
                 try
                 {
-                    if (Core.WingmanColour.Applies(WingmanUnits.Contains(__instance.unit), isSelected(__instance)))
+                    // Phase 16 (Seb): the unit's map icon in the ping colour like the HUD's, by the same order: the game's
+                    // selected colour (a lock) > ping (with its fresh flash) > wingman > outdated > side.
+                    Unit unit = __instance.unit;
+                    bool selected = isSelected(__instance);
+                    NOPings.Core.Ping ping = !selected ? PingLocks.PingOn(unit) : null;
+                    bool wingman = Core.WingmanColour.Applies(WingmanUnits.Contains(unit), selected);
+                    Core.HudTint tint = Core.HudColours.PickAt(false, selected, ping != null, PingService.FlashAge(ping), wingman, false);
+                    if (tint == Core.HudTint.Ping)
+                    {
+                        FactionHQ local = GameContext.LocalHQ;
+                        Color c = PingLocks.PingColour(local != null && unit != null && unit.NetworkHQ == local);
+                        __result = new Color(c.r, c.g, c.b, __result.a);
+                        return;
+                    }
+                    if (tint == Core.HudTint.Wingman)
                     {
                         Color w = WingmanUnits.Colour;
                         __result = new Color(w.r, w.g, w.b, __result.a);
                         return;
                     }
-                    if (!Marked(__instance)) return;
+                    if (tint == Core.HudTint.GameLock || !Marked(__instance)) return;
                     // Phase 5: the "NO-Pings Map Icon Outdated" colour once set, else derived from the icon's own hostile colour.
                     string own = Core.PingColours.Current.OutdatedOverride;
                     if (own != null)

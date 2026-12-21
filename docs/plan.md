@@ -1268,6 +1268,33 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
 2. **Range text:** "RNG 7.1nm", the 3D distance like the game's lock box.
 3. **The map icon:** recoloured too, like the HUD (icon, box and labels in the ping colour).
 
+### Built (0.12.0, 2026-12-21)
+
+- **Colours (0):** the map takes the HUD's ping colours, the same slots and function (`PingLocks.PingColour`, phase 15's
+  `#FFA726` / `#00F5C4`), the same flash and order.
+- **The unit's map icon (Seb's answer 3):** `StaleColours`' `UnitMapIcon.GetColor` postfix decides by `HudColours`:
+  the game's selected colour (a lock) > ping (with its flash) > wingman > outdated > side. `UnitMapIcon.UpdateColor` is
+  called when a ping comes or goes and on every frame of its flash, then once more.
+- **The ping box (1, `Game.PingBoxes`):**
+  - a copy of `DynamicMap.targetMarker` (its game script stripped) in a container of ours in `DynamicMap.infoLayer`;
+  - placed and scaled as `TargetMarker.Update` does: the unit icon's `localPosition` (else the ping's map point),
+    rotation zero, `localScale` one times 1 on the maximized map or 0.5 on the minimap, over the map image's scale (IL;
+    the plan text had 0.5 and 1 the other way round);
+  - the square is `GameAssets.targetUnitSprite` for both sides, never the friendly X (`targetUnitSpriteFriendly`, which
+    `ExtraSetup` puts on a friendly lock), in the ping colour, at full strength (or 0.6 while the ping fades);
+  - it replaces the icon-sized frame; the 0.11 frame stays as the fallback when the prefab is not there.
+- **Labels:** the copy's own `infoName` (the unit's code) and `infoRange` (`"RNG "` + the game's 3D range, none without
+  an own aircraft), their place, font and size; the other texts (player, SPD, ALT, HDG) off. Texts only with
+  `MapOptions.showTargetInfo` on the maximized map; the minimap shows the box only.
+- **Lock wins:** while the unit's `UnitMapIcon.targetMarker` is set, our box and texts hide.
+- **Masking (2, `Core.MapBoxRules.Masked`):** on the maximized map, a ping's mark within 80 units (`transform.position`)
+  of a newer ping's mark or of any game lock box (`DynamicMap.mapMarkers`' `TargetMarker`s) is masked:
+  - a box: half strength, its name dimmed the same, no RNG line;
+  - a ground ping: its name dimmed, no range.
+  This replaces the map's 2e rule; the HUD keeps `LabelSpread`.
+- **Prefab sizes:** read at run time; the log's "ping boxes" line lists the square's size and sprite and the name and
+  range texts' font, size and place.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1311,7 +1338,7 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
     as 0.11.1, in-game test open.
 16. Map pings and the game's lock box (plan above, Seb 2026-12-21): the HUD's ping colours on the map, the unit's map
     icon recoloured; the ping box a copy of the game's lock square with its name and RNG texts; hidden while locked; the
-    game's 80-unit masking for crowded ping boxes.
+    game's 80-unit masking for crowded ping boxes. Built 2026-12-21 as 0.12.0, in-game test open.
 
 ## Decisions
 
@@ -1438,3 +1465,8 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
 | 118 | Neon ping colours | Enemy `#FFA726`, friendly `#00F5C4`; colour file version 3 moves untouched `#FF7A00` / `#00AE9A`; the teal's closeness to the cyans accepted (Seb, 2026-12-21; 0.11.1) |
 | 119 | "?" icon | An unlocked, full-size outdated enemy air contact on both HUDs shows `GameAssets.targetUnitSpriteOld` in its order colour; locked, minimized, ground and sea unchanged; the map unchanged (Seb, 2026-12-21; 0.11.1) |
 | 120 | Game distances | Every range `DistanceReading(FastMath.Distance(own aircraft, P))`, P the known position, a waypoint at its height, a ground ping on the ground; none without an own aircraft; the reach test stays horizontal (Seb, 2026-12-21; 0.11.1) |
+| 121 | Map ping colours | The map takes the HUD's ping colours, flash and order; the unit's own map icon too (`GetColor` postfix: selected > ping > wingman > outdated > side) (Seb, 2026-12-21; 0.12.0) |
+| 122 | Ping box | A copy of the game's lock box (`DynamicMap.targetMarker`) in `infoLayer`, placed and scaled like `TargetMarker.Update` (1 maximized, 0.5 minimap, over the map image's scale); the square `targetUnitSprite` for both sides, never the friendly X; replaces the frame (Seb, 2026-12-21; 0.12.0) |
+| 123 | Box texts | The copy's `infoName` (the code) and `infoRange` ("RNG " + the game's 3D range); no player, SPD, ALT, HDG; only with "show target info" on the maximized map (Seb, 2026-12-21; 0.12.0) |
+| 124 | Lock wins on the map | While the unit has the game's lock box our box and texts hide (Seb, 2026-12-21; 0.12.0) |
+| 125 | Map masking | A ping's mark within 80 units of a newer ping's mark or any game lock box is masked: half strength, the name dimmed, no RNG (a ground ping: no range); replaces the map's 2e rule; the HUD keeps it (Seb, 2026-12-21; 0.12.0) |

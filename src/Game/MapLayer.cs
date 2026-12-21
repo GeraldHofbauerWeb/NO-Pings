@@ -61,6 +61,11 @@ namespace NOPings.Game
             /// <summary>A unit ping's colour (orange, teal: frame and labels) and the label colour it was made with.</summary>
             public Color PingColour, LabelColour;
             public bool Friendly;
+            /// <summary>Phase 16: a unit ping's copy of the game's lock box (PingBoxes), or null (the 0.11 frame then).</summary>
+            public PingBoxes.Box Box;
+            public string Code;
+            public bool LockBox, BoxMasked, IconFlash;
+            public Unit RepaintedUnit;
             public CanvasGroup Group;
             public PingLookKind Kind;
             public int ShownMetres = -1;
@@ -133,7 +138,7 @@ namespace NOPings.Game
             try { icons = iconLookup(map); }
             catch { icons = null; }
             List<(ulong, uint)> stale = null;
-            labelled.Clear();
+            boxed.Clear();
             foreach (KeyValuePair<(ulong, uint), Marker> kv in markers)
             {
                 Marker m = kv.Value;
@@ -160,11 +165,58 @@ namespace NOPings.Game
                 // Phase 14: a fresh unit ping flashes twice between the unit's map colour and the ping colour, frame and labels.
                 bool pingColour = m.Frame == null || PingFlash.ShowsPingColour(PingService.FlashAge(p));
                 Color shownColour = pingColour ? m.PingColour : NormalMapColour(PingPositions.UnitOf(p), m.Friendly);
+                Unit pingedUnit = m.Frame != null ? PingPositions.UnitOf(p) : null;
+                UnitMapIcon unitIcon = pingedUnit != null && icons != null && icons.TryGetValue(pingedUnit, out UnitMapIcon foundIcon) ? foundIcon : null;
+                if (pingedUnit != null)
+                {
+                    // Phase 16: the unit's own map icon in the ping colour (StaleColours.GetColorPatch); repainted when the
+                    // ping comes and on every step of its flash.
+                    if (m.RepaintedUnit != pingedUnit)
+                    {
+                        if (m.RepaintedUnit != null) repaint.Add(m.RepaintedUnit);
+                        m.RepaintedUnit = pingedUnit;
+                        repaint.Add(pingedUnit);
+                    }
+                    bool flashing = PingFlash.Flashing(PingService.FlashAge(p));
+                    if (flashing || m.IconFlash) repaint.Add(pingedUnit);
+                    m.IconFlash = flashing;
+                }
+                if (m.Frame != null && m.Box == null && PingBoxes.Ready(map))
+                {
+                    m.Box = PingBoxes.Make(map, "NO-Pings box " + p.Sender + "/" + p.Id);
+                    if (m.Box != null) m.Box.Name.text = MapBoxRules.NameText(m.Code);
+                }
+                if (m.Box != null)
+                {
+                    // Phase 16: the game's lock box copy instead of the frame; hidden while the game's own lock box is there.
+                    m.LockBox = !MapBoxRules.Shows(PingBoxes.LockBox(unitIcon) != null);
+                    if (m.Box.Go.activeSelf == m.LockBox) m.Box.Go.SetActive(!m.LockBox);
+                    if (m.Frame.enabled) m.Frame.enabled = false;
+                    if (m.Top.enabled) m.Top.enabled = false;
+                    if (m.Bottom.enabled) m.Bottom.enabled = false;
+                    bool gameIcon = unitIcon != null && unitIcon.gameObject.activeInHierarchy && unitIcon.iconImage != null && unitIcon.iconImage.enabled;
+                    if (gameIcon) m.Rect.position = unitIcon.iconImage.rectTransform.position;
+                    if (m.Shape.enabled == gameIcon) m.Shape.enabled = !gameIcon;
+                    if (m.Shape.enabled) m.Shape.color = WithAlpha(m.Shape.color, alpha);
+                    if (!m.LockBox)
+                    {
+                        PingBoxes.Place(m.Box, gameIcon ? unitIcon : null, at, map, maximized);
+                        m.Box.Square.color = WithAlpha(shownColour, Mathf.Max(alpha, 0.6f));
+                        bool texts = MapBoxRules.ShowsTexts(PingBoxes.ShowTargetInfo, maximized);
+                        if (m.Box.Name.enabled != texts) m.Box.Name.enabled = texts;
+                        string range = texts ? MapBoxRules.RangeText(GameRange.Text(p)) : "";
+                        if (m.Box.Range.text != range) m.Box.Range.text = range;
+                        if (m.Box.Range.enabled != (texts && range.Length > 0)) m.Box.Range.enabled = texts && range.Length > 0;
+                        m.Box.Name.color = WithAlpha(shownColour, labelAlpha);
+                        m.Box.Range.color = WithAlpha(shownColour, labelAlpha);
+                        if (maximized) boxed.Add((m, m.Box.Rect.position));
+                    }
+                    continue;
+                }
                 if (m.Frame != null)
                 {
                     // Around the game's own icon of the unit where the map draws one: its place and its size.
-                    Unit unit = PingPositions.UnitOf(p);
-                    UnitMapIcon icon = unit != null && icons != null && icons.TryGetValue(unit, out UnitMapIcon found) ? found : null;
+                    UnitMapIcon icon = unitIcon;
                     bool gameIcon = icon != null && icon.gameObject.activeInHierarchy && icon.iconImage != null && icon.iconImage.enabled;
                     float frame = MarkerSize * (float)PingStyle.UnitIconScale;
                     if (gameIcon)
@@ -189,7 +241,7 @@ namespace NOPings.Game
                 Color label = m.Frame != null ? (pingColour ? m.LabelColour : shownColour) : m.LabelColour;
                 m.Top.color = WithAlpha(label, labelAlpha);
                 m.Bottom.color = WithAlpha(label, labelAlpha);
-                labelled.Add(m);
+                boxed.Add((m, m.Rect.position));
                 // Phase 15: the game's 3D range from the own aircraft; none without one.
                 float? metres = GameRange.Metres(p);
                 int shownMetres = metres.HasValue ? (int)metres.Value : -2;
@@ -202,48 +254,67 @@ namespace NOPings.Game
                 PlaceLabel(m.TopRect, scale, half, above: true);
                 PlaceLabel(m.BottomRect, scale, half, above: false);
             }
-            if (maximized) Spread();
+            if (maximized) Mask();
+            Repaint(icons);
             if (stale != null)
                 foreach ((ulong, uint) key in stale)
                 {
-                    Object.Destroy(markers[key].Go);
+                    Destroy(markers[key]);
                     markers[key] = Create(markers[key].Ping);
                 }
         }
 
-        private static readonly List<Marker> labelled = new List<Marker>();
-        private static readonly List<LabelSpot> spots = new List<LabelSpot>();
+        private static readonly List<(Marker m, Vector3 at)> boxed = new List<(Marker, Vector3)>();
+        private static readonly List<(double x, double y, double created)> marks = new List<(double, double, double)>();
+        private static readonly List<(double x, double y)> lockBoxes = new List<(double, double)>();
 
         /// <summary>
-        /// (2e, Seb 2026-12-21) No stacked labels: within a small area around a shown label (scaled with the label size)
-        /// only the newest ping's labels show; the others keep their icon and frame (Core.LabelSpread). In world units of
-        /// the map's canvas, the same for positions and size.
+        /// Phase 16 (Seb, 2026-12-21), the game's rule for crowded lock boxes (TargetMarker.DynamicHide): a ping's mark is
+        /// masked when a newer ping's mark or any game lock box lies within 80 units of it (transform.position) on the
+        /// maximized map. Masked: a box in the ping colour at half strength with its name dimmed and no RNG line; a ground
+        /// ping's name dimmed and no range. Replaces the 2e label rule on the map (the HUD keeps Core.LabelSpread).
         /// </summary>
-        private static void Spread()
+        private static void Mask()
         {
-            if (labelled.Count < 2) return;
-            spots.Clear();
-            float size = 0;
-            foreach (Marker m in labelled)
+            marks.Clear();
+            foreach ((Marker m, Vector3 at) in boxed) marks.Add((at.x, at.y, m.Ping.Created));
+            PingBoxes.LockBoxes(DynamicMap.i, lockBoxes);
+            bool[] masked = MapBoxRules.Masked(marks, lockBoxes);
+            for (int i = 0; i < boxed.Count; i++)
             {
-                Vector3 at = m.Rect.position;
-                spots.Add(new LabelSpot(at.x, at.y, m.Ping.Created));
-                size = Mathf.Max(size, LabelWorldSize(m));
-            }
-            bool[] shown = LabelSpread.Shown(spots, size);
-            for (int i = 0; i < labelled.Count; i++)
-            {
-                if (shown[i]) continue;
-                labelled[i].Top.enabled = false;
-                labelled[i].Bottom.enabled = false;
+                Marker m = boxed[i].m;
+                bool mask = masked[i];
+                m.BoxMasked = mask;
+                float strength = (float)MapBoxRules.Alpha(mask);
+                if (m.Box != null)
+                {
+                    Color c = m.Box.Square.color;
+                    m.Box.Square.color = new Color(c.r, c.g, c.b, c.a * strength);
+                    Color n = m.Box.Name.color;
+                    m.Box.Name.color = new Color(n.r, n.g, n.b, n.a * strength);
+                    if (mask && m.Box.Range.enabled) m.Box.Range.enabled = false;
+                }
+                else
+                {
+                    Color t = m.Top.color;
+                    m.Top.color = new Color(t.r, t.g, t.b, t.a * strength);
+                    if (mask && m.Bottom.enabled) m.Bottom.enabled = false;
+                }
             }
         }
 
-        /// <summary>A label's font size in world units (the 2e area scales with it).</summary>
-        private static float LabelWorldSize(Marker m)
+        /// <summary>The unit icons whose ping came, went or flashes take their colour again (UnitMapIcon.UpdateColor).</summary>
+        private static void Repaint(Dictionary<Unit, UnitMapIcon> icons)
         {
-            float font = m.Top is Text t ? t.fontSize : m.Top is TMP_Text tmp ? tmp.fontSize : LabelSize;
-            return font * Mathf.Abs(m.Top.rectTransform.lossyScale.y);
+            if (repaint.Count == 0) return;
+            if (icons != null)
+                foreach (Unit u in repaint)
+                    if (u != null && icons.TryGetValue(u, out UnitMapIcon icon) && icon != null)
+                    {
+                        try { icon.UpdateColor(); }
+                        catch (System.Exception e) { Plugin.Debug("map icon repaint failed: " + e.Message); }
+                    }
+            repaint.Clear();
         }
 
         /// <summary>The unit's own colour on the map without the ping: the wingman colour, or the map's side colour.</summary>
@@ -266,9 +337,21 @@ namespace NOPings.Game
             else if (g is TMP_Text tmp) tmp.text = text;
         }
 
+        /// <summary>A marker and its lock-box copy; the unit's map icon takes the game's colour again.</summary>
+        private static void Destroy(Marker m)
+        {
+            if (m == null) return;
+            if (m.Go != null) Object.Destroy(m.Go);
+            if (m.Box != null && m.Box.Go != null) Object.Destroy(m.Box.Go);
+            if (m.RepaintedUnit != null) repaint.Add(m.RepaintedUnit);
+        }
+
+        /// <summary>Units whose map icon takes its colour again this frame (a ping came or went, a flash step).</summary>
+        private static readonly HashSet<Unit> repaint = new HashSet<Unit>();
+
         private static void ClearMarkers()
         {
-            foreach (Marker m in markers.Values) Object.Destroy(m.Go);
+            foreach (Marker m in markers.Values) Destroy(m);
             markers.Clear();
             builtRevision = -1;
         }
@@ -301,7 +384,7 @@ namespace NOPings.Game
                 if (markers.TryGetValue(key, out Marker existing))
                 {
                     if (existing.Ping == p) continue;
-                    Object.Destroy(existing.Go);
+                    Destroy(existing);
                 }
                 markers[key] = Create(p);
             }
@@ -309,7 +392,7 @@ namespace NOPings.Game
             foreach (KeyValuePair<(ulong, uint), Marker> kv in markers)
             {
                 if (alive.Contains(kv.Key)) continue;
-                Object.Destroy(kv.Value.Go);
+                Destroy(kv.Value);
                 gone.Add(kv.Key);
             }
             foreach ((ulong, uint) key in gone) markers.Remove(key);
@@ -329,7 +412,7 @@ namespace NOPings.Game
             var m = new Marker
             {
                 Ping = p, Go = go, Rect = rect, Group = group, Colour = Wingmen.ColourOf(p), Kind = mark.Layout.Kind, LabelColour = colour,
-                PingColour = mark.Frame ?? colour, Friendly = mark.Friendly,
+                PingColour = mark.Frame ?? colour, Friendly = mark.Friendly, Code = mark.Layout.Top,
             };
             if (mark.Frame.HasValue)
             {

@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/GameLook.cs
     symbol: GameLook
     lines: [29, 1319]
-    hash: sha256:5e965b4e237c5c68
+    hash: sha256:9f150f857b660bf7
     quote: internal static class GameLook
 tags: [client, phase-7]
-updated: 2026-12-21T03:39:32Z
+updated: 2026-12-21T03:43:33Z
 author: claude
 ---
 
@@ -53,3 +53,5 @@ Read from the theme when painted: on `AllClear`, off `colorIsOff` (#808080), red
 ## 0.11.1
 `DrawnTgtRowSizes`: the sizes of the TGT rows the game has drawn (auto-size done).
 
+## 0.12.0
+`Same` is internal (PingBoxes maps the lock box prefab's parts to its copy).

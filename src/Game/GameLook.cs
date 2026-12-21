@@ -209,7 +209,7 @@ namespace NOPings.Game
         }
 
         /// <summary>The copy's counterpart of <paramref name="part"/> (a component of the template).</summary>
-        private static T Same<T>(GameObject template, Component part, GameObject copy) where T : Component
+        internal static T Same<T>(GameObject template, Component part, GameObject copy) where T : Component
         {
             if (part == null) return null;
             List<int> path = PathOf(template.transform, part.transform);

@@ -1406,6 +1406,54 @@ Seb's 0.12.0 test results and fixes:
 - **WP:** "Map ROUTE LINES" directly under "Reached within"; the grey hint is gone.
 - **Not touched:** the tab row text sizing (`RowLine` sizes, `RowColumns` widths), Gerry's open point.
 
+## Phase 18 (plan, Seb 2026-12-21): full-label buttons, the TGT / PNG line kept while locked, waypoints 1 to 10
+
+Seb, after 0.13.0:
+- **WING:** remove the captions "Enemies" and "On the HUD"; the buttons get their full names and a matching size:
+  "Highlight outdated contacts", "Wingman names on HUD".
+- **PNG:** CLEAR PINGS and its grey line move to the bottom of the top box, below the other buttons; remove the
+  captions "Pings to" and "Sound"; full-name buttons: "Ping entire team", "Ping sounds".
+- **Try:** keep the orange / teal TGT / PNG line while a pinged unit is locked, so it shows that it is both pinged and
+  locked.
+- **Waypoints:** the numbers do not grow without end: at most 10; after that the next placement is WP1 and the old WP1
+  goes, and so on.
+
+### Plan
+
+1. **WING top box:** no caption column; two buttons, one per row, across the box's inner width: "HIGHLIGHT OUTDATED
+   CONTACTS" (the MARK OUTDATED switch, `StaleContacts`) and "WINGMAN NAMES ON HUD" (`WingmanNames`). Upper case like
+   every button of the game's panels; their settings are unchanged.
+2. **PNG top box**, top to bottom:
+   - "PING ENTIRE TEAM" (was "Pings to WHOLE TEAM", `ShareWithTeam`) and "PING SOUNDS" (was "Sound PING SOUNDS"), no
+     caption column, one per row, across the inner width;
+   - "Lifetime" and "Per player" as now (caption and choices);
+   - at the bottom: CLEAR PINGS with its grey "Pings: ..." line beside it, CLEAR at the TGT clear button's size as now.
+   The box hugs its rows (phase 15 insets).
+3. **Pinged and locked (a try):** while a pinged unit is locked, the game's lock look shows as now (green, the game's
+   map box and texts, our box hidden), and the ping's top line stays: "TGT" / "PNG" in the ping colour, at the same
+   place above the code:
+   - HUD: above the game's lock text (its code), for a locked unit with or without the game's lock text shown;
+   - map: above the game's lock box name (`infoName`), dimmed when the game masks that box;
+   - unlocking gives the full ping look back; ending the ping leaves the game's lock alone.
+   This replaces phase 17's "lock wins" for the top line only; the colours and the box stay the lock's.
+4. **Waypoints 1 to 10:**
+   - at most 10 own waypoints (`PingLimits.DefaultMaxWaypoints` 12 to 10; the server keeps its wider cap);
+   - a new waypoint takes the first free number from 1 to 10, searching on from the last placed number (Seb: no
+     removal while a number is free; e.g. WP5 unticked, the next one is WP5);
+   - only when all 10 numbers are taken does the oldest waypoint go, and the new one takes its number (WP11 becomes
+     WP1 while the old WP1 is removed, then WP2, ...);
+   - with no waypoints left, numbering starts again at WP1 (as now);
+   - **route order by placement, not by number:** `Routes.Ordered` sorts by number today, which would put a new WP1
+     before WP2 to WP10; the route (current, next, NEXT, SET CURRENT, the route lines, the WP list) follows placement
+     order, the number is only the label.
+5. **Tests:** Core: the numbering (first free from the last placed, all taken = the oldest goes, empty = 1), the route
+   order by placement across a wrap, the cap of 10, the top line while locked (HUD and map, masked), the button labels.
+6. Version 0.14.0. The tab row text size (open point 0) stays Gerry's; not touched here.
+
+### Seb's answers (2026-12-21)
+
+1. **Waypoint numbers with a gap:** the first free number; nothing is removed while one is free.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1454,6 +1502,9 @@ Seb's 0.12.0 test results and fixes:
     no range on the HUD, "-" in the list, back when accurate; the flash removed; enemy unit pings "TGT", friendly "PNG"
     above the code, gone while locked; on the map the box only in the ping colour, the icon in the game's colour; the
     ping settings in the PNG top box, WING and WP tidied. Built 2026-12-21 as 0.13.0, in-game test open.
+18. Full-label buttons, the TGT / PNG line kept while locked, waypoints 1 to 10 (plan above, Seb 2026-12-21): WING and
+    PNG buttons without captions; CLEAR PINGS at the bottom of the PNG box; the top line stays on a locked ping; at
+    most 10 waypoints with numbers reused, the route in placement order.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT

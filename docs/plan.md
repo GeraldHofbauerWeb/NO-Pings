@@ -1341,8 +1341,8 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
     game's 80-unit masking for crowded ping boxes. Built 2026-12-21 as 0.12.0, in-game test open.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
-text in the mod's tabs is still too big next to the game's TGT rows; check too whether the game's own TGT rows changed
-(our code must not touch the shared TGT row template). Gerry fixes this himself; the panel dump's "Row texts" part and
+text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT
+tab itself is unchanged and works, so only our rows' copies are sized wrong. Gerry fixes this himself; the panel dump's "Row texts" part and
 `RowLine` / `RowColumns` are the places to start (phases 13 and 15 above).
 
 ## Decisions

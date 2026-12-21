@@ -5,11 +5,11 @@ summary: 'The "PNG" tab (PingsTab) on the left button 4: the active pings like t
 anchors:
   - path: src/Game/PingsTab.cs
     symbol: PingsTab
-    lines: [21, 247]
-    hash: sha256:24060fc6447964a6
+    lines: [21, 250]
+    hash: sha256:a4101ac8f370ce0a
     quote: internal static class PingsTab
 tags: [client]
-updated: 2026-12-21T02:33:47Z
+updated: 2026-12-21T03:39:54Z
 author: claude
 ---
 
@@ -48,3 +48,6 @@ Rows: the unit's code (none for a ground ping), then sender | grid | range | tim
 
 ## 0.11.0
 A unit ping's row icon in the ping colour (orange, teal); the row text follows `PingMarks.LabelColour` (the ping colour for unit pings).
+
+## 0.11.1
+Rows with `MainFixed` (the code never cut), ranges from `GameRange.Text`, columns reported as "PNG".

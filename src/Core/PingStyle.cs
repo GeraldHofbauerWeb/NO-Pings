@@ -34,23 +34,27 @@ namespace NOPings.Core
     public static class PingStyle
     {
         /// <summary>
-        /// The frame of an enemy unit ping: an orange that keeps at least ΔE 30 (CIE Lab) from the hostile reds, the
-        /// selected and designation yellows, the outdated red, the wingman cyan, the player palette and the faction colours
-        /// (see the tests). The default of the "NO-Pings Enemy Unit Ping" colour (phase 5).
+        /// An enemy unit ping (phase 15, Seb 2026-12-21: "the brightest pair", so the fresh-ping flash shows): a neon
+        /// orange, CIEDE2000 33 from the enemy red it flashes against (19 with the old #FF7A00) and 24 from the selected
+        /// yellow. The default of the "NO-Pings Enemy Unit Ping" colour.
         /// </summary>
-        public const string EnemyFrame = "#FF7A00";
+        public const string EnemyFrame = "#FFA726";
+
+        /// <summary>The enemy ping's default until 0.11.0.</summary>
+        public const string RetiredEnemyFrame = "#FF7A00";
 
         /// <summary>
-        /// A friendly unit ping (phase 14, Seb 2026-12-21: teal on the HUD, the map and the PNG list): a teal near Seb's
-        /// #00B39E, a little darker to keep apart from the cyans. CIEDE2000 21 from the wingman cyan #00FFFF and the
-        /// palette cyan #40FFFF, 24 from the palette spring green, 32 from the HUD and selection green #00FF00, 36 from the
-        /// map's friendly blue it flashes with; CIE76 at least 30 from every meaning colour (see the tests). The default of
-        /// the "NO-Pings Friendly Unit Ping" colour.
+        /// A friendly unit ping (phase 15, Seb's pick): a neon teal, CIEDE2000 47 from the friendly blue it flashes
+        /// against, 21 from the lock green, 15.5 from the panel green #80FF83, 14.4 from the wingman cyan #00FFFF and the
+        /// palette cyan #40FFFF (Seb accepts that closeness). The default of the "NO-Pings Friendly Unit Ping" colour.
         /// </summary>
-        public const string FriendlyFrame = "#00AE9A";
+        public const string FriendlyFrame = "#00F5C4";
 
-        /// <summary>The friendly ping's default until 0.10.1 (a strong blue); a theme file that still holds it moves to the teal.</summary>
+        /// <summary>The friendly ping's default until 0.10.1 (a strong blue).</summary>
         public const string RetiredFriendlyFrame = "#2F5BFF";
+
+        /// <summary>The friendly ping's default in 0.11.0 (a darker teal).</summary>
+        public const string RetiredFriendlyFrame2 = "#00AE9A";
 
         /// <summary>
         /// The one place that decides the label colour of a unit ping: false (phase 14, Seb: "enemy pings orange

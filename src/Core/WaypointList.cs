@@ -28,9 +28,11 @@ namespace NOPings.Core
         /// horizontal from <paramref name="viewer"/> to <paramref name="positionOf"/>, empty without a viewer. The follow
         /// waypoint is retired (0.7.0) and has no row.
         /// </summary>
+        /// <param name="rangeOf">Phase 15: the range as the game measures it (3D from the own aircraft, "" without one);
+        /// when given it replaces the horizontal one.</param>
         public static List<WaypointRow> Rows(IEnumerable<Ping> listed, RouteState route, ulong self, Func<ulong, string> nameOf,
             (double x, double z)? viewer, Func<double, string> formatDistance, Func<double?, string> formatHeight,
-            Func<Ping, (double x, double z)> positionOf = null)
+            Func<Ping, (double x, double z)> positionOf = null, Func<Ping, string> rangeOf = null)
         {
             positionOf = positionOf ?? (p => (p.X, p.Z));
             List<Ping> all = listed.Where(p => PingRules.IsWaypoint(p.Kind)).ToList();
@@ -52,7 +54,8 @@ namespace NOPings.Core
                     Waypoint = p,
                     Title = Title(p, self, nameOf),
                     Height = formatHeight(p.Altitude),
-                    Range = viewer.HasValue ? formatDistance(Distance.Metres(viewer.Value.x, viewer.Value.z, at.x, at.z)) : "",
+                    Range = rangeOf != null ? rangeOf(p) ?? ""
+                        : viewer.HasValue ? formatDistance(Distance.Metres(viewer.Value.x, viewer.Value.z, at.x, at.z)) : "",
                     Own = p.Sender == self,
                     Current = currents.Contains((p.Sender, p.Id)),
                     Done = route.IsDone(p),

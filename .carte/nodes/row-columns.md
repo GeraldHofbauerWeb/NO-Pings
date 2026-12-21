@@ -5,21 +5,21 @@ summary: "Core rules of 0.10.1: the PNG row text, the column samples, the right-
 anchors:
   - path: src/Core/RowColumns.cs
     symbol: RowColumns
-    lines: [114, 178]
-    hash: sha256:4055c851a5d90987
+    lines: [119, 189]
+    hash: sha256:e2351ec986434f79
     quote: public static class RowColumns
   - path: src/Core/RowColumns.cs
     symbol: PingRowText
     lines: [13, 24]
-    hash: sha256:7f17d2d15b611761
+    hash: sha256:1ab42bd845041fe2
     quote: public static class PingRowText
   - path: src/Core/RowColumns.cs
     symbol: PanelTitle
-    lines: [184, 191]
+    lines: [195, 202]
     hash: sha256:28b1e63dd1fea4f1
     quote: public static class PanelTitle
 tags: [core, phase-13]
-updated: 2026-12-21T02:16:15Z
+updated: 2026-12-21T03:39:54Z
 author: claude
 ---
 
@@ -28,3 +28,6 @@ author: claude
 - `ColumnSamples`: `Range` (metres giving every form of `UnitConverter.DistanceReading`), `Time` ("5:00", "4:59"), `Grid` (four characters), `Height(imperial)`, `RangeOrDone`, `WithDigit`.
 - `RowColumns.Lay(space, mainWanted, senderWanted, widths, filled)`: fixed columns from the right edge inward, separators only between filled parts, the sender up to `SenderShare` (0.4) and cut first down to `SenderMin`, then the main label; `Width` = widest sample or shown value.
 - `PanelTitle.Fits/Pick`: the long title only if it fits at the TGT size, never shrunk.
+
+## 0.11.1
+`RowSpace.MainFixed`: the main label keeps its width; the sender takes what is left, at least `SenderMin` ("…"), else nothing. `PingRowText.MainLabel` (renamed from `Main`).

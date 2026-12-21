@@ -5,11 +5,11 @@ summary: "Unity-free rows of the WP tab's waypoint list: title (WP1, WP1 Seb, Fo
 anchors:
   - path: src/Core/WaypointList.cs
     symbol: WaypointList
-    lines: [21, 64]
-    hash: sha256:a410ed3e603d6683
+    lines: [21, 67]
+    hash: sha256:617d8ef3dcc1eaa1
     quote: public static class WaypointList
 tags: [core]
-updated: 2026-12-21T00:32:52Z
+updated: 2026-12-21T03:39:54Z
 author: claude
 ---
 
@@ -18,3 +18,6 @@ author: claude
 
 ## 0.7.0 (phase 9)
 No follow rows: the own route, then each wingman's by name; `Title` is "WP1" or "WP1 Seb".
+
+## 0.11.1
+`Rows(..., rangeOf)`: the game's range replaces the horizontal one when given.

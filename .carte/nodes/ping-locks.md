@@ -5,11 +5,11 @@ summary: "Phase 12: a pinged unit on both HUDs in the game's own lock look, in i
 anchors:
   - path: src/Game/PingLocks.cs
     symbol: PingLocks
-    lines: [35, 386]
-    hash: sha256:74cea462ddb08835
+    lines: [39, 448]
+    hash: sha256:9eeb45ebec3faf95
     quote: internal static class PingLocks
 tags: [client, phase-12]
-updated: 2026-12-21T02:33:47Z
+updated: 2026-12-21T03:39:32Z
 author: claude
 ---
 
@@ -20,3 +20,7 @@ author: claude
 
 ## 0.11.0 (phase 14)
 Now the HUD marker colours by `HudColours`: legacy markers painted every frame after the HUD update when pinged (with the flash) or outdated (tracked by a `SetOutdated` postfix), at the game's alpha, left to the game while `flashing` (missile warning), selected or (unpinged) `fresh`; `UpdateColor` back when NO-Pings stops. No sprite swap any more (the unit's own icon, never `targetUnitSpriteFriendly`), the lock's size kept. Physical: the same order in `Physical` (wingman colour included), `isSelected` no longer set, outdated by `IsTargetPositionAccurate(unit, 20)`. Also `PingOn`, `TryMarkerScreen`, `PingColour`, `NormalHudColour`.
+
+## 0.11.1 (phase 15)
+The "?" icon: `Question`/`Unquestion` each frame (and after `UpdateMaximized`) for unlocked, full-size outdated enemy aircraft (`OutdatedAirIcon`, `GameAssets.targetUnitSpriteOld`); physical `iconIndex` = `OldSpriteIndex()` (`PhysicalHUDMarkerAtlas.GetSliceIndex`), `isSelected` untouched.
+

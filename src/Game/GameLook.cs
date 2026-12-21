@@ -1194,6 +1194,34 @@ namespace NOPings.Game
             return t;
         }
 
+        /// <summary>
+        /// Phase 15: the sizes the TGT tab's rows show now (TargetListSelector's list: each row's unitName and unitDist
+        /// after the game drew them, auto-size done); empty while no row is drawn.
+        /// </summary>
+        internal static void DrawnTgtRowSizes(out List<double> names, out List<double> dists)
+        {
+            names = new List<double>();
+            dists = new List<double>();
+            try
+            {
+                TargetListSelector tgt = Tgt();
+                Transform list = tgt != null ? Read(tgtContainer, tgt) : null;
+                if (list == null) return;
+                foreach (TargetListSelector_UnitItem item in list.GetComponentsInChildren<TargetListSelector_UnitItem>(false))
+                {
+                    if (Drawn(Read(itemName, item))) names.Add(Read(itemName, item).fontSize);
+                    if (Drawn(Read(itemDist, item))) dists.Add(Read(itemDist, item).fontSize);
+                }
+            }
+            catch (Exception e)
+            {
+                Logged("drawn tgt rows", "reading the TGT rows failed (" + e.Message + ")");
+            }
+        }
+
+        private static bool Drawn(TMP_Text t) =>
+            t != null && t.isActiveAndEnabled && !string.IsNullOrEmpty(t.text) && t.textInfo != null && t.textInfo.characterCount > 0;
+
         /// <summary>The rows' height: the TGT row's, else <paramref name="fallback"/>.</summary>
         internal static float RowHeight(float fallback)
         {

@@ -59,6 +59,18 @@ namespace NOPings.Game
             return new GlobalPosition((float)ping.X, (e.GroundY ?? 0) + GroundOffset, (float)ping.Z);
         }
 
+        /// <summary>
+        /// The point a ping's range goes to (phase 15, the game's way): a unit ping's known position where the side knows
+        /// it, a waypoint at its height, else the ping's point on the ground (no offset).
+        /// </summary>
+        internal static GlobalPosition RangePoint(Ping ping)
+        {
+            if (Tracks(ping) && TryTargetPosition(ping, out GlobalPosition known)) return known;
+            if (ping.Kind == PingKind.Waypoint && ping.Altitude.HasValue) return new GlobalPosition((float)ping.X, (float)ping.Altitude.Value, (float)ping.Z);
+            GlobalPosition at = World(ping);
+            return new GlobalPosition(at.x, at.y - GroundOffset, at.z);
+        }
+
         /// <summary>Drops the cache of pings that are gone; cheap to call every frame.</summary>
         internal static void Prune()
         {

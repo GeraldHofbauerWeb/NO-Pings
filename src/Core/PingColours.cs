@@ -26,8 +26,11 @@ namespace NOPings.Core
         /// <summary>"#RRGGBB" for a fixed default; unused for a derived one.</summary>
         public string Default;
         public ColourDefault Kind;
-        /// <summary>Earlier defaults: a theme file written before <see cref="PingColours.Version"/> 2 that holds one moves to the new default.</summary>
-        public string[] Retired = Array.Empty<string>();
+        /// <summary>
+        /// Earlier defaults and the file version that retired each: a theme file older than that version which holds one
+        /// takes the new default (it was never chosen on purpose).
+        /// </summary>
+        public (string hex, int until)[] Retired = Array.Empty<(string, int)>();
     }
 
     /// <summary>
@@ -67,12 +70,13 @@ namespace NOPings.Core
             });
             list.Add(new ColourSlot
             {
-                Id = EnemyFrame, Name = "NO-Pings Enemy Unit Ping", Default = PingStyle.EnemyFrame,
+                Id = EnemyFrame, Name = "NO-Pings Enemy Unit Ping", Default = PingStyle.EnemyFrame, Retired = new[] { (PingStyle.RetiredEnemyFrame, 3) },
                 Tooltip = "Color of a pinged enemy unit: its HUD icon and label, the frame and label on the map, the PNG list.",
             });
             list.Add(new ColourSlot
             {
-                Id = FriendlyFrame, Name = "NO-Pings Friendly Unit Ping", Default = PingStyle.FriendlyFrame, Retired = new[] { PingStyle.RetiredFriendlyFrame },
+                Id = FriendlyFrame, Name = "NO-Pings Friendly Unit Ping", Default = PingStyle.FriendlyFrame,
+                Retired = new[] { (PingStyle.RetiredFriendlyFrame, 2), (PingStyle.RetiredFriendlyFrame2, 3) },
                 Tooltip = "Color of a pinged friendly unit: its HUD icon and label, the frame and label on the map, the PNG list.",
             });
             list.Add(new ColourSlot
@@ -176,8 +180,8 @@ namespace NOPings.Core
                     continue;
                 }
                 if (hex == DefaultOf(kv.Key)) continue;
-                // Phase 14: an older file holding a retired default (the friendly ping's blue) takes the new default.
-                if (version < 2 && slot.Retired.Contains(hex)) continue;
+                // Phase 14/15: an older file holding a default retired since takes the new default.
+                if (slot.Retired.Any(r => r.hex == hex && version < r.until)) continue;
                 values[kv.Key] = hex;
                 taken++;
             }
@@ -201,8 +205,11 @@ namespace NOPings.Core
         public const string FileName = "NOPINGS.json";
         /// <summary>The install-wide defaults (BepInEx/config), the wingman colour moved from Display.WingmanColour.</summary>
         public const string InstallFileName = "NO-Pings-colours.json";
-        /// <summary>2 since 0.11.0 (the friendly ping's default turned teal; older files may hold the old one).</summary>
-        public const int Version = 2;
+        /// <summary>
+        /// 2 since 0.11.0 (the friendly ping's default turned teal), 3 since 0.11.1 (both ping colours brighter); older
+        /// files may hold the old defaults.
+        /// </summary>
+        public const int Version = 3;
 
         /// <summary>The set of the active theme group; the game side loads it on a theme switch.</summary>
         public static PingColourSet Current { get; set; } = new PingColourSet();

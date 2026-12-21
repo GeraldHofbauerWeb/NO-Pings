@@ -5,11 +5,11 @@ summary: 'The "WING" tab on the left button 5 (phase 10): the group (team switch
 anchors:
   - path: src/Game/WingTab.cs
     symbol: WingTab
-    lines: [18, 319]
-    hash: sha256:4c35db506d9c61d1
+    lines: [18, 322]
+    hash: sha256:1e66bdaa56c28b4a
     quote: internal static class WingTab
 tags: [client, phase-10]
-updated: 2026-12-21T02:16:16Z
+updated: 2026-12-21T03:39:54Z
 author: claude
 ---
 
@@ -26,3 +26,6 @@ The TGT title (with the fit rule), the TGT insets and gaps (`TgtLayout`).
 
 ## 0.10.1
 The title never shrinks: "GROUP AND SETTINGS" when the long one does not fit at the TGT size. Rows via RowLine; the top box is compact.
+
+## 0.11.1
+Its rows report as "WING" (`RowLine.Columns` without columns: the text size and the inset).

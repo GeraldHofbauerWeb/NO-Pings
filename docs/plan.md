@@ -1171,6 +1171,46 @@ Seb: "regarding the distance discrepancy - fix it fully, use the same system as 
      without an aircraft, the reach test still horizontal.
   5. Closes the open point from 0.11.0 ("the range is horizontal; the game uses 3D").
 
+### Built (0.11.1, 2026-12-21)
+
+- **Row text size** (`Core.RowTextSize`, `Game.RowTextSizes`):
+  - the row copies take the size the TGT rows SHOW: the largest size of a TGT row the game has drawn (looked for once
+    a second until one is there);
+  - else the template's own texts in one of our rows, laid out once at the row's real size with "SAM R" and
+    "Hb99 | 2.0nm" and their auto-size forced (`ForceMeshUpdate`);
+  - else the stored size; never above what fits the row height (a line's height per point measured in the font);
+  - the column widths are measured at that size (and again when it changes).
+- **Cut order:** a PNG row's unit code is never cut (`RowSpace.MainFixed`); the sender gives way first, to "…", then to
+  nothing. WP and WING rows cut their names as before.
+- **Right edge:** the right group ends at the TGT row's own inner right inset (`Core.RowInset`: the distance text's
+  right edge to the row's, 0 to 30 px), less the scrollbar while it shows and a row button.
+- **Panel dump**, "Row texts" per list: the TGT row texts' shown size and where it came from, ours, each column's
+  measured and drawn width, the right inset, what was cut.
+- **Top boxes** (`Core.BoxInsets`): the TGT filter box's inner inset at the top to its topmost control (RESET FILTER),
+  at the bottom from its lowest (CLEAR TARGETS); PNG, WP and WING take both. The dump lists the TGT insets and ours.
+- **Colours:**
+  - `#FFA726` and `#00F5C4` are the slots' defaults;
+  - colour file version 3: a file older than that holding `#FF7A00` or `#00AE9A` takes the new default (each retired
+    default carries the version that retired it, so a `#2F5BFF` chosen in a version 2 file stays);
+  - the Lunacy variables are updated;
+  - CIEDE2000 of the teal: 14.4 from `#00FFFF` and `#40FFFF`, 15.5 from `#80FF83`, 21.4 from `#00FF00`, but only 9.5
+    from the palette spring green `#40FF9F` (not in Seb's list);
+  - the orange: 32.7 from the enemy red, 23.9 from the selected yellow, 7.4 from the Primeva faction orange `#FFB800`.
+- **"?" icon** (`Core.OutdatedAirIcon`):
+  - Legacy HUD: each frame, an unlocked, full-size marker of an outdated enemy aircraft or helicopter (the `outdated`
+    flag, the "Mark outdated enemies" switch) gets `GameAssets.targetUnitSpriteOld`, also again after the game's
+    `UpdateMaximized`; the unit's `icon` comes back when that ends, unless the game manages the sprite (selected,
+    minimized).
+  - Physical HUD: `iconIndex` = `PhysicalHUDMarkerAtlas.GetSliceIndex(targetUnitSpriteOld)` (looked up until the atlas
+    has it, logged once) when the game's 20 m test says outdated, the marker is not minimized and not selected;
+    `isSelected` untouched.
+- **Distances** (`Core.GameDistance`, `Game.GameRange`):
+  - every range is `UnitConverter.DistanceReading(FastMath.Distance(CombatHUD.aircraft, P))`: PNG rows, HUD labels on
+    both HUDs, edge arrows, overlay waypoints, map labels, WP rows;
+  - P (`PingPositions.RangePoint`) is the unit's known position for the viewer's side, a waypoint at its height, else
+    the ping's ground point without the 3 m drawing offset;
+  - no own aircraft means no range; the lists take it through `rangeOf`; the reach test stays horizontal.
+
 ## Phase 16 (plan, Seb 2026-12-21): map pings and the game's lock box without conflict
 
 Seb, with three shots in Discord (2026-12-21 04:16):
@@ -1267,7 +1307,8 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
     game's lock text; no stacked labels. Built 2026-12-21 as 0.11.0, in-game test open.
 15. 0.11.0 test fixes (plan above, Seb 2026-12-21): row text at the TGT row's shown size, a right inset like TGT's, the
     PNG top box with the TGT box's real insets, brighter ping colours for the flash; the game's "?" icon for unlocked
-    outdated air contacts on the HUD; every distance 3D to the known position, as the game measures it.
+    outdated air contacts on the HUD; every distance 3D to the known position, as the game measures it. Built 2026-12-21
+    as 0.11.1, in-game test open.
 16. Map pings and the game's lock box (plan above, Seb 2026-12-21): the HUD's ping colours on the map, the unit's map
     icon recoloured; the ping box a copy of the game's lock square with its name and RNG texts; hidden while locked; the
     game's 80-unit masking for crowded ping boxes.
@@ -1391,3 +1432,9 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
 | 112 | Fresh-ping flash | Twice in 0.25 s steps between the unit's normal colour and the ping colour, then steady; every ping, one's own too; HUD and map; from first sight here, none for a ping first seen older than 2 s; never the warning colour (`PingFlash`, `FlashClock`; Seb, 2026-12-21; 0.11.0) |
 | 113 | HUD labels | Copies of the game's lock text on its HUD (legacy `CombatHUD.targetInfo`, physical `PhysicalHMDCenter.targetInfo`), size and font from it every frame, text as `ShowTargetInfo` writes it; ground pings, edge arrows and overlay waypoints the same (`HudLabels`; Seb, 2026-12-21; 0.11.0) |
 | 114 | No stacked labels | Within 4 x 5 label sizes of a shown label only the newest ping's label shows, HUD and map; the markers keep their colour (`LabelSpread`; Seb, 2026-12-21; 0.11.0) |
+| 115 | Row text size | The TGT rows' shown size: a drawn TGT row's (largest), else the template laid out once at the row's size with a sample, else the stored one; capped to the row height; column widths at that size (Seb, 2026-12-21; 0.11.1) |
+| 116 | PNG cut order | The unit code is never cut; the sender gives way to "…", then to nothing; the right group ends at the TGT row's own right inset (Seb, 2026-12-21; 0.11.1) |
+| 117 | Box insets | The TGT filter box's inner insets: top to its topmost control, bottom from its lowest; PNG, WP and WING take them (Seb, 2026-12-21; 0.11.1) |
+| 118 | Neon ping colours | Enemy `#FFA726`, friendly `#00F5C4`; colour file version 3 moves untouched `#FF7A00` / `#00AE9A`; the teal's closeness to the cyans accepted (Seb, 2026-12-21; 0.11.1) |
+| 119 | "?" icon | An unlocked, full-size outdated enemy air contact on both HUDs shows `GameAssets.targetUnitSpriteOld` in its order colour; locked, minimized, ground and sea unchanged; the map unchanged (Seb, 2026-12-21; 0.11.1) |
+| 120 | Game distances | Every range `DistanceReading(FastMath.Distance(own aircraft, P))`, P the known position, a waypoint at its height, a ground ping on the ground; none without an own aircraft; the reach test stays horizontal (Seb, 2026-12-21; 0.11.1) |

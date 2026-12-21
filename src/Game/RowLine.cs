@@ -37,6 +37,15 @@ namespace NOPings.Game
 
         /// <summary>What the last layout cut (for the panel dump): the sender and the main label.</summary>
         internal bool SenderCut, MainCut;
+        /// <summary>Phase 15: the main label is never cut (a PNG row's unit code); the sender gives way to "…".</summary>
+        internal bool MainFixed;
+        /// <summary>The TGT row's own right inset at the last layout, for the panel dump.</summary>
+        private float lastInset;
+
+        /// <summary>The template's own name and distance texts (the size and inset measures use them).</summary>
+        internal TMP_Text NameSlot => nameSlot;
+        internal TMP_Text RightSlot => rightSlot;
+        internal RectTransform Row => row;
 
         internal static RowLine Attach(GameObject go, TMP_Text name, TMP_Text right, params Graphic[] trimmed)
         {
@@ -64,6 +73,8 @@ namespace NOPings.Game
             LayoutElement le = go.GetComponent<LayoutElement>() ?? go.AddComponent<LayoutElement>();
             le.ignoreLayout = true;
             TMP_Text t = go.GetComponent<TMP_Text>();
+            // The size is the TGT rows' shown one (RowTextSizes, phase 15), set before every layout; until it is known the
+            // template's stored size, clamped to its auto-size range.
             float size = template.fontSize;
             if (template.enableAutoSizing) size = Mathf.Clamp(size, template.fontSizeMin, Math.Max(template.fontSizeMin, template.fontSizeMax));
             t.enableAutoSizing = false;
@@ -135,12 +146,15 @@ namespace NOPings.Game
         /// The fixed columns' widths for every row of a list, the same in each: the widest of the samples (every digit the
         /// font's widest) and of what the rows show now (Core.RowColumns.Width).
         /// </summary>
-        internal static void Columns(IList<RowLine> lines, params IEnumerable<string>[] samples)
+        internal static void Columns(string list, IList<RowLine> lines, params IEnumerable<string>[] samples)
         {
             if (lines.Count == 0) return;
             RowLine style = lines[0];
-            if (style.values.Count == 0 || style.row == null || !style.row.gameObject.activeInHierarchy) return;
-            TMP_Text text = style.values[0];
+            if ((samples.Length > 0 && style.values.Count == 0) || style.row == null || !style.row.gameObject.activeInHierarchy) return;
+            // Phase 15: the widths only at the TGT rows' shown size (and again when it changes).
+            RowTextSizes.Update(style);
+            foreach (RowLine l in lines) l.ApplySizes();
+            TMP_Text text = style.values.Count > 0 ? style.values[0] : style.sender;
             // Measured switched on (a copy that never was has not woken up); hidden again after.
             bool wasOn = text.gameObject.activeSelf;
             if (!wasOn) text.gameObject.SetActive(true);
@@ -155,6 +169,43 @@ namespace NOPings.Game
             }
             if (!wasOn) text.gameObject.SetActive(false);
             foreach (RowLine l in lines) l.SetWidths(w);
+            Reports[list] = style.Report(w);
+        }
+
+        /// <summary>The last measures per list (PNG, WP, WING), for the panel dump.</summary>
+        internal static readonly Dictionary<string, string> Reports = new Dictionary<string, string>();
+
+        private string Report(float[] measured)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("text ").Append(RowTextSizes.Text).Append("; ours name ").Append(Main.fontSize.ToString("0.#")).Append(" pt, right group ")
+              .Append(sender.fontSize.ToString("0.#")).Append(" pt; columns measured ");
+            sb.Append(string.Join("/", measured.Select(x => x.ToString("0"))));
+            sb.Append(", drawn ").Append(string.Join("/", values.Take(measured.Length).Select(v => v.gameObject.activeSelf ? v.rectTransform.rect.width.ToString("0") : "-")));
+            sb.Append("; right inset ").Append(lastInset.ToString("0.#")).Append(" px; cut: sender ").Append(SenderCut ? "yes" : "no").Append(", main ").Append(MainCut ? "yes" : "no");
+            return sb.ToString();
+        }
+
+        /// <summary>The TGT rows' shown sizes on this row's copies (the main label the name's, the right group the distance's).</summary>
+        internal void ApplySizes()
+        {
+            float name = RowTextSizes.Name, dist = RowTextSizes.Dist;
+            bool changed = false;
+            if (name > 0 && Math.Abs(Main.fontSize - name) > 0.01f)
+            {
+                Main.fontSize = name;
+                changed = true;
+            }
+            if (dist > 0)
+            {
+                foreach (TMP_Text t in values.Concat(separators).Concat(new[] { sender }))
+                    if (Math.Abs(t.fontSize - dist) > 0.01f)
+                    {
+                        t.fontSize = dist;
+                        changed = true;
+                    }
+            }
+            if (changed) dirty = true;
         }
 
         private void SetWidths(float[] w)
@@ -174,7 +225,9 @@ namespace NOPings.Game
             foreach ((RectTransform rt, float width) in buttons)
                 if (rt != null && rt.gameObject.activeSelf) reserved = Math.Max(reserved, width + 6);
             float left = nameSlot != null ? GameLook.RectIn(row, nameSlot.rectTransform).xMin - r.xMin : 0;
-            var key = new Vector4(r.width, bar, left, reserved);
+            // Phase 15: the right group ends at the TGT row's own inner right inset (its distance text to the row's edge).
+            float inset = rightSlot != null ? (float)RowInset.Right(r.xMax, GameLook.RectIn(row, rightSlot.rectTransform).xMax) : 0;
+            var key = new Vector4(r.width, bar, left, reserved + inset * 1000);
             if (mainText != Main.text)
             {
                 mainText = Main.text;
@@ -183,7 +236,8 @@ namespace NOPings.Game
             if (!dirty && key == lastKey) return;
             dirty = false;
             lastKey = key;
-            Lay(r, Mathf.Clamp(left, 0, r.width), bar, reserved);
+            lastInset = inset;
+            Lay(r, Mathf.Clamp(left, 0, r.width), bar, reserved + inset);
         }
 
         /// <summary>How far a shown scrollbar reaches into the row, plus a small gap; 0 while it is hidden or beside the row.</summary>
@@ -198,6 +252,9 @@ namespace NOPings.Game
 
         private void Lay(Rect r, float left, float bar, float reserved)
         {
+            RowTextSizes.Update(this);
+            ApplySizes();
+            dirty = false;
             // Switched on before they are measured: a copy made while the panel was closed has not woken up yet.
             Wake(Main);
             Wake(sender);
@@ -211,7 +268,8 @@ namespace NOPings.Game
                 Right = r.width - bar - reserved,
                 Separator = TextWidths.Of(style, "|") + 2 * space,
                 Gap = 2 * space,
-                SenderMin = TextWidths.Of(sender, "Abc…"),
+                SenderMin = TextWidths.Of(sender, MainFixed ? "…" : "Abc…"),
+                MainFixed = MainFixed,
             };
             double mainWanted = string.IsNullOrEmpty(Main.text) ? 0 : TextWidths.Of(Main, Main.text);
             double? senderWanted = hasSender ? (string.IsNullOrEmpty(senderText) ? 0 : TextWidths.Of(sender, senderText)) : (double?)null;
@@ -228,6 +286,7 @@ namespace NOPings.Game
             }
             SenderCut = l.SenderCut;
             MainCut = l.MainCut;
+            // The buttons keep off the scrollbar (not the text inset, which they sit in).
             foreach ((RectTransform rt, float _) in buttons)
                 if (rt != null) rt.anchoredPosition = new Vector2(-3 - bar, rt.anchoredPosition.y);
             foreach (RectTransform t in trims)
@@ -257,6 +316,106 @@ namespace NOPings.Game
 
         /// <summary>Laid out at least once (the texts show from then on).</summary>
         internal bool Shown => shown;
+    }
+
+    /// <summary>
+    /// Phase 15 (Seb's 0.11.0 test: the row text about twice the TGT row's): the size the TGT rows SHOW. Their texts are
+    /// auto-sized, so a template the game never drew holds its stored size. In order (Core.RowTextSize): the largest size
+    /// a drawn TGT row shows (looked for once a second until one is there, then kept); else the template's own texts in
+    /// one of our rows laid out once at the row's real size with a sample ("SAM R", "Hb99 | 2.0nm") and their auto-size
+    /// forced (TMP ForceMeshUpdate), and kept; never above what fits the row's height.
+    /// </summary>
+    internal static class RowTextSizes
+    {
+        internal static float Name, Dist;
+        private static double? drawnName, drawnDist, laidName, laidDist;
+        private static float storedName, storedDist;
+        private static RowTextSize.Source nameFrom = RowTextSize.Source.Stored, distFrom = RowTextSize.Source.Stored;
+        private static float nextLook;
+        private static bool laidOut;
+
+        internal static string Text =>
+            "name " + Name.ToString("0.#") + " pt (" + Way(nameFrom) + "), distance " + Dist.ToString("0.#") + " pt (" + Way(distFrom) + ")";
+
+        private static string Way(RowTextSize.Source s) =>
+            s == RowTextSize.Source.DrawnTgtRow ? "a drawn TGT row" : s == RowTextSize.Source.LaidOutTemplate ? "the template laid out with a sample" : "the template's stored size";
+
+        internal static void Update(RowLine line)
+        {
+            if (line == null || line.NameSlot == null || line.RightSlot == null) return;
+            bool changed = false;
+            if ((!drawnName.HasValue || !drawnDist.HasValue) && Time.unscaledTime >= nextLook)
+            {
+                nextLook = Time.unscaledTime + 1f;
+                GameLook.DrawnTgtRowSizes(out List<double> names, out List<double> dists);
+                double? n = RowTextSize.Drawn(names), d = RowTextSize.Drawn(dists);
+                if (n.HasValue && !drawnName.HasValue)
+                {
+                    drawnName = n;
+                    changed = true;
+                }
+                if (d.HasValue && !drawnDist.HasValue)
+                {
+                    drawnDist = d;
+                    changed = true;
+                }
+            }
+            Rect r = line.Row.rect;
+            if (!laidOut && r.width > 4 && r.height > 4 && line.Row.gameObject.activeInHierarchy)
+            {
+                laidOut = true;
+                storedName = line.NameSlot.fontSize;
+                storedDist = line.RightSlot.fontSize;
+                laidName = LayOut(line.NameSlot, "SAM R");
+                laidDist = LayOut(line.RightSlot, "Hb99 | 2.0nm");
+                changed = true;
+            }
+            if (!changed && Name > 0) return;
+            if (!laidOut) return;
+            float height = r.height;
+            Name = (float)RowTextSize.Pick(drawnName, laidName, storedName, height, PerPoint(line.NameSlot), out nameFrom);
+            Dist = (float)RowTextSize.Pick(drawnDist, laidDist, storedDist, height, PerPoint(line.RightSlot), out distFrom);
+            GameLook.Logged("row text size " + nameFrom + distFrom, "row texts at the TGT rows' shown size: " + Text);
+        }
+
+        /// <summary>The template text at its real size with a sample, auto-sized by TMP; its size then, or null.</summary>
+        private static double? LayOut(TMP_Text slot, string sample)
+        {
+            try
+            {
+                string was = slot.text;
+                slot.text = sample;
+                slot.ForceMeshUpdate(true, true);
+                float size = slot.fontSize;
+                slot.text = was;
+                slot.ForceMeshUpdate(true, true);
+                return size > 0 ? size : (double?)null;
+            }
+            catch (Exception e)
+            {
+                GameLook.Logged("row text layout", "laying out the TGT row template failed (" + e.Message + ")");
+                return null;
+            }
+        }
+
+        /// <summary>A line's height per point of size in this text's font (the row-height cap).</summary>
+        private static double PerPoint(TMP_Text t)
+        {
+            try
+            {
+                bool auto = t.enableAutoSizing;
+                float size = t.fontSize;
+                t.enableAutoSizing = false;
+                float h = t.GetPreferredValues("Ag", float.PositiveInfinity, float.PositiveInfinity).y;
+                t.enableAutoSizing = auto;
+                t.fontSize = size;
+                return size > 0 && h > 0 ? h / size : 0;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
     }
 
     /// <summary>Text widths on one line, cached per font, size and style.</summary>

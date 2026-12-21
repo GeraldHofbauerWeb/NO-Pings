@@ -171,26 +171,47 @@ public class PingColourDistanceTests
         // Sharma, Wu and Dalal (2005), pairs 1 and 17 of their test data.
         Assert.Equal(2.0425, ColourDistance.DeltaE2000(50, 2.6772, -79.7751, 50, 0, -82.7485), 4);
         Assert.Equal(27.1492, ColourDistance.DeltaE2000(50, 2.5, 0, 73, 25, -18), 4);
-        Assert.Equal(0, ColourDistance.DeltaE2000("#00AE9A", "#00AE9A"), 6);
+        Assert.Equal(0, ColourDistance.DeltaE2000("#00F5C4", "#00F5C4"), 6);
     }
 
+    // Phase 15 (Seb, 2026-12-21: the brightest pair; the teal close to the cyans is accepted).
     [Theory]
-    [InlineData("#00FFFF", 20)] // the wingman cyan
-    [InlineData("#40FFFF", 20)] // the palette cyan
-    [InlineData("#00FF00", 30)] // the HUD and selection green
-    [InlineData("#40FF9F", 20)] // the palette spring green
-    [InlineData("#A0FF50", 30)] // the palette lime
-    [InlineData("#008FFF", 30)] // the map's friendly blue it flashes with
-    [InlineData("#2AA3FF", 30)] // the reserved friendly blue
-    [InlineData("#FF7A00", 50)] // the enemy ping orange
+    [InlineData("#00FFFF", 14)] // the wingman cyan
+    [InlineData("#40FFFF", 14)] // the palette cyan
+    [InlineData("#80FF83", 14)] // the panel green
+    [InlineData("#00FF00", 20)] // the HUD lock and selection green
+    [InlineData("#A0FF50", 20)] // the palette lime
+    [InlineData("#40FF9F", 9)] // the palette spring green: the closest (9.5)
+    [InlineData("#008FFF", 40)] // the map's friendly blue it flashes with
+    [InlineData("#2AA3FF", 40)] // the reserved friendly blue
+    [InlineData("#FFA726", 40)] // the enemy ping orange
     public void TheTeal_StaysApart(string other, double least)
     {
         double d = ColourDistance.DeltaE2000(PingStyle.FriendlyFrame, other);
         Assert.True(d >= least, PingStyle.FriendlyFrame + " vs " + other + ": " + d.ToString("0.0"));
     }
 
+    [Theory]
+    [InlineData("#FF140A", 30)] // the enemy red it flashes with (19 with the old #FF7A00)
+    [InlineData("#DF6A65", 30)] // the outdated grey-red
+    [InlineData("#FFEB04", 20)] // the selected yellow
+    [InlineData("#FF4035", 30)] // the reserved red
+    [InlineData("#00FF00", 40)] // the lock green
+    public void TheOrange_StaysApart(string other, double least)
+    {
+        double d = ColourDistance.DeltaE2000(PingStyle.EnemyFrame, other);
+        Assert.True(d >= least, PingStyle.EnemyFrame + " vs " + other + ": " + d.ToString("0.0"));
+    }
+
     [Fact]
-    public void TheTeal_IsNearSebsPick() => Assert.True(ColourDistance.DeltaE2000(PingStyle.FriendlyFrame, "#00B39E") < 3);
+    public void ThePair_IsSebsPick()
+    {
+        Assert.Equal("#FFA726", PingStyle.EnemyFrame);
+        Assert.Equal("#00F5C4", PingStyle.FriendlyFrame);
+        // Brighter than 0.11.0's against the side colours they flash with.
+        Assert.True(ColourDistance.DeltaE2000(PingStyle.EnemyFrame, "#FF140A") > ColourDistance.DeltaE2000(PingStyle.RetiredEnemyFrame, "#FF140A"));
+        Assert.True(ColourDistance.DeltaE2000(PingStyle.FriendlyFrame, "#008FFF") > ColourDistance.DeltaE2000(PingStyle.RetiredFriendlyFrame2, "#008FFF"));
+    }
 }
 
 public class FriendlySlotMigrationTests
@@ -219,10 +240,24 @@ public class FriendlySlotMigrationTests
         var set = new PingColourSet();
         set.Set(ColourSlots.FriendlyFrame, PingStyle.RetiredFriendlyFrame);
         string json = set.ToJson();
-        Assert.Contains("\"version\": 2", json);
+        Assert.Contains("\"version\": 3", json);
         var again = new PingColourSet();
         again.Load(json, out _);
         Assert.Equal(PingStyle.RetiredFriendlyFrame, again.FriendlyFrame);
+    }
+
+    [Theory]
+    [InlineData(2, "friendlyFrame", "#00AE9A", "#00F5C4")]
+    [InlineData(2, "enemyFrame", "#FF7A00", "#FFA726")]
+    [InlineData(1, "friendlyFrame", "#00AE9A", "#00F5C4")]
+    [InlineData(3, "friendlyFrame", "#00AE9A", "#00AE9A")]
+    [InlineData(3, "enemyFrame", "#FF7A00", "#FF7A00")]
+    [InlineData(2, "friendlyFrame", "#2F5BFF", "#2F5BFF")]
+    public void Version3_MovesUntouchedOldDefaults(int version, string slot, string stored, string expected)
+    {
+        var set = new PingColourSet();
+        set.Load("{\n  \"version\": " + version + ",\n  \"colours\": {\n    \"" + slot + "\": \"" + stored + "\"\n  }\n}\n", out _);
+        Assert.Equal(expected, set.Get(slot));
     }
 
     [Fact]

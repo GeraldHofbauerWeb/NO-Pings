@@ -143,7 +143,6 @@ namespace NOPings.Game
             // The game's text size for this HUD (phase 12: hmdTextSize or hudTextSize), read live, and its icon scaling.
             float fontSize = HudText.PixelSize / scale;
             float iconFactor = HudText.IconFactor;
-            bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
             // Phase 14 (2a): the labels are copies of the game's own lock text on its HUD (HudLabels); the overlay's own
             // texts only stand in while that is not there.
             bool gameText = HudLabels.Begin();
@@ -229,7 +228,7 @@ namespace NOPings.Game
                 {
                     if (m.Label.enabled) m.Label.enabled = false;
                     if (m.Top != null && m.Top.enabled) m.Top.enabled = false;
-                    string range = haveViewer ? RangeText(m, viewer, world) : null;
+                    string range = RangeText(m);
                     HudLabels.Add(LabelAnchor(m, offScreen, labelSize), GameLabel(m, waypointMarker, offScreen, range),
                         new Color(labelColour.r, labelColour.g, labelColour.b, labelAlpha), p.Created);
                     continue;
@@ -251,15 +250,15 @@ namespace NOPings.Game
                         m.Top.rectTransform.anchoredPosition = new Vector2(0, m.IconHalf + 2 + m.Top.rectTransform.sizeDelta.y / 2);
                     }
                 }
-                if (haveViewer)
+                float? gameMetres = GameRange.Metres(p);
+                if (gameMetres.HasValue)
                 {
-                    double metres = Distance.Metres(viewer.x, viewer.z, world.x, world.z);
-                    // Rewrite the text only when the shown value changes (100 m steps) or the label moves to the arrow.
-                    int shown = (int)(metres / 100) * 4 + (split ? 1 : 0) + (offScreen ? 2 : 0);
+                    // Phase 15: the game's 3D range; the text rewritten when the metre changes or the label moves.
+                    int shown = (int)gameMetres.Value * 4 + (split ? 1 : 0) + (offScreen ? 2 : 0);
                     if (shown != m.ShownMetres)
                     {
                         m.ShownMetres = shown;
-                        string range = TabUi.DistanceText(metres);
+                        string range = TabUi.DistanceText(gameMetres.Value);
                         // One line like the game's objective label ("WP1 - 2.1nm", off screen "MBT 7.3nm"), else the range;
                         // a known unit on screen as the game's target label (code, three line breaks, range).
                         m.Label.text = waypointMarker ? m.Name + " - " + range
@@ -282,15 +281,19 @@ namespace NOPings.Game
                 }
         }
 
-        /// <summary>The game's distance reading from the own aircraft (or the camera), rewritten in 100 m steps.</summary>
-        private static string RangeText(Marker m, GlobalPosition viewer, GlobalPosition world)
+        /// <summary>
+        /// Phase 15: the game's own range (GameRange: 3D from the own aircraft, DistanceReading), rewritten when the metre
+        /// changes; null without an own aircraft (no range, as the game).
+        /// </summary>
+        private static string RangeText(Marker m)
         {
-            double metres = Distance.Metres(viewer.x, viewer.z, world.x, world.z);
-            int bucket = (int)(metres / 100);
+            float? metres = GameRange.Metres(m.Ping);
+            if (!metres.HasValue) return null;
+            int bucket = (int)metres.Value;
             if (bucket != m.RangeBucket || m.Range == null)
             {
                 m.RangeBucket = bucket;
-                m.Range = TabUi.DistanceText(metres);
+                m.Range = TabUi.DistanceText(metres.Value);
             }
             return m.Range;
         }

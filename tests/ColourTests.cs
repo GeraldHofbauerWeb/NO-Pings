@@ -38,9 +38,9 @@ public class ColourSlotTests
         var set = new PingColourSet();
         for (int i = 0; i < 8; i++) Assert.Equal(PlayerColours.Palette[i], set.Player(i));
         Assert.Equal("#00FFFF", set.WingmanColour);
-        Assert.Equal("#FF7A00", set.EnemyFrame);
-        // Phase 14: the friendly unit ping is teal.
-        Assert.Equal("#00AE9A", set.FriendlyFrame);
+        // Phase 15: the brightest pair (Seb).
+        Assert.Equal("#FFA726", set.EnemyFrame);
+        Assert.Equal("#00F5C4", set.FriendlyFrame);
         Assert.Equal("#00FF00", set.Commander(PingSource.MissionTarget));
         Assert.Equal("#00FF00", set.Commander(PingSource.AcceptedRequest));
         Assert.Equal("#00FF00", set.Commander(PingSource.Objective));
@@ -107,7 +107,7 @@ public class ColourFileTests
         var a = new PingColourSet();
         a.Set("player3", "#123456");
         a.Set(ColourSlots.Wingman, "#abcdef");
-        a.Set(ColourSlots.EnemyFrame, "#FF7A00");
+        a.Set(ColourSlots.EnemyFrame, PingStyle.EnemyFrame);
         string json = a.ToJson();
         Assert.Contains("\"player3\": \"#123456\"", json);
         Assert.Contains("\"wingman\": \"#ABCDEF\"", json);
@@ -125,7 +125,7 @@ public class ColourFileTests
     public void AnEmptySet_WritesAnEmptyFile()
     {
         string json = new PingColourSet().ToJson();
-        Assert.Contains("\"version\": 2", json);
+        Assert.Contains("\"version\": 3", json);
         Assert.Equal(0, new PingColourSet().Load(json, out _));
     }
 

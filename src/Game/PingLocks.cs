@@ -19,6 +19,10 @@ namespace NOPings.Game
     //   (Core.PingFlash; every ping, one's own too).
     // - An enemy contact the game calls outdated takes the outdated colour (the map's and the TGT row's), keeping the
     //   game's alpha.
+    // Phase 15 (Seb, 2026-12-21): an unlocked outdated enemy air contact (aircraft and helicopters) at full size shows the
+    // game's own "?" icon, GameAssets.targetUnitSpriteOld (which the game itself shows only on a locked outdated contact),
+    // in the colour the order gives; the triangle comes back when it is accurate again, locked or minimized. On the
+    // physical HUD the atlas slice of that sprite (PhysicalHUDMarkerAtlas.GetSliceIndex), without the selected flag.
     // The game's own rules (0.35 IL):
     // - Legacy HUD: HUDUnitMarker.UpdateColor paints the HudUnitSelected green while selected, else its private `color`
     //   (the side's from SetFactionColor; the wingman colour through WingmanHud) at opacity, halved while outdated and
@@ -52,6 +56,9 @@ namespace NOPings.Game
         private static readonly HashSet<HUDUnitMarker> outdated = new HashSet<HUDUnitMarker>();
         /// <summary>Markers NO-Pings painted last frame; one it stops painting gets the game's colour back.</summary>
         private static readonly HashSet<HUDUnitMarker> painted = new HashSet<HUDUnitMarker>();
+        /// <summary>Phase 15: markers showing the game's "?" icon (an unlocked outdated air contact).</summary>
+        private static readonly HashSet<HUDUnitMarker> questioned = new HashSet<HUDUnitMarker>();
+        private static int oldSpriteIndex = int.MinValue;
         private static int pingedFrame = -1;
 
         private static bool Ready()
@@ -193,6 +200,7 @@ namespace NOPings.Game
                 sized.Clear();
                 painted.Clear();
                 outdated.Clear();
+                questioned.Clear();
                 return;
             }
             try
@@ -228,6 +236,14 @@ namespace NOPings.Game
                     if (!now.Contains(m) && m != null && m.image != null && !m.selected && !flashing(m)) updateColor.Invoke(m, null);
                 painted.Clear();
                 painted.UnionWith(now);
+                // Phase 15: the "?" icon on unlocked outdated air contacts, the triangle back when that ends.
+                var asking = new HashSet<HUDUnitMarker>();
+                foreach (HUDUnitMarker m in sized.Concat(outdated))
+                    if (Question(m)) asking.Add(m);
+                foreach (HUDUnitMarker m in questioned)
+                    if (!asking.Contains(m)) Unquestion(m);
+                questioned.Clear();
+                questioned.UnionWith(asking);
             }
             catch (Exception e)
             {
@@ -274,6 +290,32 @@ namespace NOPings.Game
             now.Add(m);
         }
 
+        /// <summary>
+        /// Phase 15 (Seb): an unlocked outdated enemy air contact shows the game's own "?" icon (GameAssets.targetUnitSpriteOld,
+        /// which the game itself shows only on a locked outdated contact), at full size only; true while it does.
+        /// </summary>
+        private static bool Question(HUDUnitMarker m)
+        {
+            Unit unit = m.unit;
+            if (unit == null || m.image == null) return false;
+            bool enemy = !Friendly(unit) && unit.NetworkHQ != null && DynamicMap.GetFactionMode(unit.NetworkHQ, false) == FactionMode.Enemy;
+            bool locked = m.selected || LockedByPlayer(unit);
+            if (!OutdatedAirIcon.Shows(Plugin.StaleContacts.Value && enemy && m.outdated, unit is Aircraft, !maximized(m), locked)) return false;
+            GameAssets assets = GameAssets.i;
+            Sprite old = assets != null ? assets.targetUnitSpriteOld : null;
+            if (old == null) return false;
+            if (m.image.sprite != old) m.image.sprite = old;
+            return true;
+        }
+
+        /// <summary>The triangle back (the game itself manages a selected marker's sprite and a minimized one's).</summary>
+        private static void Unquestion(HUDUnitMarker m)
+        {
+            if (m == null || m.image == null || m.selected || !maximized(m)) return;
+            Sprite own = icon(m);
+            if (own != null && m.image.sprite != own) m.image.sprite = own;
+        }
+
         /// <summary>SelectMarker's size without selecting and without its sprite: the unit's own icon at full size.</summary>
         private static void Size(HUDUnitMarker m)
         {
@@ -297,13 +339,14 @@ namespace NOPings.Game
         [HarmonyPatch(typeof(HUDUnitMarker), "UpdateMaximized")]
         internal static class KeepLook
         {
-            /// <summary>The game resized or reset an unselected marker: a pinged one keeps the lock's size.</summary>
+            /// <summary>The game resized or reset an unselected marker: a pinged one keeps the lock's size, a "?" its icon.</summary>
             private static void Postfix(HUDUnitMarker __instance)
             {
                 try
                 {
-                    if (!sized.Contains(__instance) || __instance.selected) return;
-                    Size(__instance);
+                    if (__instance.selected) return;
+                    if (sized.Contains(__instance)) Size(__instance);
+                    if (questioned.Contains(__instance)) Question(__instance);
                 }
                 catch (Exception e)
                 {
@@ -357,6 +400,13 @@ namespace NOPings.Game
                 r.baseIconSize = unit.definition.iconSize;
                 r.isMinimized = 0;
             }
+            // Phase 15: the game's "?" icon on an unlocked outdated enemy air contact at full size; the selected flag is
+            // left alone (it would stop the missile warning blink).
+            if (OutdatedAirIcon.Shows(outdatedEnemy, unit is Aircraft, r.isMinimized != 0, locked))
+            {
+                int old = OldSpriteIndex();
+                if (old >= 0) r.iconIndex = old;
+            }
             Color c;
             switch (tint)
             {
@@ -374,6 +424,18 @@ namespace NOPings.Game
             }
             Color linear = c.linear;
             r.color = new Vector4(linear.r, linear.g, linear.b, r.color.w);
+        }
+
+        /// <summary>The physical HUD atlas slice of GameAssets.targetUnitSpriteOld (PhysicalHUDMarkerAtlas.GetSliceIndex), or -1.</summary>
+        internal static int OldSpriteIndex()
+        {
+            if (oldSpriteIndex >= 0) return oldSpriteIndex;
+            GameAssets assets = GameAssets.i;
+            if (assets == null || assets.targetUnitSpriteOld == null) return -1;
+            oldSpriteIndex = PhysicalHUDMarkerAtlas.GetSliceIndex(assets.targetUnitSpriteOld);
+            if (oldSpriteIndex >= 0) GameLook.Logged("physical old sprite", "the physical HUD's \"?\" icon is atlas slice " + oldSpriteIndex + " (" + assets.targetUnitSpriteOld.name + ")");
+            else GameLook.Logged("physical old sprite", "targetUnitSpriteOld is not in the physical HUD atlas; outdated air contacts keep their triangle there");
+            return oldSpriteIndex;
         }
 
         /// <summary>The game's test in SetupMarkerForUnit: buildings, scenery and containers, or an accurate known position.</summary>

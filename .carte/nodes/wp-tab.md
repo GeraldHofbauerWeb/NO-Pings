@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
     lines: [24, 327]
-    hash: sha256:3ef59749dd89a64c
+    hash: sha256:2e6623be119983b8
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-21T02:16:16Z
+updated: 2026-12-21T03:39:55Z
 author: claude
 ---
 
@@ -47,3 +47,6 @@ Laid out at the TGT tab's places (`TgtLayout`): the top box holds every control 
 
 ## 0.10.1
 The TGT title; rows via RowLine (height | range or done).
+
+## 0.11.1
+Row ranges from `GameRange.Text`; columns reported as "WP".

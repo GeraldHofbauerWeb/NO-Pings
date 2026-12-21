@@ -22,6 +22,8 @@ namespace NOPings.Game
         internal sealed class Measures
         {
             public float Left, Right, Top, Bottom, TitleHeight, TitleToBox, BoxToList, FilterHeight, PadLeft, PadTop;
+            /// <summary>Phase 15: the filter box's inner inset below its lowest control (CLEAR TARGETS).</summary>
+            public float PadBottom;
             /// <summary>The TGT title's left edge from the panel's and its width (phase 13: our titles take its rect).</summary>
             public float TitleLeft, TitleWidth;
             public Vector2 ClearSize;
@@ -121,15 +123,36 @@ namespace NOPings.Game
                 m.ClearSize = new Vector2(c.width, c.height);
                 m.PadLeft = Mathf.Max(0, c.xMin - filter.xMin);
                 m.PadTop = Mathf.Max(0, filter.yMax - c.yMax);
+                m.PadBottom = m.PadTop;
+            }
+            // Phase 15 (Seb: the PNG box twice too tall): CLEAR TARGETS sits in the second row, under RESET FILTER, so the
+            // inset at the top runs to the topmost control and the one at the bottom from the lowest (Core.BoxInsets).
+            var controls = new List<(double, double)>();
+            foreach (Image img in new[] { Read(clearImage, tgt), Read(resetImage, tgt) })
+            {
+                if (img == null) continue;
+                Rect r = GameLook.RectIn(panel, img.rectTransform);
+                if (r.height > 1) controls.Add((r.yMin, r.yMax));
+            }
+            if (clear != null && clear.Root != null)
+            {
+                Rect r = GameLook.RectIn(panel, (RectTransform)clear.Root.transform);
+                controls.Add((r.yMin, r.yMax));
+            }
+            if (controls.Count > 0)
+            {
+                (double top, double bottom) = Core.BoxInsets.Of(filter.yMin, filter.yMax, controls);
+                m.PadTop = (float)top;
+                m.PadBottom = (float)bottom;
             }
             m.Background = LargestImage(screen.transform, panel, p.width * p.height, new[] { box, list.Box, title.transform });
             m.Text = string.Format(CultureInfo.InvariantCulture,
                 "panel {0:0}x{1:0}; insets left {2:0.#} right {3:0.#} top {4:0.#} bottom {5:0.#}; title {6:0.#} high, {16:0.#} wide at {17:0.#}; gaps title-box {7:0.#}, box-list " +
-                "{8:0.#}; filter box {9:0.#} high, outline {10}; clear button {11:0.#}x{12:0.#} at {13:0.#}/{14:0.#} in the box; background {15}",
+                "{8:0.#}; filter box {9:0.#} high, outline {10}; clear button {11:0.#}x{12:0.#}, inner insets left {13:0.#} top {14:0.#} bottom {18:0.#}; background {15}",
                 p.width, p.height, m.Left, m.Right, m.Top, m.Bottom, m.TitleHeight, m.TitleToBox, m.BoxToList, m.FilterHeight,
                 outline != null ? outline.sprite.name : "none (union of its parts)", m.ClearSize.x, m.ClearSize.y, m.PadLeft, m.PadTop,
                 m.Background != null ? (m.Background.sprite != null ? m.Background.sprite.name : "plain") + " #" + ColorUtility.ToHtmlStringRGBA(m.Background.color) : "none",
-                m.TitleWidth, m.TitleLeft);
+                m.TitleWidth, m.TitleLeft, m.PadBottom);
             return m;
         }
 
@@ -189,8 +212,9 @@ namespace NOPings.Game
             else
             {
                 col = TabUi.Column(root, name, 4);
-                int pad = Mathf.RoundToInt(Mathf.Max(3, m.PadLeft)), top = Mathf.RoundToInt(Mathf.Max(3, m.PadTop));
-                col.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(pad, pad, top, top);
+                int pad = Mathf.RoundToInt(Mathf.Max(3, m.PadLeft)), top = Mathf.RoundToInt(Mathf.Max(3, m.PadTop)),
+                    bottom = Mathf.RoundToInt(Mathf.Max(3, m.PadBottom));
+                col.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(pad, pad, top, bottom);
                 Image img = col.AddComponent<Image>();
                 Image model = m.Outline;
                 img.sprite = model.sprite;
@@ -216,9 +240,19 @@ namespace NOPings.Game
         internal static string BoxReport()
         {
             var sb = new System.Text.StringBuilder();
-            sb.Append("TGT filter box ").Append(cached != null ? cached.FilterHeight.ToString("0.#", CultureInfo.InvariantCulture) : "?").Append(" high\n");
+            sb.Append("TGT filter box ").Append(cached != null ? cached.FilterHeight.ToString("0.#", CultureInfo.InvariantCulture) : "?").Append(" high");
+            if (cached != null)
+                sb.Append(", inner insets left ").Append(cached.PadLeft.ToString("0.#", CultureInfo.InvariantCulture)).Append(" top ")
+                  .Append(cached.PadTop.ToString("0.#", CultureInfo.InvariantCulture)).Append(" bottom ").Append(cached.PadBottom.ToString("0.#", CultureInfo.InvariantCulture));
+            sb.Append('\n');
             foreach ((string name, RectTransform box) in topBoxes)
-                if (box != null) sb.Append(name).Append(' ').Append(box.rect.height.ToString("0.#", CultureInfo.InvariantCulture)).Append(" high (hugs its content)\n");
+                if (box != null)
+                {
+                    VerticalLayoutGroup v = box.GetComponent<VerticalLayoutGroup>();
+                    sb.Append(name).Append(' ').Append(box.rect.height.ToString("0.#", CultureInfo.InvariantCulture)).Append(" high (hugs its content)");
+                    if (v != null) sb.Append(", inner insets left ").Append(v.padding.left).Append(" top ").Append(v.padding.top).Append(" bottom ").Append(v.padding.bottom);
+                    sb.Append('\n');
+                }
             return sb.ToString();
         }
 

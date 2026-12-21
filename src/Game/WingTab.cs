@@ -258,6 +258,7 @@ namespace NOPings.Game
             players.AddRange(online.Select(e => (e.SteamId, PlayerRowKind.Wingman)));
             players.AddRange(Wingmen.OtherModdedTeammates().Select(id => (id, PlayerRowKind.Teammate)));
             while (wingmanRows.Count < players.Count) wingmanRows.Add(WingmanRowFor(wingmenList.Content, wingmanRows.Count));
+            var lines = new List<RowLine>();
             for (int i = 0; i < wingmanRows.Count; i++)
             {
                 WingmanRowUi r = wingmanRows[i];
@@ -277,6 +278,7 @@ namespace NOPings.Game
                 r.Ui.Name.color = kind == PlayerRowKind.Wingman && !selected || kind == PlayerRowKind.Teammate ? TabUi.OffColor : Color.white;
                 // Phase 13: no right group; the name is cut before REMOVE / ASK and the scrollbar (RowLine).
                 r.Ui.Line.Set(null);
+                lines.Add(r.Ui.Line);
                 r.Ui.ShowBox(kind == PlayerRowKind.Wingman);
                 r.Ui.SetBox(selected);
                 r.Ui.Icon.sprite = Ui.Swatch;
@@ -287,6 +289,7 @@ namespace NOPings.Game
                 r.Remove.Paint(GameLook.Alert);
                 r.Ask.Set(true);
             }
+            RowLine.Columns("WING", lines);
             int offline = Wingmen.Book.Friends.Count() - online.Count;
             wingmenEmpty.gameObject.SetActive(players.Count <= 1);
             wingmenList.Fit(players.Count);

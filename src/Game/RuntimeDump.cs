@@ -92,6 +92,11 @@ namespace NOPings.Game
             // Phase 13: the TGT title's size and ours, and the top boxes' heights.
             Part(sb, "Titles (NO-Pings)", b => b.Append(GameLook.TitleReport()));
             Part(sb, "Top boxes (NO-Pings)", b => b.Append(TgtLayout.BoxReport()));
+            // Phase 15: per list the TGT row text's shown size and ours, the columns measured and drawn, the right inset.
+            Part(sb, "Row texts (NO-Pings)", b =>
+            {
+                foreach (System.Collections.Generic.KeyValuePair<string, string> kv in RowLine.Reports) b.Append(kv.Key).Append(": ").Append(kv.Value).Append('\n');
+            });
             Part(sb, "PNG panel (NO-Pings)", b => ScreenTree(b, PingsTab.Screen, null));
             Part(sb, "WING panel (NO-Pings)", b => ScreenTree(b, WingTab.Screen, null));
             Part(sb, "WP panel (NO-Pings)", b => ScreenTree(b, WaypointTab.Screen, null));

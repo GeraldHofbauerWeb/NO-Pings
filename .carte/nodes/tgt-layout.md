@@ -5,11 +5,11 @@ summary: Measures the TGT tab's layout live (insets, title, filter box, gaps, cl
 anchors:
   - path: src/Game/TgtLayout.cs
     symbol: TgtLayout
-    lines: [20, 252]
-    hash: sha256:02230ab69cf167dc
+    lines: [20, 286]
+    hash: sha256:dad63bd0ba0c3d3b
     quote: internal static class TgtLayout
 tags: [client, 0.10.0]
-updated: 2026-12-21T02:16:16Z
+updated: 2026-12-21T03:39:32Z
 author: claude
 ---
 
@@ -19,3 +19,7 @@ author: claude
 
 ## 0.10.1 (phase 13)
 `Measures.TitleLeft/TitleWidth` (the title's rect); `TopBox` hugs its content (the filter box's inner inset top and bottom, no least height); `BoxReport` for the dump.
+
+## 0.11.1 (phase 15)
+`PadTop` to the topmost control (RESET FILTER), `PadBottom` from the lowest (CLEAR TARGETS), from the clear and reset images and the clear button (`BoxInsets`); `TopBox` uses both; `BoxReport` lists the TGT insets and ours.
+

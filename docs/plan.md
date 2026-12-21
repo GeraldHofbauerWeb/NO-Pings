@@ -1295,7 +1295,7 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
 - **Prefab sizes:** read at run time; the log's "ping boxes" line lists the square's size and sprite and the name and
   range texts' font, size and place.
 
-## Phase 17 (plan, Seb 2026-12-21): outdated pings without a range; no flash, a TGT / PNG line instead
+## Phase 17 (plan, Seb 2026-12-21): outdated pings without a range; no flash, a TGT / PNG line instead; box-only map pings
 
 Seb's 0.12.0 test results and fixes:
 1. **Outdated contact pings:** a ping on an outdated contact shows no range: on the map "RNG -" as the game's lock box
@@ -1342,16 +1342,23 @@ Seb's 0.12.0 test results and fixes:
    - it shows, hides, dims and is masked together with the code (2e on the HUD, the 80-unit masking on the map);
    - **lock wins:** while the unit is locked, the game's lock look shows alone (no TGT / PNG line); unlocking brings the
      ping's lines back.
-4. **Tests:** Core: the label lines per kind (enemy TGT, friendly PNG, ground none, locked none), the outdated range
+4. **The map icon keeps the game's colour (Seb, point 3):** on the map only the ping box and its texts (TGT / PNG, the
+   code, RNG) take the ping colour; the unit's map icon underneath stays as the map draws it (side colour, the outdated
+   grey-red, the game's selected colour), so an outdated or locked unit stays recognisable while pinged. This takes back
+   phase 16's map icon recolouring (the `UnitMapIcon.UpdateColor` ping postfix); the HUD keeps recolouring its marker
+   (phase 14). The outdated colour on map icons (0.4.4) stays.
+5. **Tests:** Core: the label lines per kind (enemy TGT, friendly PNG, ground none, locked none), the outdated range
    ("RNG -" on the map, none on the HUD, "-" in the list) and its return, no flash (the ping colour from the first
-   frame).
-5. Version 0.13.0 (the look changes).
+   frame), the map icon's colour without the ping colour.
+6. Version 0.13.0 (the look changes).
 
 ### Seb's answers (2026-12-21)
 
 1. **Friendly unit ping:** "PNG" as the top line.
 2. **The PNG list for an outdated contact:** "-" in the range column, back when accurate.
 3. **Ground pings:** no top line; only unit pings get TGT / PNG.
+4. **The map icon (Seb's point 3):** try the box-only look: the ping box and texts in orange / teal, the unit's map
+   icon in its game colour, to tell locked and outdated units apart even when pinged.
 
 ## Phases
 
@@ -1399,7 +1406,7 @@ Seb's 0.12.0 test results and fixes:
     game's 80-unit masking for crowded ping boxes. Built 2026-12-21 as 0.12.0, in-game test open.
 17. Outdated pings without a range; no flash, a TGT / PNG line instead (plan above, Seb 2026-12-21): "RNG -" on the map,
     no range on the HUD, "-" in the list, back when accurate; the flash removed; enemy unit pings "TGT", friendly "PNG"
-    above the code, gone while locked.
+    above the code, gone while locked; on the map the box only in the ping colour, the icon in the game's colour.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT

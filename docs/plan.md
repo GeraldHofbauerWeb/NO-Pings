@@ -1627,6 +1627,50 @@ WP tab; the range on the HUD stays as it is.
 - **Map waypoint labels:** the title only ("WP1", "WP2 Seb"), " (done)" kept; the HUD labels and the WP rows unchanged.
 - **Not touched:** the tab row text sizing (open point 0, Gerry's).
 
+## Phase 20 (plan, Seb 2026-12-21): the 0.14.2 test, PNG rows like the TGT rows
+
+Seb's 0.14.2 test, so far:
+- **Works:** a pinged unit stays visible with the gear down; the tab row text size is "much better" (the drawn-size fix).
+- **(1) The last column clips** at the right edge of the box again: the timer in PNG, the last entry in WP.
+- **(2) Outdated contact:** locking one in TGT still shows its range; the "?" replaces only the grid. The PNG row must do
+  exactly that. The map keeps "RNG -", as the game's map lock box does (and as our ping box does now).
+- **(3) The gap after the unit icon:** the TGT row keeps a space between the icon and the name for its "lased" and
+  incoming-missile indicators. PNG does not need it: the code goes right behind the icon, which leaves more room for the
+  sender and the timer.
+- **(4) Order like TGT:** "sender | timer | grid | range": our own information first, grid and range last as in the TGT
+  row.
+
+### Causes and plan
+
+1. **Right edge (PNG, WP, WING):**
+   - Today `RowLine.Layout` ends the right group at the ROW's right edge, less the scrollbar, the row buttons and the TGT
+     row's own right inset. If the row reaches further right than what the list shows (its viewport mask, the list
+     box's inner border), the right-aligned last column is cut. The oversized text of 0.11 to 0.14.1 hid this; with the
+     right size it shows again.
+   - The column widths are measured on the list's refresh. If the text size changes afterwards (a drawn TGT row found
+     later, `RowTextSizes`), the widths stay at the old size.
+   - **Fix:** the right group ends at the VISIBLE right edge: the smallest of the row's right edge, the scroll view's
+     viewport right edge and the list box's inner right edge (all in the row's space, `GameLook.RectIn`), less the
+     scrollbar while it shows and the TGT inset. The column widths are measured again whenever `RowTextSizes` changes.
+   - **Dump:** the "Row texts" part lists per list the row, viewport and box right edges, the edge used, and the last
+     text's right edge, so a still-clipping case shows its numbers.
+2. **Outdated contact in PNG, as the TGT row (Seb):** "?" in the grid's place (the TGT row's own test,
+   `IsTargetPositionAccurate(unit, 100)`, own-side units never), and the range STAYS: the distance from the player's
+   aircraft to the side's known position (`TryGetKnownPosition`, as `TargetListSelector_UnitItem.Update` measures it);
+   no range only without an own aircraft or a known position, as the game. This revises phase 19's single "?".
+   Unchanged: the map box's "RNG -" (phase 17, the game's map lock box) and the HUD without a range line for outdated
+   contacts (phase 17, Seb).
+3. **PNG: the code right behind the icon:** the main label starts at the icon's right edge plus the TGT row's own gap
+   between its checkbox and its icon (measured in the row), instead of the name placeholder's left edge. Only the PNG
+   rows (WP and WING keep theirs unless Seb asks). The lased / missile indicator space of the TGT row stays unused.
+4. **PNG order:** the right group becomes sender | timer | grid | range (`PingsTab` `Line.Set(sender, time, grid,
+   range)` and the column samples in that order). The sender is still cut first ("…"); the code is never cut.
+   Outdated: "Seb | 0:41 | ? | 6.0nm".
+5. **Tests:** Core: the visible edge (the smallest of row, viewport and box), re-measuring on a size change, the PNG
+   order, the outdated row ("?" and the range to the known position, own side never "?"), the main label's start after
+   the icon.
+6. Version 0.14.3.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1683,6 +1727,9 @@ WP tab; the range on the HUD stays as it is.
     again when the ping ends; never our label without its icon; the PNG row of an outdated contact a single "?" as in TGT;
     ground-ping and waypoint labels on the map in the lock box's text style; map waypoints labelled "WP1" without height.
     Built 2026-12-21 as 0.14.1, in-game test open.
+20. PNG rows like the TGT rows (plan above, Seb 2026-12-21, 0.14.2 test): the right group ends at the visible edge; an
+    outdated contact "?" for the grid with its range kept; the code right behind the icon; sender | timer | grid |
+    range.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -1691,7 +1738,8 @@ carry the template's own scale chain; the titles, which look right, keep the tem
 a drawn TGT row's size is its number times its scale relative to its MFD screen (`GameLook.ScreenScale`), the template's
 laid-out and stored numbers carry our slot's scale, and every source is converted onto the copy's scale
 (`Core.RowTextSize.AtScale`) before the pick and the row-height cap. The panel dump's "Row texts" part now lists the
-scales (TGT drawn, our slots, our copies) and the sizes before conversion. Not yet seen in the game.
+scales (TGT drawn, our slots, our copies) and the sizes before conversion. Seb's test: "text size is much better"; the right-edge clipping that showed again is
+phase 20.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT

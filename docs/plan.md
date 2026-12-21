@@ -843,10 +843,15 @@ like a lock.
 8. **Tests:** the lock-versus-ping rule, the label text layout, the size rules from the settings, colour slot renaming
    and migration.
 
-### Open for Seb
+### Seb's answers (2026-12-21)
 
-1. Map (point 7): the same lock look, or keep the map as it is for now?
-2. Phase 5 tooltips: the game writes "Color" (US); NO-Pings' rows say "Color" too to match. Keep that?
+1. **The map keeps the frame** (orange/blue around the game's map icon works there); point 7 is dropped. The frame
+   must not appear on the HUD or in the PNG tab: the HUD uses the lock look (points 2-5); the PNG rows show the unit's
+   icon without the frame box (tinted in the unit's side colour).
+2. **"Color"** in the phase 5 tooltips, like the game.
+3. **Colours:** the HUD lock look keeps the unit's normal HUD side colour (the theme's `HudUnitHostile` red /
+   `HudUnitFriendly` blue, "keeping the red/blue color"), not new slots; the phase 5 frame slots (`#FF7A00` /
+   `#2F5BFF`) stay, now for the map frame only. So point 1's renaming does not happen.
 
 ## Phases
 
@@ -877,7 +882,8 @@ like a lock.
     unit's NATO icon with an orange or blue border; the PNG tab like the TGT tab. Built 2026-12-21 as 0.8.0 with
     phase 10, in-game test open.
 12. Unit pings in the game's own lock look (plan above, Seb 2026-12-21): no frame; the unit's own marker in the lock
-    look in red or blue; labels like the lock's; HUD text and icon settings; the player's own lock wins. Two open questions.
+    look in red or blue; labels like the lock's; HUD text and icon settings; the player's own lock wins; the map keeps its frame.
+    Building as 0.10.0.
 
 ## Decisions
 

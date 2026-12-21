@@ -1815,6 +1815,30 @@ Seb's first multiplayer test (with Gerry, 2026-12-21 ~18:06):
 5. **Tests:** Core: the name rule (duplicate second line dropped, other lines kept, a non-player unchanged).
 6. Version 0.14.5.
 
+### Added: "Wingman names on HUD" as the game's own name tags (Seb, 2026-12-21, point 4)
+
+Seb: the switch "WINGMAN NAMES ON HUD" still uses the old oversized font; it should show the game's own name tags,
+permanently instead of only while the player looks at the wingman.
+
+- **What the game does (0.35 IL):** `AllyInfo.UpdateAllyInfoOnHover` (legacy HUD) writes into `hoveredAllyInfo` (a TMP
+  text on the HUD canvas) the player's display name, "\n", the aircraft's `definition.code` and "\n\n\n " (the gap for
+  the marker), in the theme's `HudUnitFriendly`, at the hovered ally's `HUDUnitMarker`, enabled only while that marker is
+  within 200 px of the screen centre (`GetLocalPosition().sqrMagnitude < 40000`); `RefreshSettings` sizes it to
+  `PlayerSettings.hmdTextSize`. The physical HUD does the same with `PhysicalAllyInfo` (a 3D TextMeshPro at the
+  collimation distance, sized by its `PhysicalTextScaler`).
+- **Today:** `WingmanNames` draws its own overlay labels (`HudText`, the objective label's style), which come out far
+  larger than the game's tag (the same cause as the 0.11 ping labels).
+- **Plan:**
+  1. Each wingman in view gets a copy of the game's tag (legacy: `hoveredAllyInfo` as a sibling on the same canvas;
+     physical: `PhysicalAllyInfo`'s text with its scaler), with the game's text (name, code, the gap), font and size
+     (following `hmdTextSize` / the physical text size), placed at the wingman's marker the way the game places its tag,
+     shown all the time while the switch is on (no 200 px condition).
+  2. **Colour:** the wingman's marker colour (the wingman colour; a ping colour while pinged), so name and icon match as
+     in point 1. The game's own hover tag on a wingman takes the same colour (a postfix on `UpdateAllyInfoOnHover`), and
+     our copy for that wingman hides while the game's tag shows him, so there is never a second tag.
+  3. The old `HudText` labels of `WingmanNames` go. Off-screen wingmen: no tag (as now). Switch off: no copies.
+  4. **Tests:** Core: the tag text (name, code, gap), shown while on and in view, hidden for the one the game tags itself.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1879,7 +1903,8 @@ Seb's first multiplayer test (with Gerry, 2026-12-21 ~18:06):
 22. Holding "Unping last" clears all your pings (plan above, Seb 2026-12-21): the Controls action gets the game's
     press-and-hold: release removes the last ping, a hold to the press delay removes all own pings. Built 2026-12-21 as 0.14.4, in-game test open.
 23. The wingman map info (plan above, Seb 2026-12-21, first MP test): the text in the icon's colour, the name once, no
-    range circles; only in our wingman info, the game's hover tooltip unchanged.
+    range circles; only in our wingman info, the game's hover tooltip unchanged. "Wingman names on HUD" as the game's own name
+    tags, permanently, in the wingman colour.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under

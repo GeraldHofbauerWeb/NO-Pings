@@ -145,15 +145,19 @@ namespace NOPings.Game
             refreshers.Clear();
             wingmanRows.Clear();
             requestRows.Clear();
-            GameObject root = TabUi.Root(content, "NO-Pings wing screen");
-            title = GameLook.Title(root.transform, source, LongTitle);
+            // 0.10.0: the boxes at the TGT tab's places (TgtLayout), the title in the TGT title's style and size.
+            GameObject root = TgtLayout.Root(content, "NO-Pings wing screen", out TgtLayout.Measures m);
+            TargetListSelector tgt = GameLook.Tgt();
+            title = GameLook.Title(root.transform, tgt != null && tgt.screen != null ? tgt.screen : source, LongTitle, m != null ? m.TitleHeight : -1);
+            TgtLayout.Gap(root.transform, m, m != null ? m.TitleToBox : 0);
             rowHeight = GameLook.RowHeight(26);
 
             // The group (from the WP tab's Wingmen page, 0.5.0-0.7.0).
-            GameObject team = GameLook.Group(root.transform, "Group box", refreshers);
+            GameObject team = TgtLayout.TopBox(root.transform, "Group box", m, refreshers);
             GameLook.Switches(team.transform, "Pings to", new[] { ("WHOLE TEAM", Plugin.ShareWithTeam) }, refreshers, Changed);
             // Phase 6 (Seb): the wingmen's names next to their aircraft on the HUD, all the time.
             GameLook.Switches(team.transform, "On the HUD", new[] { ("WINGMAN NAMES", Plugin.WingmanNames) }, refreshers, Changed);
+            TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
             wingmenList = GameLook.List(root.transform, "Wingman list", VisibleWingmanRows, rowHeight, 4);
             wingmenEmpty = TabUi.Label(root.transform, "No other player with NO-Pings on your side.", 13, 18);
             wingmenEmpty.color = TabUi.OffColor;
@@ -166,6 +170,7 @@ namespace NOPings.Game
                                         "a teammate's row asks him to be your wingman.", 12, 30).color = TabUi.OffColor;
 
             // The settings (from the PNG tab's Settings page, 0.6.0-0.7.0): MAP OPTIONS rows in an outlined group.
+            TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
             GameObject group = GameLook.Group(root.transform, "Settings box", refreshers);
             GameLook.Switches(group.transform, "Show", new[] { ("PLAYER", Plugin.ShowPlayerPings), ("TARGETS*", Plugin.ShowMissionTargets) },
                 refreshers, Changed);

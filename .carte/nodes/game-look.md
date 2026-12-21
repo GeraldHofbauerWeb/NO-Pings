@@ -5,11 +5,11 @@ summary: "Phase 7: the PNG and WP panels' pieces copied from the game's screens 
 anchors:
   - path: src/Game/GameLook.cs
     symbol: GameLook
-    lines: [29, 1213]
-    hash: sha256:1737ccbaf5d9bab4
+    lines: [29, 1227]
+    hash: sha256:e6654d163de16f27
     quote: internal static class GameLook
 tags: [client, phase-7]
-updated: 2026-12-21T00:54:44Z
+updated: 2026-12-21T01:33:09Z
 author: claude
 ---
 
@@ -41,3 +41,6 @@ Read from the theme when painted: on `AllClear`, off `colorIsOff` (#808080), red
 ## 0.8.0
 - **List margins** (Seb's clipping): `MeasureMargins` on the live TGT list (the widest sliced outline less the viewport's inset, plus 4 px; the scrollbar where it lies over the viewport; never less than the game's padding) sets the copied content's padding; `ListMargins` goes to the log and the panel dump.
 - `List(fill)` (the box takes the rest of the screen and stays when empty), `ListNote` (a note inside a list box), `LookRow.SetIconFrame` (the unit ping's frame), `Title` auto-sizes, `TitleFits`, the theme's side icon colours.
+
+## 0.10.0
+`Title(…, height)` (the TGT title's height), `ClearStyle(…, size)` (the TGT clear button's size, two lines); `FindTitle`, `FindListTemplate`, `FindClearTemplate`, `RectIn` are internal for `TgtLayout`.

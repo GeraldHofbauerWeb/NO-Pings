@@ -5,11 +5,11 @@ summary: 'The "PNG" tab (PingsTab) on the left button 4: the active pings like t
 anchors:
   - path: src/Game/PingsTab.cs
     symbol: PingsTab
-    lines: [21, 244]
-    hash: sha256:a114e98dd452ed2f
+    lines: [21, 242]
+    hash: sha256:c0c9171d50a63e37
     quote: internal static class PingsTab
 tags: [client]
-updated: 2026-12-21T00:54:44Z
+updated: 2026-12-21T01:33:08Z
 author: claude
 ---
 
@@ -39,3 +39,6 @@ Built from [GameLook](../nodes/game-look.md): the HUD screen's title as "NO-PING
 
 ## 0.8.0 (phases 10 and 11)
 Now `PingsTab` (`src/Game/PingsTab.cs`) on the left button 4: the ping list only, like the TGT tab. The title; a green box with CLEAR PINGS (the CLEAR TARGETS copy) and the status hint; the list box filling the rest (`GameLook.List(fill)`). Rows with the checkmark (`PingVisibility.Click`: an own ping removed for everyone, someone else's hidden here until it expires), the ring or the unit's icon with the orange or blue frame (`PingMarks`), the name or code in the sender's colour, distance and time. The settings moved to [WING](../nodes/wing-tab.md). It also installs the three tabs (`VirtualMFD.Start` postfix) and retries them.
+
+## 0.10.0
+Laid out at the TGT tab's places (`TgtLayout`): the TGT title, a top box with CLEAR / PINGS (two lines, the TGT clear button's size) and one sharing line ("Pings: wingmen (2)", `PingRows.ShareLine`), the list box to the bottom. Rows: no frame, the unit's icon in its HUD side colour.

@@ -5,11 +5,11 @@ summary: "Phase 0: writes what only the running game shows (map layout, side pan
 anchors:
   - path: src/Game/RuntimeDump.cs
     symbol: RuntimeDump
-    lines: [29, 415]
-    hash: sha256:623b130947b8d96e
+    lines: [29, 416]
+    hash: sha256:8fd62d11c1b7e3f4
     quote: internal static class RuntimeDump
 tags: [debug, phase-0]
-updated: 2026-12-21T01:10:27Z
+updated: 2026-12-21T01:33:09Z
 author: claude
 ---
 
@@ -37,3 +37,6 @@ The panel dump has the list margins and the WING panel too.
 
 ## 0.9.0
 `WriteColourMenu`: `BepInEx/NO-Pings-colours.txt` (the scroll content, the colour section, the title and row prefabs, the whole menu, the NO-Pings colours) the first time the menu builds its rows.
+
+## 0.10.0
+The panel dump has the TGT layout copied to PNG, WP and WING.

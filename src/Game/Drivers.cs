@@ -51,6 +51,7 @@ namespace NOPings.Game
             Guard.Run("waypoint map", () => WaypointMap.LateTick(now));
             Guard.Run("wingman info", WingmanTips.LateTick);
             Guard.Run("wingman names", WingmanNames.LateTick);
+            Guard.Run("ping lock look", PingLocks.LateTick);
             Guard.Run("cockpit overlay", () => CockpitOverlay.LateTick(now));
         }
     }

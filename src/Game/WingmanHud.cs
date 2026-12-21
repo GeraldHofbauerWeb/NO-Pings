@@ -48,13 +48,17 @@ namespace NOPings.Game
         [HarmonyPatch(typeof(PhysicalHUDMarkerManager), "SetupMarkerForUnit")]
         internal static class PhysicalMarker
         {
-            private static void Postfix(Unit unit, ref PhysicalHUDMarkerManager.MarkerInput __result)
+            private static void Postfix(Unit unit, FactionMode mode, ref PhysicalHUDMarkerManager.MarkerInput __result)
             {
                 try
                 {
-                    if (__result.isSelected != 0 || !WingmanUnits.Contains(unit)) return;
-                    Color w = WingmanUnits.Colour.linear;
-                    __result.color = new Vector4(w.r, w.g, w.b, __result.color.w);
+                    if (__result.isSelected == 0 && WingmanUnits.Contains(unit))
+                    {
+                        Color w = WingmanUnits.Colour.linear;
+                        __result.color = new Vector4(w.r, w.g, w.b, __result.color.w);
+                    }
+                    // Phase 12: a pinged unit in the lock look (the player's own lock wins).
+                    PingLocks.Physical(unit, mode, ref __result);
                 }
                 catch (Exception e)
                 {

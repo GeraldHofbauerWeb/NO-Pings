@@ -5,11 +5,16 @@ using UnityEngine;
 
 namespace NOPings.Game
 {
-    // What is under the cursor on the maximized map, the way the game's own map click decides it.
+    // What is under the cursor on the maximized map, close to the way the game's own map click decides it.
     // DynamicMap.SelectFromMap (0.35 IL): of all unit icons (private iconLookup) it takes the nearest whose screen
     // position is within 100 px of the mouse (squared distance below 10000) and whose image is a raycast target, and
-    // clicks it if its GameObject is active. The game also skips units the target tab filters out
-    // (TargetListSelector.CheckExclusions); a ping does not, the tab's filters are about selecting, not pinging.
+    // clicks it if its GameObject is active. The raycast condition is the game's way of not clicking an icon twice:
+    // MapIcon.SelectIcon turns it off for a selected icon (DeselectIcon on again), and HighlightIcon too, which
+    // UpdateColor calls for the local player's own aircraft. A ping must hit those (Seb's bug, 0.10.0: a locked target
+    // could not be pinged, the ping went to its neighbour, and the own aircraft never gave its ground ping), so the
+    // ping pick counts every active icon with an image and a living unit (Core.MapPickRules). The game also skips units
+    // the target tab filters out (TargetListSelector.CheckExclusions); a ping does not, the tab's filters are about
+    // selecting, not pinging.
     // Classify sorts the picked unit by the local player's side (own aircraft, enemy, friendly player, friendly AI,
     // ground); the cockpit pick uses it too.
     internal static class HoverPick
@@ -57,9 +62,9 @@ namespace NOPings.Game
             Unit nearest = null;
             foreach (UnitMapIcon icon in icons.Values)
             {
-                if (icon == null || !icon.gameObject.activeSelf || icon.iconImage == null || !icon.iconImage.raycastTarget) continue;
+                if (icon == null) continue;
                 Unit u = icon.unit;
-                if (u == null || u.disabled) continue;
+                if (u == null || !MapPickRules.Pickable(icon.gameObject.activeSelf, icon.iconImage != null, u.disabled)) continue;
                 Vector3 p = icon.transform.position;
                 float dx = p.x - mouse.x, dy = p.y - mouse.y;
                 float d = dx * dx + dy * dy;

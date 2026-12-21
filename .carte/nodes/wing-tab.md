@@ -5,11 +5,11 @@ summary: 'The "WING" tab on the left button 5 (phase 10): the group (team switch
 anchors:
   - path: src/Game/WingTab.cs
     symbol: WingTab
-    lines: [18, 315]
-    hash: sha256:312d2b65e2655cba
+    lines: [18, 320]
+    hash: sha256:77539e1d31b3446a
     quote: internal static class WingTab
 tags: [client, phase-10]
-updated: 2026-12-21T01:10:34Z
+updated: 2026-12-21T01:33:09Z
 author: claude
 ---
 
@@ -20,3 +20,6 @@ author: claude
 
 ## 0.8.0 cleanup
 An unused field went (0b2c0c8); the swatches show the active theme's palette since 0.9.0.
+
+## 0.10.0
+The TGT title (with the fit rule), the TGT insets and gaps (`TgtLayout`).

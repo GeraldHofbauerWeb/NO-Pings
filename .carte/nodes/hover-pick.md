@@ -5,11 +5,11 @@ summary: What is under the cursor on the map, found the way the game's own map c
 anchors:
   - path: src/Game/HoverPick.cs
     symbol: HoverPick
-    lines: [15, 72]
-    hash: sha256:dc2108ffff87bb71
+    lines: [20, 77]
+    hash: sha256:81014bc0a18049a0
     quote: internal static class HoverPick
 tags: [client]
-updated: 2026-12-19T22:55:29Z
+updated: 2026-12-21T01:33:08Z
 author: claude
 ---
 
@@ -17,3 +17,6 @@ author: claude
 Copies `DynamicMap.SelectFromMap` (0.35 IL): of the private `iconLookup` it takes the nearest active unit icon whose image is a raycast target, within 100 px of the mouse. The target tab's filters (`CheckExclusions`) do not apply to pings.
 
 `Classify(unit, localHq)`: own aircraft (`CombatHUD.aircraft`) -> self; another side -> enemy; own side and an `Aircraft` with a `Player` -> friendly player; own side otherwise -> friendly AI; no unit or no side -> ground. [CockpitPick](../nodes/cockpit-pick.md) uses it too.
+
+## 0.10.0 (Seb's bug)
+`NearestUnit` no longer asks for the icon image's raycast flag (`MapPickRules.Pickable`): the game turns it off for a selected icon (`MapIcon.SelectIcon`) and a highlighted one (`HighlightIcon`, the own aircraft), so a locked target and the own aircraft can be pinged now.

@@ -104,13 +104,8 @@ namespace NOPings.Game
             int own = PingService.Self != 0
                 ? PingService.Book.Of(PingService.Self).Count(p => p.Category == PingCategory.Ping && !PingService.Book.IsExpired(p, now))
                 : 0;
-            // Phase 6 (Seb): pings go to the wingmen unless "Pings to the whole team" is on; say where they go.
-            int wingmen = Wingmen.Online().Count(e => e.Selected);
-            string to = Plugin.ShareWithTeam.Value ? "Pings go to the whole team."
-                : wingmen > 0 ? "Pings go to your wingmen (" + wingmen + ")."
-                : "Pings go to your wingmen; no wingman yet.";
-            statusText.text = "Your pings: " + own + ". Teammates with NO-Pings: " +
-                              (SteamTransport.Ready ? SteamTransport.ModdedCount.ToString() : "Steam off") + ".\n" + to;
+            // Seb (2026-12-21): only where the pings go, one short line ("Pings: wingmen (2)").
+            statusText.text = PingRows.ShareLine(Plugin.ShareWithTeam.Value, Wingmen.Online().Count(e => e.Selected));
             // The game's clear button: red while there is something to clear, grey without.
             clearButton.Paint(own > 0 ? GameLook.Alert : GameLook.Idle);
         }
@@ -136,11 +131,12 @@ namespace NOPings.Game
                 }
                 PingRow row = list[i];
                 r.Ping = row.Ping;
-                PingMark mark = PingMarks.Of(row.Ping, row.Sender, row.DistanceLabel, listStyle: true);
+                // Phase 12 (Seb): no frame box in the rows; a unit's icon plain, in its HUD side colour as on the HUD.
+                PingMark mark = PingMarks.Of(row.Ping, row.Sender, row.DistanceLabel, listStyle: true, hud: true);
                 r.Ui.Icon.sprite = mark.Icon;
                 r.Ui.Icon.preserveAspect = true;
                 r.Ui.Icon.color = mark.IconColour;
-                r.Ui.SetIconFrame(mark.Frame);
+                r.Ui.SetIconFrame(null);
                 r.Ui.Name.text = mark.Layout.Top;
                 r.Ui.Name.color = mark.LabelColour;
                 r.Ui.Right.text = row.DistanceLabel + " | " + row.RemainingLabel;
@@ -176,33 +172,35 @@ namespace NOPings.Game
         {
             refreshers.Clear();
             rows.Clear();
-            GameObject root = TabUi.Root(content, "NO-Pings screen");
-            GameLook.Title(root.transform, source, "NO-PINGS");
+            // 0.10.0: the boxes at the TGT tab's places (TgtLayout); the title in the TGT title's style and size.
+            GameObject root = TgtLayout.Root(content, "NO-Pings screen", out TgtLayout.Measures m);
+            TargetListSelector tgt = GameLook.Tgt();
+            GameLook.Title(root.transform, tgt != null && tgt.screen != null ? tgt.screen : source, "NO-PINGS", m != null ? m.TitleHeight : -1);
+            TgtLayout.Gap(root.transform, m, m != null ? m.TitleToBox : 0);
 
-            // The TGT tab's filter box: CLEAR PINGS on the left, the hint beside it (Seb, 2026-12-21).
-            GameObject top = GameLook.Group(root.transform, "Clear box", refreshers);
-            GameObject clearRow = GameLook.HRow(top.transform, "Clear", 40);
-            clearButton = GameLook.ClearStyle(clearRow.transform, "CLEAR PINGS", 40, () =>
+            // The TGT tab's filter box: CLEAR / PINGS like CLEAR / TARGETS, the sharing line beside it (Seb, 2026-12-21).
+            GameObject top = TgtLayout.TopBox(root.transform, "Clear box", m, refreshers);
+            float clearHeight = m != null && m.ClearSize.y > 10 ? m.ClearSize.y : 40;
+            GameObject clearRow = GameLook.HRow(top.transform, "Clear", clearHeight);
+            clearButton = GameLook.ClearStyle(clearRow.transform, PingRows.TwoLines("CLEAR PINGS"), clearHeight, () =>
             {
                 if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
                 listedRevision = -1;
                 Refresh();
-            });
-            statusText = Ui.Text(clearRow.transform, "Hint", 12, TextAlignmentOptions.MidlineLeft, outline: false);
+            }, m != null ? m.ClearSize : (Vector2?)null);
+            statusText = Ui.Text(clearRow.transform, "Sharing", 13, TextAlignmentOptions.MidlineLeft, outline: false);
             statusText.color = TabUi.OffColor;
-            statusText.textWrappingMode = TextWrappingModes.Normal;
             statusText.enableAutoSizing = true;
-            statusText.fontSizeMax = 12;
+            statusText.fontSizeMax = 13;
             statusText.fontSizeMin = 8;
             LayoutElement hint = statusText.gameObject.AddComponent<LayoutElement>();
             hint.minWidth = hint.preferredWidth = 0;
-            hint.flexibleWidth = 1.6f;
+            hint.flexibleWidth = 1;
+            TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
 
             rowHeight = GameLook.RowHeight(28);
             pingList = GameLook.List(root.transform, "Ping list", MinRows, rowHeight, 5, fill: true);
             emptyText = GameLook.ListNote(pingList, "No active pings.");
-            TabUi.Label(root.transform, "Untick a ping to hide it here; untick your own to remove it for everyone. Click a row: the map " +
-                                        "centres on it.", 12, 30).color = TabUi.OffColor;
         }
 
         private static PingListRow PingRowUi(Transform parent, int index)

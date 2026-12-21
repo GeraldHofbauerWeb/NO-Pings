@@ -1147,6 +1147,30 @@ triangle needs more: a small "?" inside the triangle of an outdated air contact.
   5. **Tests:** Core: when the "?" icon shows (outdated, air, not minimized, not locked, not ground) and when the
      triangle comes back.
 
+### Added: every distance the way the game measures it (Seb, 2026-12-21)
+
+Seb: "regarding the distance discrepancy - fix it fully, use the same system as vanilla".
+
+- **What the game does (IL):** `CombatHUD.ShowTargetInfo`, `PhysicalHMDCenter.UpdateTargetInfo`,
+  `TargetListSelector_UnitItem.Update` (the TGT row), `TargetMarker.Update` (the map's lock box, "RNG ") and
+  `ObjectiveInfoList_Item.Refresh` all show `UnitConverter.DistanceReading(FastMath.Distance(own aircraft, target))`:
+  the 3D distance from the player's aircraft. For a unit, the target point is the faction's KNOWN position
+  (`FactionHQ.TryGetKnownPosition`, the last seen place of an outdated contact), else its position; an objective its
+  mission position. NO-Pings measured horizontally (`Core.Distance.Metres`, x/z) to the ping's point.
+- **Plan:**
+  1. One distance for every range NO-Pings shows: the PNG rows, the HUD labels on both HUDs, the edge arrows, the
+     overlay waypoints, the map labels (phase 16's "RNG"), the WP rows. `FastMath.Distance` from the player's aircraft
+     (`CombatHUD.aircraft`, as the game) in 3D, the reading from the game's own `UnitConverter.DistanceReading` (never
+     a copy); without an own aircraft no range, as the game.
+  2. **The target point:** a unit ping: the viewer's faction's known position of the unit (`TryGetKnownPosition`),
+     else the ping's stored point; a ground ping: its point on the ground (with the terrain height); a waypoint: its
+     point at its height (on the ground for GRD).
+  3. **Not changed:** a waypoint's "reached within" test (`Routes`) stays horizontal: in 3D a ground waypoint could
+     never be reached within 1 to 8 nm from high above. The column widths (`RowColumns`) keep their samples.
+  4. **Tests:** Core: a 3D distance like `FastMath.Distance` (heights count), the known-position choice, no range
+     without an aircraft, the reach test still horizontal.
+  5. Closes the open point from 0.11.0 ("the range is horizontal; the game uses 3D").
+
 ## Phase 16 (plan, Seb 2026-12-21): map pings and the game's lock box without conflict
 
 Seb, with three shots in Discord (2026-12-21 04:16):
@@ -1243,7 +1267,7 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
     game's lock text; no stacked labels. Built 2026-12-21 as 0.11.0, in-game test open.
 15. 0.11.0 test fixes (plan above, Seb 2026-12-21): row text at the TGT row's shown size, a right inset like TGT's, the
     PNG top box with the TGT box's real insets, brighter ping colours for the flash; the game's "?" icon for unlocked
-    outdated air contacts on the HUD.
+    outdated air contacts on the HUD; every distance 3D to the known position, as the game measures it.
 16. Map pings and the game's lock box (plan above, Seb 2026-12-21): the HUD's ping colours on the map, the unit's map
     icon recoloured; the ping box a copy of the game's lock square with its name and RNG texts; hidden while locked; the
     game's 80-unit masking for crowded ping boxes.

@@ -29,6 +29,9 @@ namespace NOPings.Game
     // grey); the labels go in the last fade-out.
     // DynamicMap.ClearMap only removes MapIcons (0.35 IL), so the container survives a side change; a new map (new
     // scene) is noticed and the container rebuilt there.
+    // Phase 14 (Seb, 2026-12-21): a unit ping's frame and labels in the ping colour (orange enemy, teal friendly); a fresh
+    // one flashes twice between the unit's map colour and the ping colour (Core.PingFlash); where labels crowd only the
+    // newest ping's show (Core.LabelSpread, 2e).
     internal static class MapLayer
     {
         /// <summary>Marker size in pixels at 1080p on the maximized map.</summary>
@@ -55,6 +58,9 @@ namespace NOPings.Game
             public RectTransform TopRect, BottomRect;
             public bool Legacy;
             public Color Colour;
+            /// <summary>A unit ping's colour (orange, teal: frame and labels) and the label colour it was made with.</summary>
+            public Color PingColour, LabelColour;
+            public bool Friendly;
             public CanvasGroup Group;
             public PingLookKind Kind;
             public int ShownMetres = -1;
@@ -128,6 +134,7 @@ namespace NOPings.Game
             try { icons = iconLookup(map); }
             catch { icons = null; }
             List<(ulong, uint)> stale = null;
+            labelled.Clear();
             foreach (KeyValuePair<(ulong, uint), Marker> kv in markers)
             {
                 Marker m = kv.Value;
@@ -151,6 +158,9 @@ namespace NOPings.Game
                 float alpha = (float)PingLook.Alpha(age, life);
                 float labelAlpha = Mathf.Clamp01((float)((life - age) / PingLook.FadeOutSeconds));
                 float half = MarkerSize / 2;
+                // Phase 14: a fresh unit ping flashes twice between the unit's map colour and the ping colour, frame and labels.
+                bool pingColour = m.Frame == null || PingFlash.ShowsPingColour(PingService.FlashAge(p));
+                Color shownColour = pingColour ? m.PingColour : NormalMapColour(PingPositions.UnitOf(p), m.Friendly);
                 if (m.Frame != null)
                 {
                     // Around the game's own icon of the unit where the map draws one: its place and its size.
@@ -168,7 +178,7 @@ namespace NOPings.Game
                     }
                     if (m.Shape.enabled == gameIcon) m.Shape.enabled = !gameIcon;
                     m.Frame.rectTransform.sizeDelta = new Vector2(frame, frame);
-                    m.Frame.color = WithAlpha(m.Frame.color, Mathf.Max(alpha, 0.6f));
+                    m.Frame.color = WithAlpha(shownColour, Mathf.Max(alpha, 0.6f));
                     half = frame / 2;
                 }
                 else m.Shape.rectTransform.localScale = Vector3.one * (float)PingLook.Pulse(age);
@@ -177,8 +187,10 @@ namespace NOPings.Game
                 if (m.Top.enabled != maximized) m.Top.enabled = maximized;
                 if (m.Bottom.enabled != maximized) m.Bottom.enabled = maximized;
                 if (!maximized) continue;
-                m.Top.color = WithAlpha(m.Top.color, labelAlpha);
-                m.Bottom.color = WithAlpha(m.Bottom.color, labelAlpha);
+                Color label = m.Frame != null ? (pingColour ? m.LabelColour : shownColour) : m.LabelColour;
+                m.Top.color = WithAlpha(label, labelAlpha);
+                m.Bottom.color = WithAlpha(label, labelAlpha);
+                labelled.Add(m);
                 if (haveViewer)
                 {
                     GlobalPosition world = PingPositions.World(p);
@@ -194,6 +206,7 @@ namespace NOPings.Game
                 PlaceLabel(m.TopRect, scale, half, above: true);
                 PlaceLabel(m.BottomRect, scale, half, above: false);
             }
+            if (maximized) Spread();
             if (stale != null)
                 foreach ((ulong, uint) key in stale)
                 {
@@ -201,6 +214,45 @@ namespace NOPings.Game
                     markers[key] = Create(markers[key].Ping);
                 }
         }
+
+        private static readonly List<Marker> labelled = new List<Marker>();
+        private static readonly List<LabelSpot> spots = new List<LabelSpot>();
+
+        /// <summary>
+        /// (2e, Seb 2026-12-21) No stacked labels: within a small area around a shown label (scaled with the label size)
+        /// only the newest ping's labels show; the others keep their icon and frame (Core.LabelSpread). In world units of
+        /// the map's canvas, the same for positions and size.
+        /// </summary>
+        private static void Spread()
+        {
+            if (labelled.Count < 2) return;
+            spots.Clear();
+            float size = 0;
+            foreach (Marker m in labelled)
+            {
+                Vector3 at = m.Rect.position;
+                spots.Add(new LabelSpot(at.x, at.y, m.Ping.Created));
+                size = Mathf.Max(size, LabelWorldSize(m));
+            }
+            bool[] shown = LabelSpread.Shown(spots, size);
+            for (int i = 0; i < labelled.Count; i++)
+            {
+                if (shown[i]) continue;
+                labelled[i].Top.enabled = false;
+                labelled[i].Bottom.enabled = false;
+            }
+        }
+
+        /// <summary>A label's font size in world units (the 2e area scales with it).</summary>
+        private static float LabelWorldSize(Marker m)
+        {
+            float font = m.Top is Text t ? t.fontSize : m.Top is TMP_Text tmp ? tmp.fontSize : LabelSize;
+            return font * Mathf.Abs(m.Top.rectTransform.lossyScale.y);
+        }
+
+        /// <summary>The unit's own colour on the map without the ping: the wingman colour, or the map's side colour.</summary>
+        private static Color NormalMapColour(Unit unit, bool friendly) =>
+            unit != null && WingmanUnits.Contains(unit) ? WingmanUnits.Colour : friendly ? GameLook.FriendlyIcon : GameLook.HostileIcon;
 
         private static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
 
@@ -278,7 +330,11 @@ namespace NOPings.Game
             group.interactable = false;
             PingMark mark = PingMarks.Of(p, PingMarks.SenderName(p), "", listStyle: false);
             Color colour = mark.LabelColour;
-            var m = new Marker { Ping = p, Go = go, Rect = rect, Group = group, Colour = Wingmen.ColourOf(p), Kind = mark.Layout.Kind };
+            var m = new Marker
+            {
+                Ping = p, Go = go, Rect = rect, Group = group, Colour = Wingmen.ColourOf(p), Kind = mark.Layout.Kind, LabelColour = colour,
+                PingColour = mark.Frame ?? colour, Friendly = mark.Friendly,
+            };
             if (mark.Frame.HasValue)
             {
                 // A unit ping: the unit's NATO icon (shown only while the map draws none of its own), the thick frame.

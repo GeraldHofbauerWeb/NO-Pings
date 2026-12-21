@@ -5,16 +5,16 @@ summary: "Phase 11 look rules: friend or foe by the viewer's side, the label lay
 anchors:
   - path: src/Core/PingStyle.cs
     symbol: PingStyle
-    lines: [34, 106]
-    hash: sha256:171ff1ed2730d23c
+    lines: [34, 112]
+    hash: sha256:073eec5315f7e7b1
     quote: public static class PingStyle
   - path: src/Core/PingStyle.cs
     symbol: PingVisibility
-    lines: [120, 155]
+    lines: [126, 161]
     hash: sha256:9d4fda87fb2b94a0
     quote: public sealed class PingVisibility
 tags: [core, phase-11]
-updated: 2026-12-21T01:10:26Z
+updated: 2026-12-21T02:33:47Z
 author: claude
 ---
 
@@ -26,3 +26,6 @@ author: claude
 
 ## 0.9.0
 `FrameOf` reads the frames from `PingColours.Current`; `EnemyFrame`/`FriendlyFrame` are the slots' defaults.
+
+## 0.11.0
+`FriendlyFrame` teal `#00AE9A`, `RetiredFriendlyFrame` `#2F5BFF`; `LabelInSenderColour` false: a unit ping's label in the ping colour on the map and in the PNG list.

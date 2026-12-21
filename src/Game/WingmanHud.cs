@@ -16,7 +16,8 @@ namespace NOPings.Game
     // - Physical HUD: PhysicalHUDMarkerManager.SetupMarkerForUnit builds each unit's MarkerInput every frame, with a
     //   per-marker colour (the selected colour, else the side's, linear, half alpha when not observed) that the
     //   FindMarkersJob copies into the GPU buffer (mixing in the warning colour while flashing). The postfix gives a
-    //   wingman's unselected marker the wingman colour, linear, with the game's alpha.
+    //   wingman's unselected marker the wingman colour, linear, with the game's alpha (since phase 14 through PingLocks,
+    //   in one colour order with pings and outdated contacts; not while the game flashes its missile warning).
     internal static class WingmanHud
     {
         private static readonly AccessTools.FieldRef<HUDUnitMarker, Color> markerColour = AccessTools.FieldRefAccess<HUDUnitMarker, Color>("color");
@@ -52,12 +53,7 @@ namespace NOPings.Game
             {
                 try
                 {
-                    if (__result.isSelected == 0 && WingmanUnits.Contains(unit))
-                    {
-                        Color w = WingmanUnits.Colour.linear;
-                        __result.color = new Vector4(w.r, w.g, w.b, __result.color.w);
-                    }
-                    // Phase 12: a pinged unit in the lock look (the player's own lock wins).
+                    // Phase 14: one colour order for the wingman, ping and outdated colours (PingLocks, Core.HudColours).
                     PingLocks.Physical(unit, mode, ref __result);
                 }
                 catch (Exception e)

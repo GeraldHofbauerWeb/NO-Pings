@@ -22,12 +22,13 @@ public class PingLockTests
     }
 
     [Fact]
-    public void TheHudLabel_TakesTheSideColour_ByDefault()
+    public void TheHudLabel_TakesThePingColour_ByDefault()
     {
+        // Phase 14: orange or teal with the unit's marker, as a lock turns both green.
         Assert.False(PingLock.HudLabelInSenderColour);
-        Assert.Equal("#FF4035", PingLock.LabelColour("#FF4035", "#40FFFF"));
-        // The map and the PNG list keep the sender's.
-        Assert.True(PingStyle.LabelInSenderColour);
+        Assert.Equal("#FF7A00", PingLock.LabelColour("#FF7A00", "#40FFFF"));
+        // The map and the PNG list take it too ("enemy pings orange everywhere").
+        Assert.False(PingStyle.LabelInSenderColour);
     }
 }
 

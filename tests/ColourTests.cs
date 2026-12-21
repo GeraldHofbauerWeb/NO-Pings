@@ -39,7 +39,8 @@ public class ColourSlotTests
         for (int i = 0; i < 8; i++) Assert.Equal(PlayerColours.Palette[i], set.Player(i));
         Assert.Equal("#00FFFF", set.WingmanColour);
         Assert.Equal("#FF7A00", set.EnemyFrame);
-        Assert.Equal("#2F5BFF", set.FriendlyFrame);
+        // Phase 14: the friendly unit ping is teal.
+        Assert.Equal("#00AE9A", set.FriendlyFrame);
         Assert.Equal("#00FF00", set.Commander(PingSource.MissionTarget));
         Assert.Equal("#00FF00", set.Commander(PingSource.AcceptedRequest));
         Assert.Equal("#00FF00", set.Commander(PingSource.Objective));
@@ -124,7 +125,7 @@ public class ColourFileTests
     public void AnEmptySet_WritesAnEmptyFile()
     {
         string json = new PingColourSet().ToJson();
-        Assert.Contains("\"version\": 1", json);
+        Assert.Contains("\"version\": 2", json);
         Assert.Equal(0, new PingColourSet().Load(json, out _));
     }
 

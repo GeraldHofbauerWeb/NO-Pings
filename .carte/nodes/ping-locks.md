@@ -5,11 +5,11 @@ summary: "Phase 12: a pinged unit on both HUDs in the game's own lock look, in i
 anchors:
   - path: src/Game/PingLocks.cs
     symbol: PingLocks
-    lines: [30, 227]
-    hash: sha256:e5d7074240e58abe
+    lines: [35, 386]
+    hash: sha256:74cea462ddb08835
     quote: internal static class PingLocks
 tags: [client, phase-12]
-updated: 2026-12-21T01:33:08Z
+updated: 2026-12-21T02:33:47Z
 author: claude
 ---
 
@@ -17,3 +17,6 @@ author: claude
 - **Legacy HUD:** for a pinged, known, not-locked unit the marker takes `SelectMarker`'s look without being selected: `targetUnitSpriteFriendly` for a friend, its own `icon` for a hostile (`targetUnitSpriteOld` while outdated), `maximized` on, size `customScale * distanceScale`, then the game's `UpdateColor` (side or wingman colour). A postfix on `UpdateMaximized` keeps it; `UpdateVisibility` + `UpdateColor` give it back.
 - **Physical HUD:** `Physical(unit, mode, ref MarkerInput)` from the `SetupMarkerForUnit` postfix sets the selected branch's `iconIndex` (`PhysicalHUDMarkerAtlas.GetSliceIndex`), `baseIconSize`, `isMinimized` 0, `isSelected` 1 and the side colour (linear).
 - **Lock wins:** `LockedByPlayer`: `CombatHUD.targetList`, `HUDUnitMarker.selected`, `WeaponManager.CheckIsTarget`.
+
+## 0.11.0 (phase 14)
+Now the HUD marker colours by `HudColours`: legacy markers painted every frame after the HUD update when pinged (with the flash) or outdated (tracked by a `SetOutdated` postfix), at the game's alpha, left to the game while `flashing` (missile warning), selected or (unpinged) `fresh`; `UpdateColor` back when NO-Pings stops. No sprite swap any more (the unit's own icon, never `targetUnitSpriteFriendly`), the lock's size kept. Physical: the same order in `Physical` (wingman colour included), `isSelected` no longer set, outdated by `IsTargetPositionAccurate(unit, 20)`. Also `PingOn`, `TryMarkerScreen`, `PingColour`, `NormalHudColour`.

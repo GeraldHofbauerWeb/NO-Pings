@@ -10,36 +10,48 @@ using Ping = NOPings.Core.Ping;
 
 namespace NOPings.Game
 {
-    // Phase 12 (Seb, 2026-12-21): a pinged unit on the HUD looks like a locked target, in its own side colour (red
-    // enemy, blue friendly), and the player's own lock wins. The look is the game's (0.35 IL):
-    // - Legacy HUD: HUDUnitMarker.SelectMarker gives a friendly unit GameAssets.targetUnitSpriteFriendly, a hostile one
-    //   its own icon (targetUnitSpriteOld while outdated), the full size customScale * distanceScale (customScale =
-    //   scale * PlayerSettings.hmdIconSize, CustomizeIcon), and UpdateColor (HudUnitSelected while selected, else the
-    //   marker's colour: the side's, or the wingman colour, phase 6). For a pinged unit NO-Pings sets the same sprite and
-    //   size with `maximized` on and calls UpdateColor, so the marker shows in its side colour at the lock's size; a
-    //   postfix on UpdateMaximized (the game's resize of unselected markers) keeps it so. When the ping ends the game's
-    //   own path gives everything back (UpdateVisibility and UpdateColor, as DeselectMarker does).
-    // - Physical HUD: SetupMarkerForUnit builds each MarkerInput every frame. Its selected branch (WeaponManager
-    //   CheckIsTarget) takes targetUnitSpriteJammed, targetUnitSpriteOld (position not accurate), targetUnitSpriteFriendly
-    //   (FactionMode.Friendly) or the unit's hostileIcon, the size definition.iconSize, never minimized; isSelected itself
-    //   only stops a selected marker flashing (FindMarkersJob). For a pinged unit NO-Pings sets those fields
-    //   (iconIndex through PhysicalHUDMarkerAtlas.GetSliceIndex) and the side colour (HudUnitHostile/Friendly, linear, as
-    //   the game caches them).
-    // - Lock wins: a unit the player has locked or selected (HUDUnitMarker.selected, CombatHUD.targetList, the physical
-    //   isSelected) gets nothing from NO-Pings; the ping's look returns when the lock ends while the ping lives.
+    // The colours of the game's own HUD unit markers (phase 12, reworked in phase 14, Seb 2026-12-21). One colour applies,
+    // by Core.HudColours: the missile warning flash (the game's) > the player's lock (the game's green) > a ping > a
+    // wingman > an outdated enemy > the side colour.
+    // - A ping recolours the unit's own icon, as a lock turns it green: the "Enemy unit ping" orange or the "Friendly unit
+    //   ping" teal, at the lock's full size; no sprite swap (never the lock's X, GameAssets.targetUnitSpriteFriendly, on a
+    //   friendly), no frame. A fresh ping flashes twice between the unit's normal colour and the ping colour
+    //   (Core.PingFlash; every ping, one's own too).
+    // - An enemy contact the game calls outdated takes the outdated colour (the map's and the TGT row's), keeping the
+    //   game's alpha.
+    // The game's own rules (0.35 IL):
+    // - Legacy HUD: HUDUnitMarker.UpdateColor paints the HudUnitSelected green while selected, else its private `color`
+    //   (the side's from SetFactionColor; the wingman colour through WingmanHud) at opacity, halved while outdated and
+    //   maximized. UpdatePosition repaints every frame only while `fresh` (a new contact fades from the warning colour in
+    //   1 s) or `flashing` (the missile warning: CombatHUD.FlashMarker -> SetFlashing, a 20 rad/s blink with the warning
+    //   colour). `outdated` comes from SetOutdated (UpdateVisibility: IsTargetPositionAccurate(unit, 20)). So NO-Pings
+    //   paints its colours every frame after the HUD's update and leaves the marker to the game while it flashes, is
+    //   selected, or (unpinged) fades in as new; a marker it stops painting gets the game's UpdateColor back.
+    // - Physical HUD: SetupMarkerForUnit builds each MarkerInput every frame: the selected colour while WeaponManager
+    //   CheckIsTarget, else the side's, half alpha when not observed; isFlashing for the missile warning (FindMarkersJob
+    //   blinks it with the warning colour unless selected). The postfix applies the same order; isSelected is left alone
+    //   (0.10.0 set it for pings, which stopped a pinged unit's missile warning blink), the outdated test is the game's
+    //   own (IsTargetPositionAccurate(unit, 20), buildings, scenery and containers never).
     internal static class PingLocks
     {
-        private static AccessTools.FieldRef<HUDUnitMarker, bool> maximized;
-        private static AccessTools.FieldRef<HUDUnitMarker, float> customScale, distanceScale;
+        private static AccessTools.FieldRef<HUDUnitMarker, bool> maximized, flashing;
+        private static AccessTools.FieldRef<HUDUnitMarker, float> customScale, distanceScale, opacity;
         private static AccessTools.FieldRef<HUDUnitMarker, Sprite> icon;
+        private static AccessTools.FieldRef<HUDUnitMarker, Color> markerColour;
         private static AccessTools.FieldRef<HUDUnitMarker, Transform> markerTransform;
         private static AccessTools.FieldRef<CombatHUD, List<Unit>> targetList;
         private static AccessTools.FieldRef<CombatHUD, Dictionary<Unit, HUDUnitMarker>> markerLookup;
         private static MethodInfo updateColor;
         private static bool ready, failed, warned;
 
-        private static readonly HashSet<Unit> pinged = new HashSet<Unit>();
-        private static readonly HashSet<HUDUnitMarker> applied = new HashSet<HUDUnitMarker>();
+        /// <summary>The drawn unit pings of this frame by unit: the newest one of each (its flash counts).</summary>
+        private static readonly Dictionary<Unit, Ping> pinged = new Dictionary<Unit, Ping>();
+        /// <summary>Pinged markers at the lock's size.</summary>
+        private static readonly HashSet<HUDUnitMarker> sized = new HashSet<HUDUnitMarker>();
+        /// <summary>Markers the game calls outdated (SetOutdated), so only those are looked at every frame.</summary>
+        private static readonly HashSet<HUDUnitMarker> outdated = new HashSet<HUDUnitMarker>();
+        /// <summary>Markers NO-Pings painted last frame; one it stops painting gets the game's colour back.</summary>
+        private static readonly HashSet<HUDUnitMarker> painted = new HashSet<HUDUnitMarker>();
         private static int pingedFrame = -1;
 
         private static bool Ready()
@@ -49,21 +61,24 @@ namespace NOPings.Game
             try
             {
                 maximized = AccessTools.FieldRefAccess<HUDUnitMarker, bool>("maximized");
+                flashing = AccessTools.FieldRefAccess<HUDUnitMarker, bool>("flashing");
                 customScale = AccessTools.FieldRefAccess<HUDUnitMarker, float>("customScale");
                 distanceScale = AccessTools.FieldRefAccess<HUDUnitMarker, float>("distanceScale");
+                opacity = AccessTools.FieldRefAccess<HUDUnitMarker, float>("opacity");
                 icon = AccessTools.FieldRefAccess<HUDUnitMarker, Sprite>("icon");
+                markerColour = AccessTools.FieldRefAccess<HUDUnitMarker, Color>("color");
                 markerTransform = AccessTools.FieldRefAccess<HUDUnitMarker, Transform>("_transform");
                 targetList = AccessTools.FieldRefAccess<CombatHUD, List<Unit>>("targetList");
                 markerLookup = AccessTools.FieldRefAccess<CombatHUD, Dictionary<Unit, HUDUnitMarker>>("markerLookup");
                 updateColor = AccessTools.Method(typeof(HUDUnitMarker), "UpdateColor");
                 ready = updateColor != null;
                 if (!ready) throw new MissingMethodException("HUDUnitMarker.UpdateColor");
-                Plugin.Log.LogInfo("Ping lock look: the game's lock look for pinged units on both HUDs.");
+                Plugin.Log.LogInfo("HUD marker colours: pings, outdated contacts and the flash on the game's own markers, both HUDs.");
             }
             catch (Exception e)
             {
                 failed = true;
-                Plugin.Log.LogWarning("Ping lock look: the HUD markers are not reachable (" + e.Message + "); pinged units keep the game's look on the HUD.");
+                Plugin.Log.LogWarning("HUD marker colours: the HUD markers are not reachable (" + e.Message + "); the HUD keeps the game's colours.");
             }
             return ready;
         }
@@ -72,25 +87,37 @@ namespace NOPings.Game
         {
             if (warned) return;
             warned = true;
-            Plugin.Log.LogWarning("Ping lock look failed, left as the game has it: " + e.Message);
+            Plugin.Log.LogWarning("HUD marker colours failed, left as the game has them: " + e.Message);
         }
 
-        /// <summary>The units of the drawn unit pings this frame (known to this client and alive).</summary>
+        private static void Refresh()
+        {
+            if (pingedFrame == Time.frameCount) return;
+            pingedFrame = Time.frameCount;
+            pinged.Clear();
+            foreach (Ping p in PingService.Book.Snapshot(PingService.Now, PingCategory.Ping))
+            {
+                if (p.Kind != PingKind.Target || !PingService.Drawn(p)) continue;
+                Unit u = PingPositions.UnitOf(p);
+                if (u == null || u.disabled || u.definition == null) continue;
+                if (!pinged.TryGetValue(u, out Ping had) || p.Created > had.Created) pinged[u] = p;
+            }
+        }
+
+        /// <summary>A drawn unit ping on this unit (known to this client and alive).</summary>
         internal static bool IsPinged(Unit unit)
         {
             if (unit == null) return false;
-            if (pingedFrame != Time.frameCount)
-            {
-                pingedFrame = Time.frameCount;
-                pinged.Clear();
-                foreach (Ping p in PingService.Book.Snapshot(PingService.Now, PingCategory.Ping))
-                {
-                    if (p.Kind != PingKind.Target || !PingService.Drawn(p)) continue;
-                    Unit u = PingPositions.UnitOf(p);
-                    if (u != null && !u.disabled) pinged.Add(u);
-                }
-            }
-            return pinged.Contains(unit);
+            Refresh();
+            return pinged.ContainsKey(unit);
+        }
+
+        /// <summary>The newest drawn ping on this unit, or null.</summary>
+        internal static Ping PingOn(Unit unit)
+        {
+            if (unit == null) return null;
+            Refresh();
+            return pinged.TryGetValue(unit, out Ping p) ? p : null;
         }
 
         /// <summary>The player has this unit locked or selected: the game's lock shows alone.</summary>
@@ -114,38 +141,93 @@ namespace NOPings.Game
             }
         }
 
-        /// <summary>Once per frame, after the game's HUD update: the pinged units' legacy markers take the lock look.</summary>
+        /// <summary>Where the game draws the unit's HUD marker, in screen pixels (where it puts its own lock text).</summary>
+        internal static bool TryMarkerScreen(Unit unit, out Vector2 screen)
+        {
+            screen = default;
+            if (unit == null) return false;
+            try
+            {
+                if (HudText.PhysicalHud)
+                {
+                    PhysicalHUDMarkerManager manager = PhysicalHUDMarkerManager.i;
+                    if (manager == null || !manager.TryGetMarker(unit, out PhysicalHUDMarkerManager.MarkerData d)) return false;
+                    screen = d.screenPos;
+                    return true;
+                }
+                CombatHUD hud = CombatHUD.i;
+                if (hud == null || !Ready()) return false;
+                Dictionary<Unit, HUDUnitMarker> markers = markerLookup(hud);
+                if (markers == null || !markers.TryGetValue(unit, out HUDUnitMarker m) || m == null || m.image == null) return false;
+                if (!m.image.enabled || !m.image.gameObject.activeInHierarchy) return false;
+                Vector3 p = m.image.transform.position;
+                screen = new Vector2(p.x, p.y);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>The ping colour of a unit: teal for one on the viewer's side, else orange (the phase 5 slots).</summary>
+        internal static Color PingColour(bool friendly) =>
+            ColourStore.ToColor(friendly ? PingColours.Current.FriendlyFrame : PingColours.Current.EnemyFrame);
+
+        /// <summary>The unit's normal HUD colour without NO-Pings' ping: the wingman colour or the side's.</summary>
+        internal static Color NormalHudColour(Unit unit, bool friendly) =>
+            WingmanUnits.Contains(unit) ? WingmanUnits.Colour : friendly ? GameLook.HudFriendly : GameLook.HudHostile;
+
+        private static bool Friendly(Unit unit)
+        {
+            FactionHQ local = GameContext.LocalHQ;
+            return local != null && unit != null && unit.NetworkHQ == local;
+        }
+
+        /// <summary>Once per frame, after the game's HUD update: the legacy markers' sizes and colours.</summary>
         internal static void LateTick()
         {
             CombatHUD hud = CombatHUD.i;
             if (hud == null || !Ready())
             {
-                applied.Clear();
+                sized.Clear();
+                painted.Clear();
+                outdated.Clear();
                 return;
             }
             try
             {
                 Dictionary<Unit, HUDUnitMarker> markers = markerLookup(hud);
                 if (markers == null) return;
-                foreach (HUDUnitMarker m in applied.ToList())
+                Refresh();
+                // The lock's size for pinged markers; the game's own again when the ping ends or the player locks it.
+                foreach (HUDUnitMarker m in sized.ToList())
                 {
-                    if (m == null || m.unit == null)
+                    if (m == null || m.unit == null || m.image == null)
                     {
-                        applied.Remove(m);
+                        sized.Remove(m);
                         continue;
                     }
-                    if (PingLock.ShowsPingLook(IsPinged(m.unit), true, LockedByPlayer(m.unit))) continue;
-                    applied.Remove(m);
-                    // The player's lock took over (the game set its own look), or the ping ended: the game's own again.
+                    if (PingLock.ShowsPingLook(pinged.ContainsKey(m.unit), true, LockedByPlayer(m.unit))) continue;
+                    sized.Remove(m);
                     if (!m.selected) Restore(hud, m);
                 }
-                if (pinged.Count == 0) return;
-                foreach (Unit u in pinged)
+                foreach (Unit u in pinged.Keys)
                 {
                     if (!markers.TryGetValue(u, out HUDUnitMarker m) || m == null || m.image == null) continue;
                     if (!PingLock.ShowsPingLook(true, true, LockedByPlayer(u))) continue;
-                    if (applied.Add(m)) Apply(hud, m);
+                    if (sized.Add(m)) Size(m);
                 }
+                outdated.RemoveWhere(m => m == null || m.image == null || m.unit == null || !m.outdated);
+                var now = new HashSet<HUDUnitMarker>();
+                foreach (HUDUnitMarker m in sized) Paint(m, now);
+                if (Plugin.StaleContacts.Value)
+                    foreach (HUDUnitMarker m in outdated)
+                        if (!now.Contains(m)) Paint(m, now);
+                foreach (HUDUnitMarker m in painted)
+                    if (!now.Contains(m) && m != null && m.image != null && !m.selected && !flashing(m)) updateColor.Invoke(m, null);
+                painted.Clear();
+                painted.UnionWith(now);
             }
             catch (Exception e)
             {
@@ -153,18 +235,54 @@ namespace NOPings.Game
             }
         }
 
-        /// <summary>SelectMarker's look without selecting: its sprite and size, the marker's own colour.</summary>
-        private static void Apply(CombatHUD hud, HUDUnitMarker m)
+        /// <summary>One marker by the colour order; adds it to <paramref name="now"/> when NO-Pings painted it.</summary>
+        private static void Paint(HUDUnitMarker m, HashSet<HUDUnitMarker> now)
         {
-            GameAssets assets = GameAssets.i;
-            bool friendly = hud.aircraft != null && m.unit.NetworkHQ == hud.aircraft.NetworkHQ;
-            Sprite sprite = friendly && assets != null ? assets.targetUnitSpriteFriendly : m.outdated && assets != null ? assets.targetUnitSpriteOld : icon(m);
-            if (sprite != null) m.image.sprite = sprite;
+            Unit unit = m.unit;
+            if (unit == null || m.image == null) return;
+            bool friendly = Friendly(unit);
+            Ping ping = sized.Contains(m) && pinged.TryGetValue(unit, out Ping p) ? p : null;
+            bool enemy = !friendly && unit.NetworkHQ != null && DynamicMap.GetFactionMode(unit.NetworkHQ, false) == FactionMode.Enemy;
+            bool wingman = WingmanUnits.Contains(unit);
+            HudTint tint = HudColours.PickAt(flashing(m), m.selected || LockedByPlayer(unit), ping != null, PingService.FlashAge(ping), wingman,
+                Plugin.StaleContacts.Value && m.outdated && enemy);
+            Color c;
+            switch (tint)
+            {
+                case HudTint.Ping:
+                    c = PingColour(friendly);
+                    break;
+                case HudTint.Outdated:
+                    // The game's new-contact fade runs first.
+                    if (m.fresh) return;
+                    c = StaleColours.OutdatedColour();
+                    break;
+                case HudTint.Wingman:
+                case HudTint.Side:
+                    // A pinged marker between its flashes: the game's own colour (the side's or the wingman's).
+                    if (ping == null || m.fresh) return;
+                    c = markerColour(m);
+                    break;
+                default:
+                    // The missile warning and the player's lock: the game's own.
+                    return;
+            }
+            // The game's alpha: its opacity, halved while outdated at full size (UpdateColor).
+            float alpha = opacity(m) * (m.outdated && maximized(m) ? 0.5f : 1f);
+            var paint = new Color(c.r, c.g, c.b, alpha);
+            if (m.image.color != paint) m.image.color = paint;
+            now.Add(m);
+        }
+
+        /// <summary>SelectMarker's size without selecting and without its sprite: the unit's own icon at full size.</summary>
+        private static void Size(HUDUnitMarker m)
+        {
+            Sprite own = icon(m);
+            if (own != null && m.image.sprite != own) m.image.sprite = own;
             maximized(m) = true;
             Transform t = markerTransform(m) ?? m.image.transform;
             float size = customScale(m) * distanceScale(m);
             if (size > 0) t.localScale = Vector3.one * size;
-            updateColor.Invoke(m, null);
         }
 
         /// <summary>The game's own look again, as DeselectMarker gives it (without deselecting anything on the map).</summary>
@@ -179,14 +297,13 @@ namespace NOPings.Game
         [HarmonyPatch(typeof(HUDUnitMarker), "UpdateMaximized")]
         internal static class KeepLook
         {
-            /// <summary>The game resized or reset an unselected marker: a pinged one keeps the lock look.</summary>
+            /// <summary>The game resized or reset an unselected marker: a pinged one keeps the lock's size.</summary>
             private static void Postfix(HUDUnitMarker __instance)
             {
                 try
                 {
-                    if (!applied.Contains(__instance) || __instance.selected) return;
-                    CombatHUD hud = CombatHUD.i;
-                    if (hud != null) Apply(hud, __instance);
+                    if (!sized.Contains(__instance) || __instance.selected) return;
+                    Size(__instance);
                 }
                 catch (Exception e)
                 {
@@ -195,26 +312,68 @@ namespace NOPings.Game
             }
         }
 
-        /// <summary>The physical HUD's marker of a pinged unit in the selected branch's look, in its side colour.</summary>
+        [HarmonyPatch(typeof(HUDUnitMarker), "SetOutdated")]
+        internal static class TrackOutdated
+        {
+            /// <summary>The game marked a contact outdated or current again: only outdated markers are painted every frame.</summary>
+            private static void Postfix(HUDUnitMarker __instance, bool newState)
+            {
+                try
+                {
+                    if (newState) outdated.Add(__instance);
+                    else outdated.Remove(__instance);
+                }
+                catch (Exception e)
+                {
+                    Warn(e);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The physical HUD's marker by the same order (from WingmanHud's SetupMarkerForUnit postfix): a pinged unit at full
+        /// size with its own icon in the ping colour (flashing when fresh), a wingman in the wingman colour, an outdated
+        /// enemy in the outdated colour; the game's alpha kept; the missile warning and the lock left to the game.
+        /// </summary>
         internal static void Physical(Unit unit, FactionMode mode, ref PhysicalHUDMarkerManager.MarkerInput r)
         {
-            if (r.isSelected != 0 || !IsPinged(unit) || unit.definition == null) return;
-            GameAssets assets = GameAssets.i;
-            if (assets == null) return;
-            Sprite sprite;
-            if (unit.HasRadarEmission() && unit.radar is Radar radar && radar.IsJammed()) sprite = assets.targetUnitSpriteJammed;
-            else if (!Accurate(unit)) sprite = assets.targetUnitSpriteOld;
-            else if (mode == FactionMode.Friendly) sprite = assets.targetUnitSpriteFriendly;
-            else sprite = unit.definition.hostileIcon;
-            int index = sprite != null ? PhysicalHUDMarkerAtlas.GetSliceIndex(sprite) : -1;
-            if (index >= 0) r.iconIndex = index;
-            r.baseIconSize = unit.definition.iconSize;
-            r.isMinimized = 0;
-            r.isSelected = 1;
-            Color side = mode == FactionMode.Friendly ? GameLook.HudFriendly : GameLook.HudHostile;
-            if (WingmanUnits.Contains(unit)) side = WingmanUnits.Colour;
-            Color linear = side.linear;
-            r.color = new Vector4(linear.r, linear.g, linear.b, 1f);
+            if (unit == null) return;
+            bool locked = r.isSelected != 0;
+            bool warning = r.isFlashing != 0 && !locked;
+            Ping ping = unit.definition != null ? PingOn(unit) : null;
+            bool friendly = mode == FactionMode.Friendly;
+            bool wingman = WingmanUnits.Contains(unit);
+            bool outdatedEnemy = Plugin.StaleContacts.Value && mode == FactionMode.Enemy && !Accurate(unit);
+            HudTint tint = HudColours.PickAt(warning, locked, ping != null, PingService.FlashAge(ping), wingman, outdatedEnemy);
+            if (ping != null && !locked)
+            {
+                // The lock's size, the unit's own icon (the game's unselected one, unminimized).
+                if (r.isMinimized != 0)
+                {
+                    Sprite own = mode != FactionMode.Enemy ? unit.definition.friendlyIcon : unit.definition.hostileIcon;
+                    int index = own != null ? PhysicalHUDMarkerAtlas.GetSliceIndex(own) : -1;
+                    if (index >= 0) r.iconIndex = index;
+                }
+                r.baseIconSize = unit.definition.iconSize;
+                r.isMinimized = 0;
+            }
+            Color c;
+            switch (tint)
+            {
+                case HudTint.Ping:
+                    c = PingColour(friendly);
+                    break;
+                case HudTint.Wingman:
+                    c = WingmanUnits.Colour;
+                    break;
+                case HudTint.Outdated:
+                    c = StaleColours.OutdatedColour();
+                    break;
+                default:
+                    return;
+            }
+            Color linear = c.linear;
+            r.color = new Vector4(linear.r, linear.g, linear.b, r.color.w);
         }
 
         /// <summary>The game's test in SetupMarkerForUnit: buildings, scenery and containers, or an accurate known position.</summary>
@@ -222,7 +381,7 @@ namespace NOPings.Game
         {
             if (unit is Building || unit is Scenery || unit is Container) return true;
             FactionHQ hq = GameContext.LocalHQ;
-            return hq == null || hq.IsTargetPositionAccurate(unit, 20f);
+            return hq == null || hq.IsTargetPositionAccurate(unit, StaleFade.OutdatedMetres);
         }
     }
 }

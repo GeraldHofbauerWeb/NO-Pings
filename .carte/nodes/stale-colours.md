@@ -5,11 +5,11 @@ summary: Enemy map icons that are no longer observed fade from the game's hostil
 anchors:
   - path: src/Game/StaleColours.cs
     symbol: StaleColours
-    lines: [26, 188]
-    hash: sha256:0c1a6224ab8bf39c
+    lines: [26, 201]
+    hash: sha256:fae30e7fb1414c09
     quote: internal static class StaleColours
 tags: [client]
-updated: 2026-12-21T01:10:26Z
+updated: 2026-12-21T02:33:47Z
 author: claude
 ---
 
@@ -27,3 +27,6 @@ Gerry (2026-12-20): a player sees enemies red and friends blue only; the 0.3.0 f
 
 ## 0.9.0
 An outdated contact takes the "NO-Pings Map Icon Outdated" colour once set, else the derivation from its hostile colour as before.
+
+## 0.11.0
+`OutdatedColour()`: the slot's colour once set, else the theme's Map Icon Hostile mixed half with light grey; the HUD's outdated contacts use it.

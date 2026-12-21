@@ -26,6 +26,10 @@ namespace NOPings.Game
     // the icon and the range below; a unit ping shows the unit's own HUD icon (UnitDefinition.hostileIcon or
     // friendlyIcon, as HUDUnitMarker.SetFactionIcon picks it, 0.35 IL) half again as big, in the HUD's side colour, with
     // a thick frame (orange enemy, blue friendly, Core.PingStyle); off screen one line at the arrow's tail as before.
+    // Phase 14 (Seb, 2026-12-21): every label is a copy of the game's own lock text on its HUD (HudLabels), laid out like
+    // CombatHUD.ShowTargetInfo and so at the game's size: a unit ping's in the ping colour (orange, teal), flashing twice
+    // with the marker when fresh; only the newest label shows where several crowd (2e). This canvas keeps the ground
+    // ping rings, the waypoint icons and the edge arrows.
     internal static class CockpitOverlay
     {
         private const float IconSize = 22f;
@@ -50,7 +54,12 @@ namespace NOPings.Game
             /// </summary>
             public bool LockLabel;
             public string PlayerName;
+            /// <summary>The pinged unit is on the viewer's side (teal), else orange (phase 14).</summary>
+            public bool Friendly;
             public float NextLook;
+            /// <summary>The range text of the game-text label, rewritten in 100 m steps.</summary>
+            public int RangeBucket = int.MinValue;
+            public string Range;
             /// <summary>Half the icon's (or frame's) height in the marker's units, to clear it with the labels.</summary>
             public float IconHalf = IconSize / 2;
             public Color IconColour, FrameColour;
@@ -99,6 +108,7 @@ namespace NOPings.Game
             if (!show)
             {
                 if (canvas != null && canvas.enabled) canvas.enabled = false;
+                HudLabels.Hide();
                 return;
             }
             if (canvas == null) Create();
@@ -134,6 +144,10 @@ namespace NOPings.Game
             float fontSize = HudText.PixelSize / scale;
             float iconFactor = HudText.IconFactor;
             bool haveViewer = GameContext.TryViewerPosition(out GlobalPosition viewer);
+            // Phase 14 (2a): the labels are copies of the game's own lock text on its HUD (HudLabels); the overlay's own
+            // texts only stand in while that is not there.
+            bool gameText = HudLabels.Begin();
+            float labelSize = gameText ? HudLabels.ScreenSize(cam) : 0;
             List<(ulong, uint)> stale = null;
             foreach (KeyValuePair<(ulong, uint), Marker> kv in markers)
             {
@@ -208,7 +222,20 @@ namespace NOPings.Game
                     m.Frame.color = new Color(m.FrameColour.r, m.FrameColour.g, m.FrameColour.b, Mathf.Max(alpha, 0.6f));
                 }
                 m.Arrow.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, Mathf.Max(alpha, 0.6f) * labelAlpha);
-                m.Label.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, labelAlpha);
+                // Phase 14: a unit ping's label flashes with its marker (its normal colour, then the ping colour, twice).
+                Color labelColour = m.Colour;
+                if (m.LockLabel && !PingFlash.ShowsPingColour(PingService.FlashAge(p))) labelColour = PingLocks.NormalHudColour(PingPositions.UnitOf(p), m.Friendly);
+                if (gameText)
+                {
+                    if (m.Label.enabled) m.Label.enabled = false;
+                    if (m.Top != null && m.Top.enabled) m.Top.enabled = false;
+                    string range = haveViewer ? RangeText(m, viewer, world) : null;
+                    HudLabels.Add(LabelAnchor(m, offScreen, labelSize), GameLabel(m, waypointMarker, offScreen, range),
+                        new Color(labelColour.r, labelColour.g, labelColour.b, labelAlpha), p.Created);
+                    continue;
+                }
+                if (!m.Label.enabled) m.Label.enabled = true;
+                m.Label.color = new Color(labelColour.r, labelColour.g, labelColour.b, labelAlpha);
                 // Phase 11: on screen the name or code above, the range below; off screen and for waypoints one line.
                 // Phase 12: a known unit's label is one block centred on the game's marker, like CombatHUD.targetInfo.
                 bool split = !waypointMarker && !offScreen && !m.LockLabel;
@@ -246,12 +273,53 @@ namespace NOPings.Game
                     m.Label.text = split ? "" : m.Name;
                 }
             }
+            if (gameText) HudLabels.End(cam);
             if (stale != null)
                 foreach ((ulong, uint) key in stale)
                 {
                     Object.Destroy(markers[key].Go);
                     markers[key] = Make(markers[key].Ping);
                 }
+        }
+
+        /// <summary>The game's distance reading from the own aircraft (or the camera), rewritten in 100 m steps.</summary>
+        private static string RangeText(Marker m, GlobalPosition viewer, GlobalPosition world)
+        {
+            double metres = Distance.Metres(viewer.x, viewer.z, world.x, world.z);
+            int bucket = (int)(metres / 100);
+            if (bucket != m.RangeBucket || m.Range == null)
+            {
+                m.RangeBucket = bucket;
+                m.Range = TabUi.DistanceText(metres);
+            }
+            return m.Range;
+        }
+
+        /// <summary>
+        /// The game-text label (phase 14): a unit ping as CombatHUD.ShowTargetInfo writes the lock ("[player]\ncode\n\n\nrange",
+        /// centred on the marker); a ground ping the same with the sender's name; off screen one line at the arrow; a
+        /// waypoint one line under its icon.
+        /// </summary>
+        private static string GameLabel(Marker m, bool waypoint, bool offScreen, string range)
+        {
+            if (offScreen) return m.Name + (range != null ? " " + range : "");
+            if (waypoint) return "\n\n\n" + m.Name + (range != null ? " - " + range : "");
+            return PingLock.LabelText(m.LockLabel ? m.PlayerName : null, m.Name, range);
+        }
+
+        /// <summary>Where the game-text label goes, in screen pixels: the game's marker, our icon, or the arrow's tail.</summary>
+        private static Vector2 LabelAnchor(Marker m, bool offScreen, float size)
+        {
+            if (offScreen)
+            {
+                Vector3 tail = m.Tail != null ? m.Tail.position : m.Rect.position;
+                float x = Mathf.Clamp(tail.x, size * 4, Mathf.Max(size * 4, Screen.width - size * 4));
+                float y = Mathf.Clamp(tail.y, size, Mathf.Max(size, Screen.height - size));
+                return new Vector2(x, y);
+            }
+            if (m.LockLabel && PingLocks.TryMarkerScreen(PingPositions.UnitOf(m.Ping), out Vector2 marker)) return marker;
+            Vector3 at = m.Rect.position;
+            return new Vector2(at.x, at.y);
         }
 
         /// <summary>
@@ -413,10 +481,9 @@ namespace NOPings.Game
             string playerName = null;
             if (lockLabel)
             {
-                // The label in the unit's HUD side colour (Seb: keep red/blue; the wingman colour for a wingman), or the
+                // Phase 14: the label in the ping colour with the unit's marker (orange enemy, teal friendly), or the
                 // sender's per Core.PingLock.HudLabelInSenderColour.
-                Color side = WingmanUnits.Contains(mark.Unit) ? WingmanUnits.Colour : mark.Friendly ? GameLook.HudFriendly : GameLook.HudHostile;
-                color = PingLock.HudLabelInSenderColour ? Wingmen.ColourOf(p) : side;
+                color = PingLock.HudLabelInSenderColour ? Wingmen.ColourOf(p) : PingLocks.PingColour(mark.Friendly);
                 if (mark.Unit is Aircraft a && a.Player != null) playerName = GameContext.NameOf(a.Player.SteamID);
             }
             Image shape = Ui.Image(go.transform, "Shape", shapeSprite, new Vector2(iconSize, iconSize));
@@ -471,7 +538,7 @@ namespace NOPings.Game
             {
                 Ping = p, Go = go, Rect = rect, Shape = shape, Arrow = arrow, Label = label, Group = group, Name = name,
                 Vanilla = vanilla != null, Tail = tail, Colour = color, Top = top, Frame = frame, IconHalf = iconHalf,
-                LockLabel = lockLabel, PlayerName = playerName,
+                LockLabel = lockLabel, PlayerName = playerName, Friendly = mark.Friendly,
                 IconColour = iconColour, FrameColour = mark.Frame ?? Color.clear, Kind = waypoint ? PingLookKind.Ground : mark.Layout.Kind,
             };
         }

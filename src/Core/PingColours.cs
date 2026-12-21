@@ -26,6 +26,8 @@ namespace NOPings.Core
         /// <summary>"#RRGGBB" for a fixed default; unused for a derived one.</summary>
         public string Default;
         public ColourDefault Kind;
+        /// <summary>Earlier defaults: a theme file written before <see cref="PingColours.Version"/> 2 that holds one moves to the new default.</summary>
+        public string[] Retired = Array.Empty<string>();
     }
 
     /// <summary>
@@ -66,12 +68,12 @@ namespace NOPings.Core
             list.Add(new ColourSlot
             {
                 Id = EnemyFrame, Name = "NO-Pings Enemy Unit Ping", Default = PingStyle.EnemyFrame,
-                Tooltip = "Color of the frame around a pinged enemy unit on the map.",
+                Tooltip = "Color of a pinged enemy unit: its HUD icon and label, the frame and label on the map, the PNG list.",
             });
             list.Add(new ColourSlot
             {
-                Id = FriendlyFrame, Name = "NO-Pings Friendly Unit Ping", Default = PingStyle.FriendlyFrame,
-                Tooltip = "Color of the frame around a pinged friendly unit on the map.",
+                Id = FriendlyFrame, Name = "NO-Pings Friendly Unit Ping", Default = PingStyle.FriendlyFrame, Retired = new[] { PingStyle.RetiredFriendlyFrame },
+                Tooltip = "Color of a pinged friendly unit: its HUD icon and label, the frame and label on the map, the PNG list.",
             });
             list.Add(new ColourSlot
             {
@@ -164,14 +166,18 @@ namespace NOPings.Core
             values.Clear();
             int taken = 0;
             skipped = new List<string>();
+            int version = PingColours.VersionOf(json);
             foreach (KeyValuePair<string, string> kv in PingColours.ParsePairs(json))
             {
-                if (ColourSlots.Get(kv.Key) == null || !PingColours.TryHex(kv.Value, out string hex))
+                ColourSlot slot = ColourSlots.Get(kv.Key);
+                if (slot == null || !PingColours.TryHex(kv.Value, out string hex))
                 {
                     skipped.Add(kv.Key);
                     continue;
                 }
                 if (hex == DefaultOf(kv.Key)) continue;
+                // Phase 14: an older file holding a retired default (the friendly ping's blue) takes the new default.
+                if (version < 2 && slot.Retired.Contains(hex)) continue;
                 values[kv.Key] = hex;
                 taken++;
             }
@@ -195,7 +201,8 @@ namespace NOPings.Core
         public const string FileName = "NOPINGS.json";
         /// <summary>The install-wide defaults (BepInEx/config), the wingman colour moved from Display.WingmanColour.</summary>
         public const string InstallFileName = "NO-Pings-colours.json";
-        public const int Version = 1;
+        /// <summary>2 since 0.11.0 (the friendly ping's default turned teal; older files may hold the old one).</summary>
+        public const int Version = 2;
 
         /// <summary>The set of the active theme group; the game side loads it on a theme switch.</summary>
         public static PingColourSet Current { get; set; } = new PingColourSet();
@@ -256,6 +263,16 @@ namespace NOPings.Core
             }
             sb.Append(first ? "}\n}\n" : "\n  }\n}\n");
             return sb.ToString();
+        }
+
+        private static readonly Regex VersionField = new Regex("\"version\"\\s*:\\s*(\\d+)", RegexOptions.CultureInvariant);
+
+        /// <summary>The file's "version" (1 for a file without one).</summary>
+        public static int VersionOf(string json)
+        {
+            if (string.IsNullOrEmpty(json) || json.Length > 64 * 1024) return 1;
+            Match m = VersionField.Match(json);
+            return m.Success && int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int v) ? v : 1;
         }
 
         private static readonly Regex Pair = new Regex("\"([A-Za-z0-9_]+)\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.CultureInvariant);

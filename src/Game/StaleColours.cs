@@ -149,6 +149,19 @@ namespace NOPings.Game
             Plugin.Log.LogWarning("Outdated contacts: colouring failed, colours left as the game has them: " + e.Message);
         }
 
+        /// <summary>
+        /// The outdated colour as the map and the TGT rows show it (phase 14: the HUD too): the "NO-Pings Map Icon Outdated"
+        /// colour once set, else the theme's Map Icon Hostile mixed half with light grey.
+        /// </summary>
+        internal static Color OutdatedColour()
+        {
+            string own = Core.PingColours.Current.OutdatedOverride;
+            if (own != null) return ColourStore.ToColor(own);
+            Color hostile = GameLook.HostileIcon;
+            (double r, double g, double b) = Core.StaleFade.Outdated((hostile.r, hostile.g, hostile.b));
+            return new Color((float)r, (float)g, (float)b, 1f);
+        }
+
         /// <summary>These units' icons take their colour again (they became, or stopped being, a wingman's).</summary>
         internal static void RepaintUnits(IEnumerable<Unit> units)
         {

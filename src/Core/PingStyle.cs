@@ -41,17 +41,23 @@ namespace NOPings.Core
         public const string EnemyFrame = "#FF7A00";
 
         /// <summary>
-        /// The frame of a friendly unit ping: a strong blue, at least ΔE 30 from the map's friendly blue (so it stands out
-        /// around a friendly icon), the wingman cyan, the palette violet and the other meaning colours; only the Boscali
-        /// spectator violet comes closer (ΔE 25). The default of the "NO-Pings Friendly Unit Ping" colour (phase 5).
+        /// A friendly unit ping (phase 14, Seb 2026-12-21: teal on the HUD, the map and the PNG list): a teal near Seb's
+        /// #00B39E, a little darker to keep apart from the cyans. CIEDE2000 21 from the wingman cyan #00FFFF and the
+        /// palette cyan #40FFFF, 24 from the palette spring green, 32 from the HUD and selection green #00FF00, 36 from the
+        /// map's friendly blue it flashes with; CIE76 at least 30 from every meaning colour (see the tests). The default of
+        /// the "NO-Pings Friendly Unit Ping" colour.
         /// </summary>
-        public const string FriendlyFrame = "#2F5BFF";
+        public const string FriendlyFrame = "#00AE9A";
+
+        /// <summary>The friendly ping's default until 0.10.1 (a strong blue); a theme file that still holds it moves to the teal.</summary>
+        public const string RetiredFriendlyFrame = "#2F5BFF";
 
         /// <summary>
-        /// The one place that decides the label colour (an assumption for Seb to check on screenshots): true keeps the
-        /// sender's colour, so one sees who pinged; false would take the frame's colour.
+        /// The one place that decides the label colour of a unit ping: false (phase 14, Seb: "enemy pings orange
+        /// everywhere", friendly teal) takes the ping colour on the map and in the PNG list; true would keep the sender's.
+        /// A ground ping's label is the sender's colour either way.
         /// </summary>
-        public const bool LabelInSenderColour = true;
+        public const bool LabelInSenderColour = false;
 
         /// <summary>Unit pings are drawn this much bigger than a ground ping's ring.</summary>
         public const double UnitIconScale = 1.5;

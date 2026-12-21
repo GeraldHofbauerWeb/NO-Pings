@@ -5,11 +5,11 @@ summary: A wingman's aircraft in the wingman colour on the legacy and the physic
 anchors:
   - path: src/Game/WingmanHud.cs
     symbol: WingmanHud
-    lines: [20, 97]
-    hash: sha256:76420dcc9df92608
+    lines: [21, 93]
+    hash: sha256:0c7c48dcfbfc437d
     quote: internal static class WingmanHud
 tags: [client]
-updated: 2026-12-21T01:33:09Z
+updated: 2026-12-21T02:33:47Z
 author: claude
 ---
 
@@ -19,3 +19,6 @@ author: claude
 
 ## 0.10.0
 The physical postfix takes `FactionMode mode` and calls `PingLocks.Physical` after the wingman colour.
+
+## 0.11.0
+The physical postfix only calls `PingLocks.Physical`, which applies the wingman colour in the one colour order (not during the game's missile warning blink).

@@ -6,20 +6,20 @@ anchors:
   - path: src/Core/LockLook.cs
     symbol: PingLock
     lines: [12, 34]
-    hash: sha256:985baf4ab61a9328
+    hash: sha256:f2d610bbbb18bbd3
     quote: public static class PingLock
   - path: src/Core/LockLook.cs
     symbol: HudSizes
-    lines: [44, 61]
-    hash: sha256:d96264d19967f805
+    lines: [44, 69]
+    hash: sha256:e84ec06dd3af1cab
     quote: public static class HudSizes
   - path: src/Core/LockLook.cs
     symbol: MapPickRules
-    lines: [107, 110]
+    lines: [115, 118]
     hash: sha256:2e47b34190d735e4
     quote: public static class MapPickRules
 tags: [core, phase-12]
-updated: 2026-12-21T01:33:08Z
+updated: 2026-12-21T02:33:47Z
 author: claude
 ---
 
@@ -28,3 +28,6 @@ author: claude
 - `HudSizes.TextSize(physical, hud, hmd)` (legacy hmdTextSize, physical hudTextSize), `IconFactor` (hmdIconSize / 30, or Clamp(unitIconScaling, 75, 150) / 100).
 - `PingRows.IconTint`, `ShareLine` ("Pings: wingmen (2)"), `TwoLines` (break at the middle space).
 - `MapPickRules.Pickable(active, image, disabled)`: no raycast condition (locked and highlighted icons count).
+
+## 0.11.0
+`HudSizes.LabelSize(game, physical, hud, hmd)`: the game text's size, else the setting floored like RefreshSettings. `PingLock.HudLabelInSenderColour` false now means the ping colour.

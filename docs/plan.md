@@ -1672,6 +1672,22 @@ Seb's 0.14.2 test, so far:
    the icon (PNG and WP).
 6. Version 0.14.3.
 
+### Built (0.14.3, 2026-12-21)
+
+- **Right edge (`Core.RowEdges.RightInset`, `RowLine.Layout`):** the right group ends at the TGT row's own inset counted
+  from its distance text's right edge LESS that text's TMP right margin (`margin.z`, in the row's scale): the copies have
+  no margin (`RowLine.Copy` sets it to zero since 0.10.1), so the inset measured from the rect alone let the last column
+  run into the border. When the list's viewport cuts the row, the inset counts from the visible edge. The column widths
+  are measured on every list refresh (PNG every 0.5 s), so a later size change is followed.
+- **Dump:** "Row texts" lists per list the row right edge, the viewport right edge, the TGT text's right edge and its
+  margin, the last text's right edge and where the main label starts (after the icon or at the TGT name's place).
+- **Outdated row (`PingRowText.Columns`):** "?" in the grid's place, the range (`GameRange.Text`: 3D from the aircraft to
+  the known position) kept, as `TargetListSelector_UnitItem.Update`; e.g. "Seb | 0:41 | ? | 6.0nm".
+- **Label after the icon (`Core.RowEdges.AfterIcon`, `RowLine.MainAfterIcon`):** PNG and WP rows start their label at the
+  icon's right edge plus the row's own checkbox-to-icon gap (2 to 12 px); WING unchanged.
+- **Order:** PNG rows `Line.Set(sender, time, grid, range)` with the time, grid and range samples in that order.
+- Tests 748 (`Phase20Tests`; phase 19's outdated-row test now expects the range). Built by me, not the agent.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1730,7 +1746,7 @@ Seb's 0.14.2 test, so far:
     Built 2026-12-21 as 0.14.1, in-game test open.
 20. PNG rows like the TGT rows (plan above, Seb 2026-12-21, 0.14.2 test): the right group ends at the visible edge; an
     outdated contact "?" for the grid with its range kept; the label right behind the icon (PNG and WP); sender | timer |
-    grid | range.
+    grid | range. Built 2026-12-21 as 0.14.3, in-game test open.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -1892,3 +1908,7 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 138 | PNG "?" | A unit ping of another side whose position fails `IsTargetPositionAccurate(unit, 100)` (the TGT row's test) shows one "?" instead of grid and range; replaces 0.13.0's "-" (Seb, 2026-12-21; 0.14.1) |
 | 139 | One map text style | Ground-ping and waypoint labels are copies of the lock box's `infoName` / `infoRange` (font, size, style, offsets), scaled like `TargetMarker.Update`; no outline of ours; the old labels without the prefab (Seb, 2026-12-21; 0.14.1) |
 | 140 | Map waypoint labels | The title only ("WP1"), " (done)" kept for now; the HUD and the WP rows keep the height (Seb, 2026-12-21; 0.14.1) |
+| 141 | Row right edge | The right group ends at the TGT row's inset counted from its distance text's right edge less that text's TMP right margin, and from the visible edge when the viewport cuts the row (`RowEdges.RightInset`; Seb's 0.14.2 test; 0.14.3) |
+| 142 | Outdated PNG row | Exactly the TGT row: "?" in the grid's place (100 m, own side never), the range to the known position kept; supersedes the single "?" of phase 19 (Seb, 2026-12-21; 0.14.3) |
+| 143 | Label after the icon | PNG and WP rows start their label right behind the icon (the row's checkbox-to-icon gap); the TGT row's lased / missile space is not used; WING unchanged (Seb, 2026-12-21; 0.14.3) |
+| 144 | PNG order | sender \| timer \| grid \| range: our information first, grid and range last as in the TGT row (Seb, 2026-12-21; 0.14.3) |

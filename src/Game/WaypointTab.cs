@@ -180,6 +180,8 @@ namespace NOPings.Game
                 if (Waypoints.Selection.Click(r.Waypoint)) PingsTab.CentreMapOn(r.Waypoint);
                 Changed();
             }, rowHeight);
+            // Phase 20 (Seb): "WP1" right behind the icon (no room for the TGT row's lased / missile indicators).
+            if (r.Ui.Line != null) r.Ui.Line.MainAfterIcon = true;
             // The checkmark (0.8.0, the PNG rule): an own waypoint is deleted for everyone, a wingman's hidden here only.
             GameLook.ClickOn(r.Ui.Box, () =>
             {

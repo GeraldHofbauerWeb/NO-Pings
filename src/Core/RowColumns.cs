@@ -9,7 +9,7 @@ namespace NOPings.Core
     // laid out from the row's right edge inward; a PNG row has the sender in front of the group. Widths come from the
     // game (measured text); the rules are here.
 
-    /// <summary>The text of a PNG row: the main label and the info at its end ("You | Hc76 | 4.7nm | 0:41").</summary>
+    /// <summary>The text of a PNG row: the main label and the info at its end ("You | 0:41 | Hc76 | 4.7nm", phase 20).</summary>
     public static class PingRowText
     {
         /// <summary>
@@ -20,12 +20,13 @@ namespace NOPings.Core
             layout != null && (layout.Kind == PingLookKind.EnemyUnit || layout.Kind == PingLookKind.FriendlyUnit) ? layout.Top ?? "" : "";
 
         /// <summary>
-        /// The grid and range columns (phase 19, Seb: like the TGT row): while the side does not know a unit ping's position
-        /// to 100 m (TargetListSelector_UnitItem's own test, own-side units never) one "?" in the grid's place and no range;
-        /// grid and range as soon as it does.
+        /// The grid and range columns, exactly as the TGT row (phase 20, Seb: TargetListSelector_UnitItem.Update writes "?"
+        /// in the grid's place while the side does not know the unit's position to 100 m, own-side units never, and keeps
+        /// the range to the known position): "?" and the range; grid and range as soon as it knows. Phase 19's single "?"
+        /// without a range is gone.
         /// </summary>
         public static (string grid, string range) Columns(bool unknownPosition, string grid, string range) =>
-            unknownPosition ? ("?", "") : (grid ?? "", range ?? "");
+            unknownPosition ? ("?", range ?? "") : (grid ?? "", range ?? "");
 
         /// <summary>
         /// Whether a row shows "?": a unit ping of another side whose position the side does not know to 100 m (the TGT row
@@ -36,7 +37,7 @@ namespace NOPings.Core
         /// <summary>The TGT row's threshold for "?" (TargetListSelector_UnitItem.ShouldShowGrid: IsTargetPositionAccurate(unit, 100)).</summary>
         public const float RowAccuracyMetres = 100f;
 
-        /// <summary>The values joined as the row reads them, empty ones left out: "You | Hc76 | 4.7nm | 0:41".</summary>
+        /// <summary>The values joined as the row reads them, empty ones left out: "You | 0:41 | Hc76 | 4.7nm" (phase 20).</summary>
         public static string Line(params string[] values) => string.Join(" | ", values.Where(v => !string.IsNullOrEmpty(v)));
     }
 

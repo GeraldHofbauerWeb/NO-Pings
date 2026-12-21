@@ -323,6 +323,45 @@ slots of their own, unless Seb wants them.
 4. **Commander markers: one slot per type:** Mission target, Accepted request, Objective.
 5. **Label outline and map label backing stay fixed** (black), no slots.
 
+### Built (0.9.0, 2026-12-21)
+
+- **What the IL says:**
+  - **Where:** `AccessibilityMenu` is the Accessibility page of the game's settings, in the main menu and in a mission.
+    `Awake` switches to the saved theme and calls `LoadColorPickers`, which runs again on a theme switch, after Delete
+    and on the basic/advanced switch (`OnSliderToggleChanged`); in basic mode it hides the HUD, TAC and MENU sections
+    only. Rows are `colorPickerPrefab` copies (`UpdateOrAddColorPickers`) with public `SetValues` and the events
+    `OnColorChanged`, `OnColorNameHoverIn`, `OnColorNameHoverOut`; `SetValues` sets the sliders without notifying.
+  - **Folder:** a theme group lives in `persistentDataPath/themes/<theme group name>/` (its Unity object name, not the
+    id; `ColorTheme.SaveToJson`, `Theme.SaveToJson`).
+  - **Save:** the button works only for `ThemeGroup.Origin` = JSON (`RefreshButtons`); vanilla and the premade themes
+    (Scriptable_Object) cannot be saved, renamed or deleted, so their colours are edited by New first.
+  - **New** (`OnThemeGroupNew`): `CopyActiveThemeGroupWithNewId` (id and name "default_xxxx", JSON), `SwitchToThemeGroup`,
+    `SaveActiveThemeGroup` at once, then the rename field.
+  - **Rename** moves the folder (`Directory.Move`), **Delete** removes it (`Directory.Delete`, recursive).
+  - **Switching** a theme fires `ThemeGroupChanged` (`SwitchToThemeGroup`); nothing saves a theme at start.
+- **Core `PingColours`:** the 15 slots (`ColourSlots`: names "NO-Pings …" and tooltips "Color of …", the game's spelling in
+  the game's menu), a set per theme (`PingColourSet`: stored values over the install-wide defaults over the slots'
+  defaults; only values that differ from the default are stored, so the outdated colour, derived from the theme's Map
+  Icon Hostile, follows the theme until set), `NOPINGS.json` (`{"version": 1, "colours": {...}}`, tolerant reading:
+  unknown slots and broken colours are skipped), `FilePath`, `Writes` (JSON themes only), `MigrateWingman`.
+- **`ColourStore`:** loads the active theme's file when the theme (or its name) changes, checked every frame and before
+  the menu fills its rows; the save postfix on `SaveActiveThemeGroup` writes it, only while the menu's Save or New runs.
+  New therefore writes the colours of the theme copied from into the copy's folder before anything reloads; Rename and
+  Delete need nothing. `Display.WingmanColour` goes: a colour set there moves once to `BepInEx/config/NO-Pings-colours.json`,
+  the install-wide wingman default under every theme without its own.
+- **`ColourMenu`:** a postfix on `LoadColorPickers` adds (or refreshes) a copy of `categoryTitlePrefab` ("NO-PINGS") and a
+  copy of `colorThemeTransform` without the game's rows, with one `colorPickerPrefab` per slot, as the last children of
+  the four sections' common parent; the rows call the menu's `OnColorPickerChanged` and hover methods. A prefix on
+  `OnThemeGroupSave` reads the rows into the set before the game saves. As with the game's colours, a change applies on
+  Save (no live preview).
+- **Applying:** the palette through `PlayerColourBook.Of`, the wingman colour (`WingmanUnits`), the outdated override
+  (`StaleColours`, `TargetRowColours`), the frames (`PingStyle.FrameOf`), the commander markers by source
+  (`Wingmen.ColourOf(Ping)`); `ColourStore.Signature` rebuilds the map layer's and the overlay's markers, the map icons
+  and HUD markers repaint through their existing paths.
+- **Fallback:** without the menu's fields, prefabs or the common parent there is no section (logged once,
+  "Colours: …"); the colours still load from the files and the defaults.
+- **Dump:** `BepInEx/NO-Pings-colours.txt` the first time the menu builds its rows in a game start (`Debug.PanelDump`).
+
 ## Phase 6 (Seb 2026-12-20): wingmen first, tidier panels (built 2026-12-20 as 0.5.0)
 
 Seb's list, with what the 0.35 IL says and how to build it. Gerry picked the wingman colour in the Lunacy document the
@@ -767,7 +806,8 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
    - server pings from the commander;
    - player-ping copies to the server;
    - PingApi, web map layer, rules text.
-5. Colours in the game's accessibility settings (plan above, Seb 2026-12-20): open decisions and Seb's defaults first.
+5. Colours in the game's accessibility settings (plan above, Seb 2026-12-20): built 2026-12-21 as 0.9.0, in-game test
+   open (Settings > Accessibility, also from the main menu).
 6. Wingmen first, tidier panels (Seb 2026-12-20): built 2026-12-20 as 0.5.0 (see above), in-game test open.
 7. The PNG and WP panels in the game's own look (plan above, Seb 2026-12-20): built 2026-12-21 as 0.6.0 from the
    game's TGT and HUD pieces found by type and field, with the panel dump for the in-game check (open).
@@ -843,7 +883,7 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
 | 53 | Scrolling lists | The PNG ping list and the WP tab's route and wingman lists scroll (mouse wheel, a thin bar on the right) instead of cutting off with "+n more"; a new current waypoint scrolls into view (Gerry and Seb's bug 1, 2026-12-20; 0.4.4); 0.5.1: the bar is a copy of the game's own from the TGT list (the mod's thin bar only as a fallback), and dragging it scrolls the list (it was not hooked up: `ScrollRect.verticalScrollbar` connects only while `vertical` is on) |
 | 54 | Team pings off by default | "Pings to the whole team" is off by default; a config from before 0.5.0 is set to off once (`Wingmen.TeamDefault` = 2); the PNG page says where pings go (Seb, 2026-12-20, 0.5.0) |
 | 55 | Wingman info by the game's tooltip mode | No switch of the mod's: HIDE nothing extra, INFO and AMMO the game's tooltip all the time, ORDERS the name only (the copy never runs the game's Refresh, so it never asks the server) (Seb, 2026-12-20, 0.5.0) |
-| 56 | Wingman colour | `#00FFFF` for every wingman on the server, ticked or not, on the map, the legacy HUD and the physical HUD; selected icons keep the game's colour; `Display.WingmanColour` until phase 5 (Gerry, 2026-12-20, 0.5.0) |
+| 56 | Wingman colour | Since 0.9.0 the "NO-Pings Map Icon Wingman" colour (decision 91). `#00FFFF` for every wingman on the server, ticked or not, on the map, the legacy HUD and the physical HUD; selected icons keep the game's colour; `Display.WingmanColour` until phase 5 (Gerry, 2026-12-20, 0.5.0) |
 | 57 | Wingman colour and palette cyan | Both stay: the wingman colour `#00FFFF` and player palette colour 2 `#40FFFF`, despite their closeness; no palette change (Gerry, 2026-12-20) |
 | 58 | Wingman names on the HUD | A switch on the WP tab's Wingmen page (on WING since 0.8.0), off by default: names under the wingmen's aircraft in the cockpit view while in view (Seb, 2026-12-20, 0.5.0) |
 | 59 | "?" rows in the TGT tab | A hostile row showing "?" (the game's 100 m test) takes the outdated colour on name and text; the game's colours come back with a grid (Seb, 2026-12-20, 0.5.0) |
@@ -867,7 +907,7 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
 | 77 | WING tab | "GROUP MANAGEMENT AND SETTINGS" (auto-sized to 80 % at least, else "GROUP AND SETTINGS"): WHOLE TEAM, WINGMAN NAMES, the players with REMOVE and ASK, the requests, then all former PNG settings (Seb, 2026-12-21; 0.8.0) |
 | 78 | Unit pings | Any unit gives a unit ping, friendly ones and players included; no wingman request by ping (ASK on WING; requests from older clients still arrive). The wire is unchanged (`T` with the unit id); each viewer decides friend or foe by the unit's side; an unknown unit keeps the diamond (Seb, 2026-12-21; 0.8.0) |
 | 79 | Ping labels | Name (ground) or the unit's code (`UnitDefinition.code`, else its name) above, the range below, on the HUD and the map; the label in the sender's colour (`PingStyle.LabelInSenderColour`, to check on screenshots); unit pings show the unit's own icon half again as big with a thick frame (Seb, 2026-12-21; 0.8.0) |
-| 80 | Frame colours | Enemy `#FF7A00`, friendly `#2F5BFF`: at least ΔE 30 (CIE Lab) from the hostile reds, the selected and designation yellows, the outdated red, the map's friendly blue, the wingman cyan, the HUD green, Primeva's orange and the palette; only Boscali's spectator violet is nearer to the blue (25). Future phase 5 colour slots (0.8.0) |
+| 80 | Frame colours | The defaults of the "NO-Pings Enemy/Friendly Unit Ping" colours since 0.9.0. Enemy `#FF7A00`, friendly `#2F5BFF`: at least ΔE 30 (CIE Lab) from the hostile reds, the selected and designation yellows, the outdated red, the map's friendly blue, the wingman cyan, the HUD green, Primeva's orange and the palette; only Boscali's spectator violet is nearer to the blue (25). Future phase 5 colour slots (0.8.0) |
 | 81 | PNG list | Like the TGT tab: the title, a green box with CLEAR PINGS and the hint, the list box filling the rest; rows with the checkmark: unticking an own ping removes it for everyone, someone else's hides it here until it expires, ticking shows it (Seb, 2026-12-21; 0.8.0) |
 | 82 | WP checkmark | Unticking deletes an own waypoint for everyone and hides a wingman's here only (ticking shows it); the shown/hidden box for own waypoints is gone (Seb, 2026-12-21; 0.8.0) |
 | 83 | NEXT | Replaces DELETE: the current waypoint done, the next open one in order current; greyed without a current one or at the last; on a selected wingman's waypoint it steps my view of his route (Seb, 2026-12-21; 0.8.0) |
@@ -875,3 +915,10 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
 | 85 | List margins | Rows inside a copied list box keep a measured margin: the box's widest sliced outline less the viewport's inset plus 4 px, on the right also the scrollbar where it lies over the viewport; never less than the game's padding; logged ("Panels: lists") and in the panel dump (Seb's clipping, 2026-12-21; 0.8.0) |
 | 86 | Waypoint heights | Every row in one style: the preset label, else thousands with one decimal ("3k m", "9.1k m", "10k ft"), tens below a thousand (Seb, 2026-12-21; 0.8.0) |
 | 87 | Reached within | 1, 3, 5, 8 nm (1852, 5556, 9260, 14816 m), default 3 nm, km labels with one decimal under metric units; a config at an old default (1.5 km, 2 nm) gets 3 nm, other values snap to the nearest, on a tie the smaller (ConfigVersion 6) (Seb, 2026-12-21; 0.8.0) |
+| 88 | Colour slots | 15 slots in a NO-PINGS section at the bottom of Settings > Accessibility: Player 1-8 (the palette), Map Icon Wingman, Map Icon Outdated, Enemy and Friendly Unit Ping, Commander Mission Target, Accepted Request, Objective; names "NO-Pings …", tooltips "Color of …" in the game's style; shown in basic and advanced mode; defaults today's colours, the commander's `#00FF00` (Seb, 2026-12-20/21; 0.9.0) |
+| 89 | Colour files | `NOPINGS.json` in the theme's folder (`persistentDataPath/themes/<theme name>/`, as the game's files); Rename and Delete move or remove it with the folder; New carries the colours of the theme copied from; built-in themes cannot be saved, as in the game, and give the defaults (0.9.0) |
+| 90 | Stored colours | Only values that differ from the default are stored; Map Icon Outdated follows the theme's Map Icon Hostile (mixed half with light grey) until set; broken or unknown entries fall back (0.9.0) |
+| 91 | Old wingman colour | `Display.WingmanColour` goes; a colour set there moves once to `BepInEx/config/NO-Pings-colours.json`, the wingman default under every theme without its own (0.9.0) |
+| 92 | Commander colours | The client paints the commander's markers with the slot of their kind; the server keeps sending its colour hint (`ServerViews.ServerColour`, PingApi) (Seb, 2026-12-20; 0.9.0) |
+| 93 | Applying colours | On Save, as the game's own colours (no live preview); one place hands the colours out, markers rebuild, map icons and HUD markers repaint (0.9.0) |
+| 94 | Colour menu dump | `BepInEx/NO-Pings-colours.txt`, the first time the menu builds its rows in a game start, behind `Debug.PanelDump` (0.9.0) |

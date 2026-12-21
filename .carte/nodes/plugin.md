@@ -5,16 +5,16 @@ summary: "BepInEx entry point: config (bindings, the one ping lifetime, display,
 anchors:
   - path: src/Plugin.cs
     symbol: Plugin
-    lines: [16, 280]
-    hash: sha256:e937c273d74f8e18
+    lines: [16, 281]
+    hash: sha256:e1627d6f88bf4edc
     quote: "public class Plugin : BaseUnityPlugin"
   - path: src/Game/Drivers.cs
     symbol: EarlyDriver
-    lines: [10, 39]
-    hash: sha256:0b25e5d53cac7b7c
+    lines: [10, 40]
+    hash: sha256:f6c95a50b2aa1786
     quote: "internal sealed class EarlyDriver : MonoBehaviour"
 tags: [entry]
-updated: 2026-12-21T00:54:45Z
+updated: 2026-12-21T01:10:27Z
 author: claude
 ---
 
@@ -60,3 +60,6 @@ Running input early lets a binding own a press before the game's scripts read th
 
 ## 0.8.0
 ConfigVersion 6: the arrival radius moves onto 1, 3, 5, 8 nm. The config's change hooks refresh PNG and WING.
+
+## 0.9.0
+`Display.WingmanColour` is read once, moved by `ColourStore.MigrateWingman` and removed.

@@ -100,6 +100,14 @@ namespace NOPings.Game
                         return;
                     }
                     if (!Marked(__instance)) return;
+                    // Phase 5: the "NO-Pings Map Icon Outdated" colour once set, else derived from the icon's own hostile colour.
+                    string own = Core.PingColours.Current.OutdatedOverride;
+                    if (own != null)
+                    {
+                        Color o = ColourStore.ToColor(own);
+                        __result = new Color(o.r, o.g, o.b, __result.a);
+                        return;
+                    }
                     (double r, double g, double b) = Core.StaleFade.Outdated((__result.r, __result.g, __result.b));
                     __result = new Color((float)r, (float)g, (float)b, __result.a);
                 }

@@ -5,16 +5,16 @@ summary: "Phase 11 look rules: friend or foe by the viewer's side, the label lay
 anchors:
   - path: src/Core/PingStyle.cs
     symbol: PingStyle
-    lines: [34, 105]
-    hash: sha256:60586ed799154c99
+    lines: [34, 106]
+    hash: sha256:171ff1ed2730d23c
     quote: public static class PingStyle
   - path: src/Core/PingStyle.cs
     symbol: PingVisibility
-    lines: [119, 154]
+    lines: [120, 155]
     hash: sha256:9d4fda87fb2b94a0
     quote: public sealed class PingVisibility
 tags: [core, phase-11]
-updated: 2026-12-21T00:54:44Z
+updated: 2026-12-21T01:10:26Z
 author: claude
 ---
 
@@ -23,3 +23,6 @@ author: claude
 - `Layout(kind, side, sender, code, range)`: ground = name above, ring; unit = code above (`UnitCode`: code, name, "UNIT"), the unit's icon, 1.5 times, frame; unknown = the diamond with the sender's name; the range below.
 - Frames `EnemyFrame` `#FF7A00`, `FriendlyFrame` `#2F5BFF` (ΔE checked in the tests; future phase 5 slots); `LabelInSenderColour` is the one switch for the label colour.
 - `PingVisibility`: `Click` gives RemoveOwn, Hide or Show; the hidden set by (sender, id), pruned with the book; also the WP list's checkmark rule (`WaypointEdit.Check`).
+
+## 0.9.0
+`FrameOf` reads the frames from `PingColours.Current`; `EnemyFrame`/`FriendlyFrame` are the slots' defaults.

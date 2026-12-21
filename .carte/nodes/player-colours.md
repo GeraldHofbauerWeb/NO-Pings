@@ -10,11 +10,11 @@ anchors:
     quote: public static class PlayerColours
   - path: src/Core/PlayerColours.cs
     symbol: PlayerColourBook
-    lines: [67, 121]
-    hash: sha256:7fda9c139bea5cf9
+    lines: [67, 122]
+    hash: sha256:36f5aa91d6bf4e70
     quote: public sealed class PlayerColourBook
 tags: [core]
-updated: 2026-12-20T02:46:47Z
+updated: 2026-12-21T01:10:26Z
 author: claude
 ---
 
@@ -25,3 +25,6 @@ author: claude
 
 ## Why
 Gerry (2026-12-20): pings and waypoints in the colour of their player, readable everywhere; a random hue per Steam ID was not; the kind is the shape.
+
+## 0.9.0 (phase 5)
+`PlayerColourBook.Of` and `Next` give the active theme's colours (`PingColours.Current.Player`); the palette array stays the default and the stored picks stay palette indexes.

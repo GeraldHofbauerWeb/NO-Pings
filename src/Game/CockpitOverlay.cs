@@ -113,10 +113,10 @@ namespace NOPings.Game
                     builtRevision = -1;
                 }
             }
-            if (builtColours != Wingmen.Colours.Revision)
+            if (builtColours != ColourStore.Signature)
             {
-                // A player colour was changed on the WP tab: every marker again.
-                builtColours = Wingmen.Colours.Revision;
+                // A player colour was picked on WING, or the colour menu changed one: every marker again.
+                builtColours = ColourStore.Signature;
                 foreach (Marker old in markers.Values) Object.Destroy(old.Go);
                 markers.Clear();
                 builtRevision = -1;
@@ -377,7 +377,7 @@ namespace NOPings.Game
             group.interactable = false;
             bool waypoint = p.Category == PingCategory.Waypoint;
             // The player's colour (0.3.6) for the labels and the arrow.
-            Color color = Wingmen.ColourOf(p.Sender);
+            Color color = Wingmen.ColourOf(p);
             PingMark mark = waypoint ? default : PingMarks.Of(p, PingMarks.SenderName(p), "", listStyle: false, hud: true);
             if (!waypoint) color = mark.LabelColour;
             // A waypoint has the game's waypoint sprite; a ping its mark (phase 11: the ring, or the unit's HUD icon).

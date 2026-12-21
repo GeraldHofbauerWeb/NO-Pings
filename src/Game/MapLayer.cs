@@ -102,10 +102,10 @@ namespace NOPings.Game
             if (root == null || boundMap != map || root.transform.parent != map.iconLayer.transform) Bind(map);
             if (!root.activeSelf) root.SetActive(true);
             bool template = WaypointMap.LabelTemplate != null;
-            if (builtColours != Wingmen.Colours.Revision || builtWithTemplate != template)
+            if (builtColours != ColourStore.Signature || builtWithTemplate != template)
             {
-                // A colour was changed, or the waypoint label's look is known now: every marker again.
-                builtColours = Wingmen.Colours.Revision;
+                // A colour was changed (a player's pick, the colour menu), or the waypoint label's look is known now.
+                builtColours = ColourStore.Signature;
                 builtWithTemplate = template;
                 ClearMarkers();
             }
@@ -278,7 +278,7 @@ namespace NOPings.Game
             group.interactable = false;
             PingMark mark = PingMarks.Of(p, PingMarks.SenderName(p), "", listStyle: false);
             Color colour = mark.LabelColour;
-            var m = new Marker { Ping = p, Go = go, Rect = rect, Group = group, Colour = Wingmen.ColourOf(p.Sender), Kind = mark.Layout.Kind };
+            var m = new Marker { Ping = p, Go = go, Rect = rect, Group = group, Colour = Wingmen.ColourOf(p), Kind = mark.Layout.Kind };
             if (mark.Frame.HasValue)
             {
                 // A unit ping: the unit's NATO icon (shown only while the map draws none of its own), the thick frame.

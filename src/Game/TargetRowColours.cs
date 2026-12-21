@@ -61,6 +61,13 @@ namespace NOPings.Game
             {
                 Color hostileTheme = ThemeManager.Active != null && ThemeManager.Active.ColorTheme != null ? ThemeManager.Active.ColorTheme.MapIconHostile : name.color;
                 (double r, double g, double b) = Core.StaleFade.Outdated((hostileTheme.r, hostileTheme.g, hostileTheme.b));
+                // Phase 5: the "NO-Pings Map Icon Outdated" colour once set.
+                string own = Core.PingColours.Current.OutdatedOverride;
+                if (own != null)
+                {
+                    Color o = ColourStore.ToColor(own);
+                    (r, g, b) = (o.r, o.g, o.b);
+                }
                 var tint = new Color((float)r, (float)g, (float)b, name.color.a);
                 // The game's colours before tinting (or the ones it set again meanwhile: new unit, theme change).
                 if (!row.Tinted || name.color != row.Tint) row.Name = name.color;

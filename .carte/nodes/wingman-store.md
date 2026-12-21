@@ -15,11 +15,11 @@ anchors:
     quote: public static class ShareRules
   - path: src/Game/Wingmen.cs
     symbol: Wingmen
-    lines: [16, 207]
-    hash: sha256:af712e3a501616d4
+    lines: [17, 214]
+    hash: sha256:94646656735ffa45
     quote: internal static class Wingmen
 tags: [client, core]
-updated: 2026-12-21T00:33:01Z
+updated: 2026-12-21T01:10:34Z
 author: claude
 ---
 
@@ -38,3 +38,6 @@ Gerry (2026-12-19/20): mutual, several, between rounds and independent of the se
 
 ## 0.7.0
 `ShareRules.RejectRadius`: a radius line is taken only from a wingman and only for one of his waypoints in the book (null when taken, else why not).
+
+## 0.9.0
+`Wingmen.ColourOf(id)` reads the active theme's palette (`ColourStore.ToColor`); `ColourOf(Ping)` gives a commander marker its kind's colour (phase 5, one slot per type).

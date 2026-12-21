@@ -16,7 +16,7 @@ anchors:
   - path: tests/RouteTests.cs
   - path: tests/ServerTests.cs
 tags: [test]
-updated: 2026-12-21T00:54:45Z
+updated: 2026-12-21T01:10:27Z
 author: claude
 ---
 
@@ -31,3 +31,6 @@ Run with `scripts/build.sh` (through lowcpu). They need no game files, so CI can
 
 ## 0.8.0
 516 tests: `LookPhase11Tests.cs` (unit ping kinds, friend or foe, layouts, code fallback, frame colours in Lab, hide vs remove, NEXT, height text), the button plan, the new radius set and migration, the WP checkmark and NEXT owner.
+
+## 0.9.0
+549 tests: `ColourTests.cs` (slots, names, defaults, commander by source, the derived outdated default, JSON round trip, broken files, hex parsing, file naming, JSON-only writing, the wingman migration and install defaults).

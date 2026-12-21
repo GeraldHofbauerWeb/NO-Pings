@@ -31,7 +31,7 @@ namespace NOPings.Game
         /// <param name="listStyle">The TGT row's icon choice (an aircraft's map icon); the HUD takes the side's icon.</param>
         internal static PingMark Of(Ping p, string senderName, string range, bool listStyle, bool hud = false)
         {
-            Color sender = Wingmen.ColourOf(p.Sender);
+            Color sender = Wingmen.ColourOf(p);
             Unit unit = p.Kind == PingKind.Target ? PingPositions.UnitOf(p) : null;
             UnitDefinition definition = unit != null ? unit.definition : null;
             FactionHQ local = GameContext.LocalHQ;

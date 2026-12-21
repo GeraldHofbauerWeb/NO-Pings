@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace NOPings.Core
+{
+    /// <summary>How a slot's default comes about: a fixed colour, or derived from the active theme.</summary>
+    public enum ColourDefault
+    {
+        Fixed,
+        /// <summary>The theme's Map Icon Hostile mixed half with light grey (<see cref="StaleFade.Outdated"/>).</summary>
+        OutdatedFromHostile,
+    }
+
+    /// <summary>One NO-Pings colour in the game's colour menu (phase 5, Seb 2026-12-20).</summary>
+    public sealed class ColourSlot
+    {
+        public string Id;
+        /// <summary>The row's name, in the game's style ("Map Icon Hostile" there).</summary>
+        public string Name;
+        /// <summary>The one-line tooltip, in the game's style ("Color of hostile unit icons on the map." there).</summary>
+        public string Tooltip;
+        /// <summary>"#RRGGBB" for a fixed default; unused for a derived one.</summary>
+        public string Default;
+        public ColourDefault Kind;
+    }
+
+    /// <summary>
+    /// The NO-Pings colour slots (phase 5, Seb 2026-12-20/21): the eight player colours, the wingman's aircraft, outdated
+    /// contacts, the two unit ping frames (phase 11) and the commander's three marker types. The defaults are today's
+    /// colours; the outdated one is derived from the active theme's hostile colour until the player sets it.
+    /// </summary>
+    public static class ColourSlots
+    {
+        public const string Wingman = "wingman", Outdated = "outdated", EnemyFrame = "enemyFrame", FriendlyFrame = "friendlyFrame",
+            CommanderMission = "commanderMission", CommanderRequest = "commanderRequest", CommanderObjective = "commanderObjective";
+
+        public static string Player(int index) => "player" + (index + 1).ToString(CultureInfo.InvariantCulture);
+
+        public static readonly IReadOnlyList<ColourSlot> All = Build();
+
+        private static List<ColourSlot> Build()
+        {
+            var list = new List<ColourSlot>();
+            for (int i = 0; i < PlayerColours.Palette.Length; i++)
+                list.Add(new ColourSlot
+                {
+                    Id = Player(i),
+                    Name = "NO-Pings Player " + (i + 1).ToString(CultureInfo.InvariantCulture),
+                    Tooltip = "Color of a player's pings, waypoints and labels (palette slot " + (i + 1).ToString(CultureInfo.InvariantCulture) + ").",
+                    Default = PlayerColours.Palette[i],
+                });
+            list.Add(new ColourSlot
+            {
+                Id = Wingman, Name = "NO-Pings Map Icon Wingman", Default = Core.WingmanColour.Default,
+                Tooltip = "Color of your wingmen's aircraft on the map and the HUD.",
+            });
+            list.Add(new ColourSlot
+            {
+                Id = Outdated, Name = "NO-Pings Map Icon Outdated", Kind = ColourDefault.OutdatedFromHostile,
+                Tooltip = "Color of enemy contacts whose position is no longer accurate.\n\n<i>(Follows Map Icon Hostile until changed.)</i>",
+            });
+            list.Add(new ColourSlot
+            {
+                Id = EnemyFrame, Name = "NO-Pings Enemy Unit Ping", Default = PingStyle.EnemyFrame,
+                Tooltip = "Color of the frame around a pinged enemy unit on the HUD and the map.",
+            });
+            list.Add(new ColourSlot
+            {
+                Id = FriendlyFrame, Name = "NO-Pings Friendly Unit Ping", Default = PingStyle.FriendlyFrame,
+                Tooltip = "Color of the frame around a pinged friendly unit on the HUD and the map.",
+            });
+            list.Add(new ColourSlot
+            {
+                Id = CommanderMission, Name = "NO-Pings Commander Mission Target", Default = PingColours.CommanderDefault,
+                Tooltip = "Color of the commander's mission target markers.",
+            });
+            list.Add(new ColourSlot
+            {
+                Id = CommanderRequest, Name = "NO-Pings Commander Accepted Request", Default = PingColours.CommanderDefault,
+                Tooltip = "Color of the commander's markers for accepted requests.",
+            });
+            list.Add(new ColourSlot
+            {
+                Id = CommanderObjective, Name = "NO-Pings Commander Objective", Default = PingColours.CommanderDefault,
+                Tooltip = "Color of the commander's objective markers.",
+            });
+            return list;
+        }
+
+        public static ColourSlot Get(string id) => All.FirstOrDefault(s => s.Id == id);
+
+        /// <summary>The commander slot of a server marker's source; null for a player's.</summary>
+        public static string CommanderOf(PingSource source) =>
+            source == PingSource.MissionTarget ? CommanderMission : source == PingSource.AcceptedRequest ? CommanderRequest
+            : source == PingSource.Objective ? CommanderObjective : null;
+    }
+
+    /// <summary>
+    /// The NO-Pings colours of one theme group: what the player set (stored), over the install-wide defaults (a colour
+    /// moved from an older config), over the slots' own defaults. Only values that differ from the default are stored, so
+    /// a derived default keeps following the theme. Opaque "#RRGGBB" only, as the game's colour picker.
+    /// </summary>
+    public sealed class PingColourSet
+    {
+        private readonly Dictionary<string, string> values = new Dictionary<string, string>();
+
+        /// <summary>Install-wide defaults over the slots' own (shared by every set; the migrated wingman colour).</summary>
+        public Dictionary<string, string> InstallDefaults { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>The active theme's Map Icon Hostile, for the derived outdated default.</summary>
+        public string ThemeHostile { get; set; } = "#FF140A";
+
+        public int Revision { get; private set; }
+
+        public IReadOnlyDictionary<string, string> Stored => values;
+
+        public string DefaultOf(string id)
+        {
+            ColourSlot slot = ColourSlots.Get(id);
+            if (slot == null) return null;
+            if (slot.Kind == ColourDefault.OutdatedFromHostile) return PingColours.OutdatedOf(ThemeHostile);
+            return InstallDefaults != null && InstallDefaults.TryGetValue(id, out string d) && PingColours.TryHex(d, out string hex) ? hex : slot.Default;
+        }
+
+        public bool IsSet(string id) => values.ContainsKey(id);
+
+        /// <summary>The colour of a slot: the stored one, else its default.</summary>
+        public string Get(string id) => values.TryGetValue(id, out string v) ? v : DefaultOf(id);
+
+        /// <summary>Sets a slot; a value equal to the default is not stored (a derived default goes on following the theme).</summary>
+        public void Set(string id, string hex)
+        {
+            if (ColourSlots.Get(id) == null || !PingColours.TryHex(hex, out string clean)) return;
+            string was = Get(id);
+            if (clean == DefaultOf(id)) values.Remove(id);
+            else values[id] = clean;
+            if (Get(id) != was) Revision++;
+        }
+
+        public void Reset(string id)
+        {
+            if (values.Remove(id)) Revision++;
+        }
+
+        public string Player(int index) => Get(ColourSlots.Player(((index % PlayerColours.Palette.Length) + PlayerColours.Palette.Length) % PlayerColours.Palette.Length));
+        public string WingmanColour => Get(ColourSlots.Wingman);
+        /// <summary>The player's own outdated colour, or null while it follows the theme (each icon derives it from its hostile colour).</summary>
+        public string OutdatedOverride => values.TryGetValue(ColourSlots.Outdated, out string v) ? v : null;
+        public string EnemyFrame => Get(ColourSlots.EnemyFrame);
+        public string FriendlyFrame => Get(ColourSlots.FriendlyFrame);
+
+        /// <summary>A server marker's colour by its source; the mission target slot for an unknown one.</summary>
+        public string Commander(PingSource source) => Get(ColourSlots.CommanderOf(source) ?? ColourSlots.CommanderMission);
+
+        public string ToJson() => PingColours.ToJson(values);
+
+        /// <summary>Takes the stored values of a file; unknown slots and broken colours are skipped. Returns how many were taken.</summary>
+        public int Load(string json, out List<string> skipped)
+        {
+            values.Clear();
+            int taken = 0;
+            skipped = new List<string>();
+            foreach (KeyValuePair<string, string> kv in PingColours.ParsePairs(json))
+            {
+                if (ColourSlots.Get(kv.Key) == null || !PingColours.TryHex(kv.Value, out string hex))
+                {
+                    skipped.Add(kv.Key);
+                    continue;
+                }
+                if (hex == DefaultOf(kv.Key)) continue;
+                values[kv.Key] = hex;
+                taken++;
+            }
+            Revision++;
+            return taken;
+        }
+
+        public void Clear()
+        {
+            if (values.Count == 0) return;
+            values.Clear();
+            Revision++;
+        }
+    }
+
+    /// <summary>The colour file of a theme group and the active set.</summary>
+    public static class PingColours
+    {
+        public const string CommanderDefault = "#00FF00";
+        /// <summary>The file next to the game's COLOR.json, HUD.json, TAC.json and MENU.json.</summary>
+        public const string FileName = "NOPINGS.json";
+        /// <summary>The install-wide defaults (BepInEx/config), the wingman colour moved from Display.WingmanColour.</summary>
+        public const string InstallFileName = "NO-Pings-colours.json";
+        public const int Version = 1;
+
+        /// <summary>The set of the active theme group; the game side loads it on a theme switch.</summary>
+        public static PingColourSet Current { get; set; } = new PingColourSet();
+
+        /// <summary>
+        /// The game's theme folder: persistentDataPath + "/themes/" + the theme group's name (not its id; ColorTheme.SaveToJson,
+        /// 0.35 IL). Rename moves and Delete removes that folder, so the file goes with the theme by itself.
+        /// </summary>
+        public static string FilePath(string persistentDataPath, string themeName) =>
+            persistentDataPath + "/themes/" + themeName + "/" + FileName;
+
+        /// <summary>
+        /// Only a theme the game stores as JSON (ThemeGroup.Origin JSON) gets a file; a built-in one (vanilla, premade, Origin
+        /// Scriptable_Object) cannot be saved, renamed or deleted in the game either (AccessibilityMenu.RefreshButtons).
+        /// </summary>
+        public static bool Writes(bool themeIsJson) => themeIsJson;
+
+        public static string OutdatedOf(string hostileHex)
+        {
+            if (!PlayerColours.TryParse(Clean(hostileHex), out (byte r, byte g, byte b) h)) h = (0xFF, 0x14, 0x0A);
+            (double r, double g, double b) o = StaleFade.Outdated((h.r / 255.0, h.g / 255.0, h.b / 255.0));
+            return PlayerColours.Hex(Byte(o.r), Byte(o.g), Byte(o.b));
+        }
+
+        private static byte Byte(double v) => (byte)Math.Max(0, Math.Min(255, Math.Round(v * 255)));
+
+        private static string Clean(string hex) => hex?.Trim().ToUpperInvariant();
+
+        /// <summary>"#RRGGBB" (any case, spaces around, also without the '#'); anything else fails.</summary>
+        public static bool TryHex(string text, out string hex)
+        {
+            hex = null;
+            string t = Clean(text);
+            if (string.IsNullOrEmpty(t)) return false;
+            if (t[0] != '#') t = "#" + t;
+            if (!PlayerColours.TryParse(t, out (byte r, byte g, byte b) c)) return false;
+            hex = PlayerColours.Hex(c.r, c.g, c.b);
+            return true;
+        }
+
+        /// <summary>
+        /// The colour a Display.WingmanColour of 0.5-0.8 moves to (the install-wide wingman default), or null when it is the
+        /// default or no colour.
+        /// </summary>
+        public static string MigrateWingman(string configValue) =>
+            TryHex(configValue, out string hex) && hex != Core.WingmanColour.Default ? hex : null;
+
+        public static string ToJson(IReadOnlyDictionary<string, string> values)
+        {
+            var sb = new StringBuilder();
+            sb.Append("{\n  \"version\": ").Append(Version.ToString(CultureInfo.InvariantCulture)).Append(",\n  \"colours\": {");
+            bool first = true;
+            foreach (ColourSlot slot in ColourSlots.All)
+            {
+                if (values == null || !values.TryGetValue(slot.Id, out string v)) continue;
+                sb.Append(first ? "\n" : ",\n").Append("    \"").Append(slot.Id).Append("\": \"").Append(v).Append('"');
+                first = false;
+            }
+            sb.Append(first ? "}\n}\n" : "\n  }\n}\n");
+            return sb.ToString();
+        }
+
+        private static readonly Regex Pair = new Regex("\"([A-Za-z0-9_]+)\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.CultureInvariant);
+
+        /// <summary>Every "key": "text" pair of a file, tolerant of whatever else is in it; nothing for an empty or broken file.</summary>
+        public static List<KeyValuePair<string, string>> ParsePairs(string json)
+        {
+            var pairs = new List<KeyValuePair<string, string>>();
+            if (string.IsNullOrEmpty(json) || json.Length > 64 * 1024) return pairs;
+            foreach (Match m in Pair.Matches(json)) pairs.Add(new KeyValuePair<string, string>(m.Groups[1].Value, m.Groups[2].Value));
+            return pairs;
+        }
+    }
+}

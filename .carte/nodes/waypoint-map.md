@@ -5,11 +5,11 @@ summary: "Draws the waypoints on the maximized map with the game's own pieces: c
 anchors:
   - path: src/Game/WaypointMap.cs
     symbol: WaypointMap
-    lines: [30, 357]
-    hash: sha256:85766c2b7d974b42
+    lines: [30, 378]
+    hash: sha256:f4653f63469256a6
     quote: internal static class WaypointMap
 tags: [client]
-updated: 2026-12-21T14:52:29Z
+updated: 2026-12-21T15:26:30Z
 author: claude
 ---
 
@@ -29,3 +29,6 @@ Gerry and Seb (2026-12-20): reuse the vanilla waypoint system, client-side only.
 
 ## 0.14.0
 The route lines are drawn in placement order (creation time), as `RouteState.Ordered`.
+
+## 0.14.1 (phase 19)
+The label is a lock-box name copy (`PingBoxes.MakeTexts`, waypoint kind) placed like the lock box: the title only, " (done)", bold when current; the old objective-name label as the fallback.

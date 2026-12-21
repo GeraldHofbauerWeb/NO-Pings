@@ -15,21 +15,21 @@ anchors:
     quote: public static class PingLines
   - path: src/Core/HudLook.cs
     symbol: PingRange
-    lines: [113, 123]
-    hash: sha256:4cd21ba6dcac9e22
+    lines: [113, 121]
+    hash: sha256:bf354a3dbc7c8e49
     quote: public static class PingRange
   - path: src/Core/HudLook.cs
     symbol: LabelSpread
-    lines: [144, 164]
+    lines: [142, 162]
     hash: sha256:530aa08b1cdb1181
     quote: public static class LabelSpread
   - path: src/Core/HudLook.cs
     symbol: ColourDistance
-    lines: [182, 242]
+    lines: [180, 240]
     hash: sha256:4411ea24402add79
     quote: public static class ColourDistance
 tags: [core, phase-14, phase-17]
-updated: 2026-12-21T14:52:29Z
+updated: 2026-12-21T15:26:30Z
 author: claude
 ---
 
@@ -42,3 +42,6 @@ author: claude
 
 ## 0.14.0 (phase 18)
 `PingLines.TopLine(kind)` (no lock argument) and `LockedHudText(top, hasPlayer)`: the top line alone, the other lines blank, for a locked pinged unit; `LockedTopLine.Alpha(texts, masked)` for the map; `PanelLabels` (full-name buttons).
+
+## 0.14.1 (phase 19)
+`GameHide` and `PingVisibilityRules` (the game's hiding reasons per HUD and the map, forced while a shown unit ping lasts, restore at its end, our icon where the game draws none).

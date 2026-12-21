@@ -187,6 +187,7 @@ namespace NOPings.Game
                 }
                 GlobalPosition world = PingPositions.World(p);
                 Vector3 local = world.ToLocalPosition();
+                bool gameMarker = m.LockLabel && PingLocks.TryMarkerScreen(PingPositions.UnitOf(p), out _);
                 m.Rect.localScale = Vector3.one * scale;
                 m.Shape.rectTransform.localScale = Vector3.one * iconFactor;
                 if (Mathf.Abs(m.Label.fontSize - fontSize) > 0.05f) SizeLabel(m, fontSize, scale);
@@ -195,7 +196,8 @@ namespace NOPings.Game
                 {
                     m.Rect.anchoredPosition = at;
                     offScreen = off;
-                    m.Shape.enabled = !off && !m.LockLabel;
+                    // Phase 19: never our label without its icon: where the game draws no marker for a known unit, ours.
+                    m.Shape.enabled = !off && (!m.LockLabel || !gameMarker);
                     m.Arrow.enabled = off;
                     if (off)
                     {
@@ -210,7 +212,7 @@ namespace NOPings.Game
                     EdgePin pin = ScreenEdge.Pin(screen.x, screen.y, screen.z, Screen.width, Screen.height, EdgeMargin * scale);
                     m.Rect.anchoredPosition = new Vector2((float)pin.X, (float)pin.Y);
                     offScreen = !pin.OnScreen;
-                    m.Shape.enabled = !m.LockLabel;
+                    m.Shape.enabled = !m.LockLabel || (pin.OnScreen && !gameMarker);
                     m.Arrow.enabled = !pin.OnScreen;
                     m.Arrow.rectTransform.localScale = Vector3.one * iconFactor;
                     if (!pin.OnScreen) m.Arrow.rectTransform.localEulerAngles = new Vector3(0, 0, (float)pin.Angle);
@@ -526,7 +528,8 @@ namespace NOPings.Game
             }
             Image shape = Ui.Image(go.transform, "Shape", shapeSprite, new Vector2(iconSize, iconSize));
             shape.preserveAspect = true;
-            Color iconColour = waypoint ? color : mark.IconColour;
+            // A known unit's stand-in icon (phase 19, only while the game draws no marker for it) in the ping colour.
+            Color iconColour = waypoint || lockLabel ? color : mark.IconColour;
             shape.color = iconColour;
             // Phase 12 (Seb): no frame on the HUD (it drew a black box); the map keeps it.
             Image frame = null;

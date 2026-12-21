@@ -64,6 +64,8 @@ namespace NOPings.Game
             public bool Friendly;
             /// <summary>Phase 16: a unit ping's copy of the game's lock box (PingBoxes), or null (the 0.11 frame then).</summary>
             public PingBoxes.Box Box;
+            /// <summary>Phase 19: a ground ping's texts as copies of the lock box's name and range (PingBoxes.MakeTexts).</summary>
+            public PingBoxes.Box Texts;
             public string Code;
             public bool LockBox, BoxMasked;
             public CanvasGroup Group;
@@ -145,7 +147,15 @@ namespace NOPings.Game
                 Ping p = m.Ping;
                 bool visible = PingService.Drawn(p);
                 if (m.Go.activeSelf != visible) m.Go.SetActive(visible);
-                if (!visible) continue;
+                if (m.Box != null && m.Box.Go == null) m.Box = null;
+                if (m.Texts != null && m.Texts.Go == null) m.Texts = null;
+                if (!visible)
+                {
+                    // Unticked in the PNG list: its lock-box copies (in the info layer) go too.
+                    if (m.Box != null && m.Box.Go.activeSelf) m.Box.Go.SetActive(false);
+                    if (m.Texts != null && m.Texts.Go.activeSelf) m.Texts.Go.SetActive(false);
+                    continue;
+                }
                 if (Time.unscaledTime >= m.NextLook)
                 {
                     // The unit may become known (or its side change) after the marker was made: then a new marker.
@@ -242,6 +252,28 @@ namespace NOPings.Game
                 else m.Shape.rectTransform.localScale = Vector3.one * (float)PingLook.Pulse(age);
                 if (m.Shape.enabled) m.Shape.color = WithAlpha(m.Shape.color, alpha);
                 if (m.Centre != null) m.Centre.color = new Color(m.Colour.r, m.Colour.g, m.Colour.b, alpha);
+                if (m.Frame == null && m.Texts == null && PingBoxes.Ready(map))
+                    m.Texts = PingBoxes.MakeTexts(map, "NO-Pings texts " + p.Sender + "/" + p.Id, MapTextKind.GroundPing);
+                if (m.Texts != null)
+                {
+                    // Phase 19 (Seb: one text style): the sender and the range as the lock box's name and range texts, at
+                    // their offsets from the centre, scaled like the lock box; no labels on the minimap.
+                    if (m.Top.enabled) m.Top.enabled = false;
+                    if (m.Bottom.enabled) m.Bottom.enabled = false;
+                    if (m.Texts.Go.activeSelf != maximized) m.Texts.Go.SetActive(maximized);
+                    if (!maximized) continue;
+                    PingBoxes.Place(m.Texts, null, at, map, true);
+                    if (m.Texts.Name.text != (m.Code ?? "")) m.Texts.Name.text = m.Code ?? "";
+                    if (!m.Texts.Name.enabled) m.Texts.Name.enabled = true;
+                    m.Texts.Name.color = WithAlpha(m.LabelColour, labelAlpha);
+                    float? groundMetres = GameRange.Metres(p);
+                    string groundRange = groundMetres.HasValue ? TabUi.DistanceText(groundMetres.Value) : "";
+                    if (m.Texts.Range.text != groundRange) m.Texts.Range.text = groundRange;
+                    if (m.Texts.Range.enabled != (groundRange.Length > 0)) m.Texts.Range.enabled = groundRange.Length > 0;
+                    m.Texts.Range.color = WithAlpha(m.LabelColour, labelAlpha);
+                    boxed.Add((m, m.Rect.position));
+                    continue;
+                }
                 if (m.Top.enabled != maximized) m.Top.enabled = maximized;
                 if (m.Bottom.enabled != maximized) m.Bottom.enabled = maximized;
                 if (!maximized) continue;
@@ -294,15 +326,16 @@ namespace NOPings.Game
                 bool mask = masked[i];
                 m.BoxMasked = mask;
                 float strength = (float)MapBoxRules.Alpha(mask);
-                if (m.Box != null)
+                PingBoxes.Box texts = m.Box ?? m.Texts;
+                if (texts != null)
                 {
-                    Color c = m.Box.Square.color;
-                    m.Box.Square.color = new Color(c.r, c.g, c.b, c.a * strength);
-                    Color n = m.Box.Name.color;
-                    m.Box.Name.color = new Color(n.r, n.g, n.b, n.a * strength);
-                    Color tl = m.Box.Top.color;
-                    m.Box.Top.color = new Color(tl.r, tl.g, tl.b, tl.a * strength);
-                    if (mask && m.Box.Range.enabled) m.Box.Range.enabled = false;
+                    Color c = texts.Square.color;
+                    texts.Square.color = new Color(c.r, c.g, c.b, c.a * strength);
+                    Color n = texts.Name.color;
+                    texts.Name.color = new Color(n.r, n.g, n.b, n.a * strength);
+                    Color tl = texts.Top.color;
+                    texts.Top.color = new Color(tl.r, tl.g, tl.b, tl.a * strength);
+                    if (mask && texts.Range.enabled) texts.Range.enabled = false;
                 }
                 else
                 {
@@ -335,6 +368,7 @@ namespace NOPings.Game
             if (m == null) return;
             if (m.Go != null) Object.Destroy(m.Go);
             if (m.Box != null && m.Box.Go != null) Object.Destroy(m.Box.Go);
+            if (m.Texts != null && m.Texts.Go != null) Object.Destroy(m.Texts.Go);
         }
 
         private static void ClearMarkers()
@@ -346,6 +380,8 @@ namespace NOPings.Game
 
         private static void Bind(DynamicMap map)
         {
+            // The lock-box copies live in the info layer, outside root (phase 16/19): they go with their markers.
+            foreach (Marker m in markers.Values) Destroy(m);
             if (root != null) Object.Destroy(root);
             markers.Clear();
             boundMap = map;

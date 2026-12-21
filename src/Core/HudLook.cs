@@ -118,8 +118,6 @@ namespace NOPings.Core
         /// <summary>The HUD label's range: none while outdated (the line stays, empty).</summary>
         public static string Hud(bool accurate, string reading) => accurate && !string.IsNullOrEmpty(reading) ? reading : null;
 
-        /// <summary>The PNG row's range column: "-" while outdated (Seb).</summary>
-        public static string List(bool accurate, string reading) => accurate ? reading ?? "" : "-";
     }
 
     /// <summary>A label's place on screen and how new its ping is.</summary>
@@ -239,5 +237,51 @@ namespace NOPings.Core
             double dl = dLp / sl, dc = dCp / sc, dh = dHp / sh;
             return Math.Sqrt(dl * dl + dc * dc + dh * dh + rt * dc * dh);
         }
+    }
+}
+
+namespace NOPings.Core
+{
+    /// <summary>Why the game hides a unit's icon (0.35 IL).</summary>
+    public enum GameHide
+    {
+        None,
+        /// <summary>Legacy HUD (HUDUnitMarker.UpdateHidden) and physical HUD: the own gear is down, the unit no aircraft.</summary>
+        GearDown,
+        /// <summary>Physical HUD: CombatHUD.landingMode, the unit no aircraft.</summary>
+        LandingMode,
+        /// <summary>Both HUDs and the map: a downed pilot while MapOptions.showPilotIcons is off.</summary>
+        PilotIconsOff,
+    }
+
+    /// <summary>
+    /// Phase 19 (Seb, 2026-12-21): a pinged unit is always fully visible while its ping lasts and is shown here (not
+    /// unticked in the PNG list), whatever hides it in the game; when the ping ends or is unticked the game's rules apply
+    /// again at once. Ground pings and units this side does not know are not affected; the lock keeps the game's look.
+    /// </summary>
+    public static class PingVisibilityRules
+    {
+        /// <summary>The game's reason to hide a unit's icon on the HUD (legacy: gear only; physical: gear or landing mode).</summary>
+        public static GameHide HudReason(bool gearDown, bool landingMode, bool isAircraft, bool isPilot, bool pilotIconsOn)
+        {
+            if ((gearDown || landingMode) && !isAircraft) return gearDown ? GameHide.GearDown : GameHide.LandingMode;
+            if (isPilot && !pilotIconsOn) return GameHide.PilotIconsOff;
+            return GameHide.None;
+        }
+
+        /// <summary>The map's only reason (UnitMapIcon.UpdateIcon / SetIcon, MapOptions.ToggleShowPilotIcons).</summary>
+        public static GameHide MapReason(bool isPilot, bool pilotIconsOn) => isPilot && !pilotIconsOn ? GameHide.PilotIconsOff : GameHide.None;
+
+        /// <summary>A unit ping forces its unit visible: active, not unticked here, the unit known to this side.</summary>
+        public static bool Forced(bool pingActive, bool unticked, bool unitKnown) => pingActive && !unticked && unitKnown;
+
+        /// <summary>Whether the icon stays hidden: the game hides it and no ping forces it.</summary>
+        public static bool Hidden(GameHide reason, bool forced) => reason != GameHide.None && !forced;
+
+        /// <summary>A unit forced before and not any more: the game's own rule must run again now.</summary>
+        public static bool Restore(bool wasForced, bool forcedNow) => wasForced && !forcedNow;
+
+        /// <summary>Never a label without its icon: our label shows only where the unit's icon is drawn (else our own icon).</summary>
+        public static bool LabelNeedsOwnIcon(bool gameIconDrawn) => !gameIconDrawn;
     }
 }

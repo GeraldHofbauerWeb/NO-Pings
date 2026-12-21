@@ -6,6 +6,39 @@ namespace NOPings.Core
     // Phase 16 (Seb, 2026-12-21): a unit ping on the map is a copy of the game's lock box (TargetMarker), so nothing
     // conflicts when the player locks the pinged contact; crowded boxes are masked by the game's own rule.
 
+    /// <summary>Which map texts a kind of mark shows (phase 19, Seb: one text style on the map, the lock box's).</summary>
+    public enum MapTextKind
+    {
+        /// <summary>A unit ping's box: the square, the top line, the name and the range.</summary>
+        UnitBox,
+        /// <summary>A ground ping: the sender above (as infoName), its range below (as infoRange); no square.</summary>
+        GroundPing,
+        /// <summary>A waypoint: its title above (as infoName) only.</summary>
+        Waypoint,
+    }
+
+    /// <summary>
+    /// Phase 19: every NO-Pings text on the maximized map is a copy of the game's lock box texts (`infoName` above the
+    /// centre, `infoRange` below, at their offsets from the lock square's centre), scaled like `TargetMarker.Update`, so
+    /// names and ranges look and line up alike at every zoom. Without the lock box prefab the old labels stay.
+    /// </summary>
+    public static class MapTextSpec
+    {
+        public static bool Square(MapTextKind kind) => kind == MapTextKind.UnitBox;
+        public static bool Name(MapTextKind kind) => true;
+        public static bool Range(MapTextKind kind) => kind != MapTextKind.Waypoint;
+        public static bool TopLine(MapTextKind kind) => kind == MapTextKind.UnitBox;
+
+        /// <summary>The lock box's style when its prefab is there; else the pre-0.14.1 labels (the fallback).</summary>
+        public static bool UsesLockBox(bool prefabThere) => prefabThere;
+
+        /// <summary>A waypoint's map label (phase 19, Seb): the title only ("WP1"), " (done)" kept for a reached one.</summary>
+        public static string WaypointLabel(string title, bool done) => (title ?? "") + (done ? " (done)" : "");
+
+        /// <summary>The current waypoint's label stays bold.</summary>
+        public static bool WaypointBold(bool current, bool done) => current && !done;
+    }
+
     /// <summary>The game's lock-box rules (TargetMarker, 0.35 IL) as the ping boxes use them.</summary>
     public static class MapBoxRules
     {

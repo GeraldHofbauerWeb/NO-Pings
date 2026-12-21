@@ -5,11 +5,11 @@ summary: "Every range NO-Pings shows, the game's way: UnitConverter.DistanceRead
 anchors:
   - path: src/Game/GameRange.cs
     symbol: GameRange
-    lines: [12, 58]
-    hash: sha256:6cbc4fbfe28793ba
+    lines: [12, 65]
+    hash: sha256:f7f8f9675fdba228
     quote: internal static class GameRange
 tags: [client, phase-15]
-updated: 2026-12-21T04:32:22Z
+updated: 2026-12-21T15:26:30Z
 author: claude
 ---
 
@@ -19,3 +19,6 @@ author: claude
 
 ## 0.13.0 (phase 17)
 `Accurate(p)`: the viewer side's `IsTargetPositionAccurate(unit, 20)` for a unit ping (buildings, scenery, containers, own-side and sideless units count as accurate); `ListText(p)` gives "-" while outdated.
+
+## 0.14.1
+`Accurate(p, metres)` (20 by default, 100 for the PNG row), `OwnSide(p)`; `ListText` removed.

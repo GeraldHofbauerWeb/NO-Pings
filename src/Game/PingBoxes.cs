@@ -33,6 +33,8 @@ namespace NOPings.Game
             internal Text Name, Range;
             /// <summary>Phase 17: the ping's top line ("TGT" / "PNG") above the code, a copy of the name text one line up.</summary>
             internal Text Top;
+            /// <summary>Phase 19: what the copy is for (a unit ping's box, or only the texts of a ground ping or a waypoint).</summary>
+            internal MapTextKind Kind = MapTextKind.UnitBox;
         }
 
         private static GameObject root;
@@ -114,6 +116,21 @@ namespace NOPings.Game
                 Plugin.Log.LogWarning("Ping boxes: copying the game's lock box failed (" + e.Message + "); the map keeps the 0.11 frames.");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Phase 19 (Seb: one text style on the map): the lock box's texts without its square, for a ground ping (name and
+        /// range) or a waypoint (name only), placed and scaled like the lock box (<see cref="Place"/>); null without the prefab.
+        /// </summary>
+        internal static Box MakeTexts(DynamicMap map, string name, MapTextKind kind)
+        {
+            Box b = Make(map, name);
+            if (b == null) return null;
+            b.Kind = kind;
+            b.Square.enabled = MapTextSpec.Square(kind);
+            b.Top.enabled = false;
+            b.Range.enabled = false;
+            return b;
         }
 
         /// <summary>One line of a UI text: the font's line height at the text's size and line spacing.</summary>

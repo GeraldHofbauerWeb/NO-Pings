@@ -19,6 +19,23 @@ namespace NOPings.Core
         public static string MainLabel(PingLabelLayout layout) =>
             layout != null && (layout.Kind == PingLookKind.EnemyUnit || layout.Kind == PingLookKind.FriendlyUnit) ? layout.Top ?? "" : "";
 
+        /// <summary>
+        /// The grid and range columns (phase 19, Seb: like the TGT row): while the side does not know a unit ping's position
+        /// to 100 m (TargetListSelector_UnitItem's own test, own-side units never) one "?" in the grid's place and no range;
+        /// grid and range as soon as it does.
+        /// </summary>
+        public static (string grid, string range) Columns(bool unknownPosition, string grid, string range) =>
+            unknownPosition ? ("?", "") : (grid ?? "", range ?? "");
+
+        /// <summary>
+        /// Whether a row shows "?": a unit ping of another side whose position the side does not know to 100 m (the TGT row
+        /// shows the grid for every own-side unit, and a ground ping has its point).
+        /// </summary>
+        public static bool UnknownPosition(bool unitPing, bool ownSide, bool accurate100) => unitPing && !ownSide && !accurate100;
+
+        /// <summary>The TGT row's threshold for "?" (TargetListSelector_UnitItem.ShouldShowGrid: IsTargetPositionAccurate(unit, 100)).</summary>
+        public const float RowAccuracyMetres = 100f;
+
         /// <summary>The values joined as the row reads them, empty ones left out: "You | Hc76 | 4.7nm | 0:41".</summary>
         public static string Line(params string[] values) => string.Join(" | ", values.Where(v => !string.IsNullOrEmpty(v)));
     }

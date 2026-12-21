@@ -1347,10 +1347,23 @@ Seb's 0.12.0 test results and fixes:
    grey-red, the game's selected colour), so an outdated or locked unit stays recognisable while pinged. This takes back
    phase 16's map icon recolouring (the `UnitMapIcon.UpdateColor` ping postfix); the HUD keeps recolouring its marker
    (phase 14). The outdated colour on map icons (0.4.4) stays.
-5. **Tests:** Core: the label lines per kind (enemy TGT, friendly PNG, ground none, locked none), the outdated range
+5. **WING and PNG tidy-up (Seb, point 4):**
+   - **To the PNG tab's top box** (under CLEAR PINGS and the "Pings: ..." line, in the same row style, the box hugging
+     them): "Pings to WHOLE TEAM", "Sound PING SOUNDS", "Lifetime" and "Per player". Their settings and effects stay as
+     they are; only their place changes.
+   - **WING's top box:** "Enemies MARK OUTDATED" takes the place "Pings to WHOLE TEAM" leaves, above "On the HUD
+     WINGMAN NAMES".
+   - **WING's grey texts:** "No other player with NO-Pings on your side." stays; "N not on this server" goes; "Swatch:
+     ... to be your wingman." goes; "Lifetime and pings per player apply to every ping you see." goes.
+   - **The keys hint** ("Keys: Controls > Edit bindings > NO-Pings.") goes to the very bottom of WING's settings box, as
+     its last line. The "* needs a server with NO-Pings (later)" note stays.
+6. **WP tidy-up (Seb, point 5):** "Map ROUTE LINES" moves up, directly under "Reached within" (above the CLEAR / SET
+   CURRENT / NEXT row); the grey hint "Heights in ft, GRD = on the ground. ... untick it to delete it." is removed, so
+   the box hugs its controls.
+7. **Tests:** Core: the label lines per kind (enemy TGT, friendly PNG, ground none, locked none), the outdated range
    ("RNG -" on the map, none on the HUD, "-" in the list) and its return, no flash (the ping colour from the first
    frame), the map icon's colour without the ping colour.
-6. Version 0.13.0 (the look changes).
+8. Version 0.13.0 (the look changes).
 
 ### Seb's answers (2026-12-21)
 
@@ -1359,6 +1372,9 @@ Seb's 0.12.0 test results and fixes:
 3. **Ground pings:** no top line; only unit pings get TGT / PNG.
 4. **The map icon (Seb's point 3):** try the box-only look: the ping box and texts in orange / teal, the unit's map
    icon in its game colour, to tell locked and outdated units apart even when pinged.
+5. **UI tidy-up (Seb's points 4 and 5):** the ping settings (WHOLE TEAM, ping sounds, lifetime, per player) move to the
+   PNG top box; MARK OUTDATED to WING's top; three grey lines go from WING and the hint from WP; the keys hint to the
+   bottom of WING's settings box; ROUTE LINES under "Reached within".
 
 ## Phases
 
@@ -1406,7 +1422,8 @@ Seb's 0.12.0 test results and fixes:
     game's 80-unit masking for crowded ping boxes. Built 2026-12-21 as 0.12.0, in-game test open.
 17. Outdated pings without a range; no flash, a TGT / PNG line instead (plan above, Seb 2026-12-21): "RNG -" on the map,
     no range on the HUD, "-" in the list, back when accurate; the flash removed; enemy unit pings "TGT", friendly "PNG"
-    above the code, gone while locked; on the map the box only in the ping colour, the icon in the game's colour.
+    above the code, gone while locked; on the map the box only in the ping colour, the icon in the game's colour; the
+    ping settings in the PNG top box, WING and WP tidied.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT

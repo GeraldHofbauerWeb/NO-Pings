@@ -5,11 +5,11 @@ summary: "Phase 12: a pinged unit on both HUDs in the game's own lock look, in i
 anchors:
   - path: src/Game/PingLocks.cs
     symbol: PingLocks
-    lines: [38, 566]
-    hash: sha256:b21281b11a2bb452
+    lines: [38, 573]
+    hash: sha256:07cb721ec8bbfe6d
     quote: internal static class PingLocks
 tags: [client, phase-12]
-updated: 2026-12-21T15:26:30Z
+updated: 2026-12-21T17:28:16Z
 author: claude
 ---
 
@@ -29,3 +29,6 @@ No flash: `HudColours.Pick` without a flash age; a pinged marker is in the ping 
 
 ## 0.14.1 (phase 19)
 Pinged units stay visible: `ForceVisible` (postfix on `HUDUnitMarker.UpdateHidden`: clears `hidden`, own sprite back) and `KeepVisible` each frame (re-runs `UpdateHidden(gearDeployed)` for a pinged marker still hidden and for one whose ping ended); `PhysicalFilter` (transpiler on `PhysicalHUDMarkerManager.LateUpdate`) and `MapPilotFilter` (transpiler and postfix on `UnitMapIcon.UpdateIcon`) swap the game's `isinst Aircraft` / `isinst PilotDismounted` tests for `PassesGearFilter` / `HiddenPilot`.
+
+## 0.14.2-0.14.4
+The physical pilot test swap matches `brtrue` and `brtrue.s`, in both loops (0.14.2, the coordinator).

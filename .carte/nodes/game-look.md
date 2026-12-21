@@ -5,11 +5,11 @@ summary: "Phase 7: the PNG and WP panels' pieces copied from the game's screens 
 anchors:
   - path: src/Game/GameLook.cs
     symbol: GameLook
-    lines: [29, 1319]
-    hash: sha256:9f150f857b660bf7
+    lines: [29, 1335]
+    hash: sha256:48c3d760ebf2a84d
     quote: internal static class GameLook
 tags: [client, phase-7]
-updated: 2026-12-21T03:43:33Z
+updated: 2026-12-21T17:28:15Z
 author: claude
 ---
 
@@ -55,3 +55,6 @@ Read from the theme when painted: on `AllClear`, off `colorIsOff` (#808080), red
 
 ## 0.12.0
 `Same` is internal (PingBoxes maps the lock box prefab's parts to its copy).
+
+## 0.14.2-0.14.4
+`ScreenScale(t)`: a text's scale on screen; `DrawnTgtRowSizes` reports drawn sizes times it (0.14.2, the coordinator).

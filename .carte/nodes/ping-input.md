@@ -5,11 +5,11 @@ summary: Reads the bindings each frame (the game's controls settings via the Pin
 anchors:
   - path: src/Game/PingInput.cs
     symbol: PingInput
-    lines: [22, 333]
-    hash: sha256:bb3b3f598e66464d
+    lines: [22, 336]
+    hash: sha256:337a07f96dae4cc6
     quote: internal static class PingInput
 tags: [client]
-updated: 2026-12-21T00:54:45Z
+updated: 2026-12-21T17:28:15Z
 author: claude
 ---
 
@@ -42,3 +42,6 @@ Gerry (2026-12-20): the controls are not map-only; Alt+Select also pings in the 
 
 ## 0.8.0 (phase 11)
 A friendly unit or player gives a unit ping (`Target`) like an enemy; the wingman request by ping is gone.
+
+## 0.14.2-0.14.4
+The "Unping last" action has the game's press-and-hold: a hold clears all own pings (0.14.4, the coordinator).

@@ -1839,6 +1839,32 @@ permanently instead of only while the player looks at the wingman.
   3. The old `HudText` labels of `WingmanNames` go. Off-screen wingmen: no tag (as now). Switch off: no copies.
   4. **Tests:** Core: the tag text (name, code, gap), shown while on and in view, hidden for the one the game tags itself.
 
+### Built (0.14.5, 2026-12-21)
+
+- **Our wingman map info** (`WingmanTips`, only our copies; the game's own hover tooltip is untouched): a postfix on
+  `MapToolTip.Refresh` (and a pass every frame while a copy shows, because the theme's text applier can paint over the
+  colour after a refresh):
+  - the text takes the wingman icon's current colour (`iconImage.color`); the game's `Refresh` copies it too;
+  - the repeated name goes: `GetInfoText` is `unitName` + "\n" + the display name, and `Core.WingmanInfo.OneName` drops
+    a second line the first already holds (other lines kept, one-line texts unchanged);
+  - `circle1` and `circle2` (enabled per refresh by `RefreshAirUnitTooltip`, `Behaviour.enabled`) are switched off;
+    `line1` to the locked target stays.
+- **Wingman names on HUD** (`WingmanNames`, rewritten; the old `HudText` labels are gone):
+  - legacy: a sibling copy of `AllyInfo.hoveredAllyInfo` per wingman, at his marker image's `localPosition` (as
+    `AllyInfo.LateUpdate` does), size, font and material copied from the game's text every frame (`RefreshSettings`:
+    `(int)hmdTextSize`);
+  - physical: a sibling copy of `PhysicalAllyInfo.hoveredAllyInfo` (a 3D TextMeshPro), at
+    `CameraHelper.ScreenToCollimatedLocal(camera, marker screenPos, PhysicalHUDRoot.i.CollimationDistance)` (as
+    `PhysicalAllyInfo.LateUpdate`), its size copied every frame (the game's `PhysicalTextScaler.Apply(TextFactor)` sets
+    it on the original);
+  - text as the game writes it (`Core.WingmanTag.Text`: display name via `Player.GetDisplayName(Other)`, "\n", code,
+    "\n\n\n "), no 200 px condition; hidden like the game's tag while the wingman is locked (`GetTargetList`) or the
+    HUD jammed (`jamAccumulation`), off screen, with the switch off, outside the cockpit view, and for the ally the game
+    tags itself (`hoveredAlly` while its tag is enabled);
+  - colour: the wingman colour, the teal ping colour while he is pinged; postfixes on both `UpdateAllyInfoOnHover` give
+    the game's own hover tag on a wingman the same colour.
+- **Not touched:** the tab row text sizing (`RowLine` / `RowColumns`).
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1904,7 +1930,7 @@ permanently instead of only while the player looks at the wingman.
     press-and-hold: release removes the last ping, a hold to the press delay removes all own pings. Built 2026-12-21 as 0.14.4, in-game test open.
 23. The wingman map info (plan above, Seb 2026-12-21, first MP test): the text in the icon's colour, the name once, no
     range circles; only in our wingman info, the game's hover tooltip unchanged. "Wingman names on HUD" as the game's own name
-    tags, permanently, in the wingman colour.
+    tags, permanently, in the wingman colour. Built 2026-12-21 as 0.14.5, in-game test open.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -2073,3 +2099,5 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 145 | One ping per unit | A player's unit ping replaces any other active player ping on the same unit, the newest stays whatever the arrival order (`PingBook`, clients and server alike); server markers and ground pings are not merged (Seb, 2026-12-21; 0.14.4) |
 | 146 | Re-ping | A press first takes the nearest unpinged unit within the game's 100 px (like the map lock); when all in range are pinged, it refreshes the nearest (own: same id, timer restarted, top of the list) or takes it over (Seb, 2026-12-21; 0.14.4) |
 | 147 | Hold to clear | The Controls action "Unping last" also clears all own pings when held to the press delay; its short press acts on release, as the game's unlock key (Seb, 2026-12-21; 0.14.4) |
+| 148 | Wingman map info | Only in our copies: the text in the wingman icon's colour, the player's name once (a second line the first holds goes), no range circles (`circle1`, `circle2`), the line to the locked target kept; the game's hover tooltip unchanged (Seb, 2026-12-21; 0.14.5) |
+| 149 | Wingman name tags | "WINGMAN NAMES ON HUD" shows copies of the game's ally tag (`AllyInfo` / `PhysicalAllyInfo.hoveredAllyInfo`) for every wingman in view, all the time: the game's text, size and placement; hidden while locked, jammed, off screen and for the ally the game tags itself; the wingman colour (teal while pinged), the game's own hover tag on a wingman too (Seb, 2026-12-21; 0.14.5) |

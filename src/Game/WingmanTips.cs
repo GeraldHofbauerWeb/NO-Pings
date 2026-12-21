@@ -24,6 +24,10 @@ namespace NOPings.Game
     // Refresh (its icon stays null, so the game's Refresh returns at once and never asks the server for an order); the mod
     // clears it with the game's ResetAll, writes the name into its infoText in the icon's colour, and places it at the
     // icon every frame the way Refresh does (position of the icon, scale 1 / mapImage.localScale).
+    // Phase 23 (Seb's first MP test, 2026-12-21), our copies only, never the game's own hover tooltip: the text in the
+    // wingman icon's current colour, his name once (MapIcon.GetInfoText gives unitName + "\n" + the display name; the
+    // repeat goes, Core.WingmanInfo.OneName), no weapon range circles (circle1, circle2); the line to his locked target
+    // (line1) stays. Applied by a postfix on MapToolTip.Refresh for our copies and every frame while they show.
     internal static class WingmanTips
     {
         private static readonly AccessTools.FieldRef<DynamicMap, MapToolTip> mapToolTip = AccessTools.FieldRefAccess<DynamicMap, MapToolTip>("toolTip");
@@ -31,6 +35,10 @@ namespace NOPings.Game
         private static readonly AccessTools.FieldRef<DynamicMap, Dictionary<Unit, UnitMapIcon>> iconLookup =
             AccessTools.FieldRefAccess<DynamicMap, Dictionary<Unit, UnitMapIcon>>("iconLookup");
         private static readonly AccessTools.FieldRef<MapToolTip, Text> infoText = AccessTools.FieldRefAccess<MapToolTip, Text>("infoText");
+        private static readonly AccessTools.FieldRef<MapToolTip, Image> circle1 = AccessTools.FieldRefAccess<MapToolTip, Image>("circle1");
+        private static readonly AccessTools.FieldRef<MapToolTip, Image> circle2 = AccessTools.FieldRefAccess<MapToolTip, Image>("circle2");
+        /// <summary>Phase 23: our copies, the only tooltips the Refresh postfix touches (the game's own stays vanilla).</summary>
+        private static readonly HashSet<MapToolTip> ours = new HashSet<MapToolTip>();
 
         private sealed class Tip
         {
@@ -55,8 +63,13 @@ namespace NOPings.Game
                 boundMap = map;
             }
             if (map == null) return;
-            // The name-only labels follow their icons every frame, as the game's Refresh would.
-            foreach (Tip tip in tips.Values) if (tip.NameOnly) Place(tip, map);
+            // The name-only labels follow their icons every frame, as the game's Refresh would; the full copies keep the
+            // phase 23 look (the theme's text applier may paint over the colour after a refresh).
+            foreach (Tip tip in tips.Values)
+            {
+                if (tip.NameOnly) Place(tip, map);
+                else if (tip.ToolTip != null && tip.Shown != null && tip.ToolTip.gameObject.activeSelf) Tidy(tip.ToolTip, tip.Shown);
+            }
             if (Time.unscaledTime < nextCheck) return;
             nextCheck = Time.unscaledTime + 0.25f;
             try
@@ -166,6 +179,44 @@ namespace NOPings.Game
             if (text != null && tip.Shown.iconImage != null) text.color = tip.Shown.iconImage.color;
         }
 
+        /// <summary>
+        /// Phase 23 (Seb's first MP test), our copies only: the text in the wingman icon's current colour (the game's Refresh
+        /// takes it too, the theme's text applier can paint it over), the player's name once (Core.WingmanInfo.OneName),
+        /// no weapon range circles (circle1, circle2); the line to his locked target (line1) stays.
+        /// </summary>
+        private static void Tidy(MapToolTip t, MapIcon icon)
+        {
+            Text text = infoText(t);
+            if (text != null)
+            {
+                string one = Core.WingmanInfo.OneName(text.text);
+                if (one != text.text) text.text = one;
+                if (icon != null && icon.iconImage != null && text.color != icon.iconImage.color) text.color = icon.iconImage.color;
+            }
+            Image c1 = circle1(t), c2 = circle2(t);
+            if (c1 != null && c1.enabled) c1.enabled = false;
+            if (c2 != null && c2.enabled) c2.enabled = false;
+        }
+
+        [HarmonyPatch(typeof(MapToolTip), nameof(MapToolTip.Refresh))]
+        internal static class OwnCopyRefresh
+        {
+            /// <summary>After the game refreshed one of our copies (never the game's own tooltip): the phase 23 look.</summary>
+            private static void Postfix(MapToolTip __instance, MapIcon icon)
+            {
+                try
+                {
+                    if (icon != null && ours.Contains(__instance)) Tidy(__instance, icon);
+                }
+                catch (Exception e)
+                {
+                    if (warned) return;
+                    warned = true;
+                    Plugin.Log.LogWarning("Wingman info: " + e.Message + "; the copies keep the game's look.");
+                }
+            }
+        }
+
         private static void Hide(Tip tip)
         {
             if (tip.ToolTip == null || !tip.ToolTip.gameObject.activeSelf) return;
@@ -191,7 +242,9 @@ namespace NOPings.Game
                 copy.SetActive(false);
                 copy.transform.SetParent(game.transform.parent, false);
                 copy.transform.SetSiblingIndex(game.transform.GetSiblingIndex());
-                return copy.GetComponent<MapToolTip>();
+                MapToolTip tip = copy.GetComponent<MapToolTip>();
+                if (tip != null) ours.Add(tip);
+                return tip;
             }
             finally
             {
@@ -204,6 +257,7 @@ namespace NOPings.Game
             foreach (Tip tip in tips.Values)
                 if (tip.ToolTip != null) Object.Destroy(tip.ToolTip.gameObject);
             tips.Clear();
+            ours.Clear();
         }
     }
 }

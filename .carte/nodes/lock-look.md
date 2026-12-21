@@ -5,21 +5,21 @@ summary: "Core rules of 0.10.0: lock wins, the targetInfo-like label, the HUD si
 anchors:
   - path: src/Core/LockLook.cs
     symbol: PingLock
-    lines: [12, 34]
+    lines: [13, 35]
     hash: sha256:f2d610bbbb18bbd3
     quote: public static class PingLock
   - path: src/Core/LockLook.cs
     symbol: HudSizes
-    lines: [44, 69]
+    lines: [45, 70]
     hash: sha256:e84ec06dd3af1cab
     quote: public static class HudSizes
   - path: src/Core/LockLook.cs
     symbol: MapPickRules
-    lines: [115, 118]
-    hash: sha256:2e47b34190d735e4
+    lines: [116, 146]
+    hash: sha256:f4daac5609c2a56f
     quote: public static class MapPickRules
 tags: [core, phase-12]
-updated: 2026-12-21T02:33:47Z
+updated: 2026-12-21T17:28:15Z
 author: claude
 ---
 
@@ -31,3 +31,6 @@ author: claude
 
 ## 0.11.0
 `HudSizes.LabelSize(game, physical, hud, hmd)`: the game text's size, else the setting floored like RefreshSettings. `PingLock.HudLabelInSenderColour` false now means the ping colour.
+
+## 0.14.2-0.14.4
+`MapPickRules.Choose(candidates, radiusSquared)` (0.14.4, the coordinator).

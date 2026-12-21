@@ -5,11 +5,11 @@ summary: "The client's pings: the book, own ping ids, placing and removing own p
 anchors:
   - path: src/Game/PingService.cs
     symbol: PingService
-    lines: [11, 238]
-    hash: sha256:3778660892f0780e
+    lines: [11, 252]
+    hash: sha256:312b24ee56baee21
     quote: internal static class PingService
 tags: [client]
-updated: 2026-12-21T04:32:21Z
+updated: 2026-12-21T17:28:16Z
 author: claude
 ---
 
@@ -42,3 +42,6 @@ author: claude
 
 ## 0.13.0
 `Flash` / `FlashAge` removed with the fresh-ping flash.
+
+## 0.14.2-0.14.4
+`PlaceOwn` refreshes the views after placing (0.14.4, the coordinator).

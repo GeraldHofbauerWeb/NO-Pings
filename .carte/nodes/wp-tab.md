@@ -5,11 +5,11 @@ summary: "The WP tab on the right button 4: the route only, laid out like the TG
 anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
-    lines: [24, 327]
-    hash: sha256:2e6623be119983b8
+    lines: [24, 324]
+    hash: sha256:fcf083c49b18d313
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-21T03:39:55Z
+updated: 2026-12-21T04:32:22Z
 author: claude
 ---
 
@@ -50,3 +50,6 @@ The TGT title; rows via RowLine (height | range or done).
 
 ## 0.11.1
 Row ranges from `GameRange.Text`; columns reported as "WP".
+
+## 0.13.0 (phase 17)
+"Map ROUTE LINES" right under "Reached within"; the grey hint is gone.

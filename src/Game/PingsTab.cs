@@ -17,7 +17,9 @@ namespace NOPings.Game
     // unit ping's NATO icon, friend or foe from this viewer's side), the unit's short code (none for a ground ping), and
     // at the end "sender | grid | range | time" in the sender's colour (phase 13, RowLine). Unticking an own ping
     // removes it for everyone, someone else's hides it here until it expires (Core.PingVisibility); a row click centres
-    // the map on it (DynamicMap.SetMapTarget). The settings that were on this tab's second page are on WING now.
+    // the map on it (DynamicMap.SetMapTarget). Phase 17 (Seb): the ping settings (Pings to WHOLE TEAM, PING SOUNDS,
+    // Lifetime, Per player) are in the top box under CLEAR PINGS; the other settings stay on WING. An outdated contact's
+    // range column reads "-".
     internal static class PingsTab
     {
         private const string ShortName = "PNG";
@@ -110,6 +112,14 @@ namespace NOPings.Game
             clearButton.Paint(own > 0 ? GameLook.Alert : GameLook.Idle);
         }
 
+        /// <summary>A setting changed (phase 17: the ping settings live here now): applied at once, shown now.</summary>
+        private static void Changed()
+        {
+            PingService.ApplyConfig();
+            listedRevision = -1;
+            Refresh();
+        }
+
         /// <summary>Fills the row pool from the ping book: newest first, own and teammates', as the display switches allow.</summary>
         private static void RefreshList()
         {
@@ -118,7 +128,7 @@ namespace NOPings.Game
             List<PingRow> list = PingList.Rows(PingService.Book, PingService.Now, PingService.Self,
                 p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); }, GameContext.NameOf,
                 haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, PingService.Shows, TabUi.DistanceText,
-                GameRange.Text);
+                GameRange.ListText);
             while (rows.Count < list.Count) rows.Add(PingRowUi(pingList.Content, rows.Count));
             var lines = new List<RowLine>();
             for (int i = 0; i < rows.Count; i++)
@@ -203,6 +213,15 @@ namespace NOPings.Game
             LayoutElement hint = statusText.gameObject.AddComponent<LayoutElement>();
             hint.minWidth = hint.preferredWidth = 0;
             hint.flexibleWidth = 1;
+            // Phase 17 (Seb): the ping settings from WING, under CLEAR PINGS and the sharing line, in the MAP OPTIONS rows.
+            GameLook.Switches(top.transform, "Pings to", new[] { ("WHOLE TEAM", Plugin.ShareWithTeam) }, refreshers, Changed);
+            GameLook.Switches(top.transform, "Sound", new[] { ("PING SOUNDS", Plugin.PingSounds) }, refreshers, Changed);
+            GameLook.Choice(top.transform, "Lifetime", PanelChoices.Lifetimes.Length, i => PanelChoices.LifetimeLabels[i],
+                () => PanelChoices.NearestIndex(PanelChoices.Lifetimes, Plugin.Lifetime.Value),
+                i => Plugin.Lifetime.Value = (float)PanelChoices.Lifetimes[i], refreshers, Changed);
+            GameLook.Choice(top.transform, "Per player", PanelChoices.PingsPerPlayer.Length, i => PanelChoices.PingsPerPlayerLabels[i],
+                () => PanelChoices.NearestIndex(PanelChoices.PingsPerPlayer, Plugin.MaxPerPlayer.Value),
+                i => Plugin.MaxPerPlayer.Value = (int)PanelChoices.PingsPerPlayer[i], refreshers, Changed);
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
 
             rowHeight = GameLook.RowHeight(28);

@@ -20,92 +20,13 @@ public class HudColourOrderTests
         Assert.Equal(expected, HudColours.Pick(warning, locked, pinged, wingman, outdated));
 
     [Fact]
-    public void TheMissileWarning_BeatsAFreshPingsFlash()
+    public void APing_TakesItsColourAtOnce()
     {
-        foreach (double t in new[] { 0, 0.1, 0.3, 0.6, 0.8, 5 })
-            Assert.Equal(HudTint.GameWarning, HudColours.PickAt(true, false, true, t, false, false));
-    }
-
-    [Fact]
-    public void BetweenItsFlashes_APingShowsTheUnitsNormalColour()
-    {
-        Assert.Equal(HudTint.Side, HudColours.PickAt(false, false, true, 0.1, false, false));
-        Assert.Equal(HudTint.Wingman, HudColours.PickAt(false, false, true, 0.1, true, false));
-        Assert.Equal(HudTint.Outdated, HudColours.PickAt(false, false, true, 0.6, false, true));
-        Assert.Equal(HudTint.Ping, HudColours.PickAt(false, false, true, 0.3, false, false));
-        Assert.Equal(HudTint.Ping, HudColours.PickAt(false, false, true, double.PositiveInfinity, false, false));
-        // The lock wins over the flash as over the ping.
-        Assert.Equal(HudTint.GameLock, HudColours.PickAt(false, true, true, 0.3, false, false));
-    }
-}
-
-public class PingFlashTests
-{
-    [Theory]
-    [InlineData(0.0, false)]
-    [InlineData(0.2, false)]
-    [InlineData(0.25, true)]
-    [InlineData(0.49, true)]
-    [InlineData(0.5, false)]
-    [InlineData(0.74, false)]
-    [InlineData(0.75, true)]
-    [InlineData(1.0, true)]
-    [InlineData(30.0, true)]
-    public void AFreshPing_FlashesTwiceThenStays(double t, bool pingColour) =>
-        Assert.Equal(pingColour, PingFlash.ShowsPingColour(t));
-
-    [Fact]
-    public void TheFlash_IsTwoFlashesWithinASecond()
-    {
-        // Count the changes from the normal colour to the ping colour over the first two seconds.
-        int toPing = 0;
-        bool last = PingFlash.ShowsPingColour(0);
-        for (double t = 0.01; t < 2; t += 0.01)
-        {
-            bool now = PingFlash.ShowsPingColour(t);
-            if (now && !last) toPing++;
-            last = now;
-        }
-        Assert.Equal(2, toPing);
-        Assert.True(PingFlash.Duration <= 1);
-        Assert.False(PingFlash.Flashing(PingFlash.Duration));
-        Assert.True(PingFlash.Flashing(0.1));
-    }
-
-    [Fact]
-    public void AnOldPing_DoesNotFlash() => Assert.True(PingFlash.ShowsPingColour(double.PositiveInfinity));
-}
-
-public class FlashClockTests
-{
-    [Fact]
-    public void EveryPingFlashes_OnesOwnToo()
-    {
-        var clock = new FlashClock();
-        // Own (sender 1) and a teammate's (sender 2), both just arrived.
-        Assert.Equal(0, clock.FlashAge(1, 5, 0, 100), 6);
-        Assert.Equal(0, clock.FlashAge(2, 9, 0.3, 100), 6);
-        Assert.Equal(0.5, clock.FlashAge(1, 5, 0.5, 100.5), 6);
-        Assert.Equal(0.5, clock.FlashAge(2, 9, 0.8, 100.5), 6);
-    }
-
-    [Fact]
-    public void APingSeenFirstWhenOld_DoesNotFlash()
-    {
-        var clock = new FlashClock();
-        Assert.True(double.IsPositiveInfinity(clock.FlashAge(3, 1, FlashClock.FreshWithin + 1, 50)));
-        // A later look does not start it either.
-        Assert.True(double.IsPositiveInfinity(clock.FlashAge(3, 1, 0, 51)));
-    }
-
-    [Fact]
-    public void GonePings_AreForgotten()
-    {
-        var clock = new FlashClock();
-        clock.FlashAge(1, 1, 0, 0);
-        clock.FlashAge(1, 2, 0, 0);
-        clock.Prune(new HashSet<(ulong, uint)> { (1, 2) });
-        Assert.Equal(1, clock.Count);
+        // Phase 17: no fresh-ping flash; a pinged unit is in the ping colour from the first frame.
+        Assert.Equal(HudTint.Ping, HudColours.Pick(false, false, true, true, true));
+        // The missile warning and the lock still win.
+        Assert.Equal(HudTint.GameWarning, HudColours.Pick(true, false, true, false, false));
+        Assert.Equal(HudTint.GameLock, HudColours.Pick(false, true, true, false, false));
     }
 }
 

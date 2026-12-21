@@ -29,6 +29,26 @@ namespace NOPings.Game
             return FastMath.Distance(from, PingPositions.RangePoint(p));
         }
 
+        /// <summary>
+        /// Phase 17 (Seb): whether the ping's range can be shown. A unit ping on a contact the game calls outdated has none:
+        /// the viewer side's FactionHQ.IsTargetPositionAccurate(unit, 20), the test of the outdated colour, the "?" icon
+        /// and the map's lock box (TargetMarker.Update: "RNG -"); buildings, scenery and containers, own-side and
+        /// sideless units always count as accurate. Asked at every label update, so the range is back with the contact.
+        /// </summary>
+        internal static bool Accurate(Ping p)
+        {
+            if (p == null || p.Kind != PingKind.Target) return true;
+            Unit unit = PingPositions.UnitOf(p);
+            if (unit == null || unit is Building || unit is Scenery || unit is Container) return true;
+            FactionHQ hq = GameContext.LocalHQ;
+            if (hq == null || unit.NetworkHQ == null || unit.NetworkHQ == hq) return true;
+            try { return hq.IsTargetPositionAccurate(unit, StaleFade.OutdatedMetres); }
+            catch { return true; }
+        }
+
+        /// <summary>The PNG row's range: the reading, "-" for an outdated contact (Core.PingRange.List).</summary>
+        internal static string ListText(Ping p) => PingRange.List(Accurate(p), Text(p));
+
         /// <summary>The game's reading of that distance ("4.7nm", "850m"), or "" without an own aircraft.</summary>
         internal static string Text(Ping p)
         {

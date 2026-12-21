@@ -939,6 +939,38 @@ Seb's 0.10.0 test (screenshot "ui 2" pending):
    with the TGT filter box's inner spacing, no empty band below; the list box gets the freed height. The button size
    stays.
 
+### Built (0.10.1, 2026-12-21)
+
+- **Grid:** the game's own label, `DynamicMap.i.gridLabels.GetGridPosition(GlobalPosition)` (0.35 IL: what
+  `TargetListSelector_UnitItem.Update` writes before " | " and the range). It is a capital for the 10 km column, a small
+  letter "a" to "j" for the 1 km column and two digits ("Hc76"), or "" outside the grid. The row takes the ping's map
+  position (`PingPositions.Map`, so a unit ping follows its unit), without TGT's "?" for an inaccurate position: the ping
+  is drawn there.
+- **PNG row:** box, icon, the unit's code as the main label (none for a ground ping and none for a unit this client does
+  not know), then "sender | grid | range | time" at the end (`PingRowText`), "You" for one's own.
+- **Columns (`Core.RowColumns`, `Game.RowLine`):**
+  - the template's name and distance texts stay in the row, empty, so the TGT row's own layout (box, icon) is not
+    disturbed;
+  - the texts shown are copies of them outside that layout, one line, no auto-size, no margins, no rich text in names;
+  - the right group is laid out from the row's right edge inward: fixed widths for grid, range and time, the same in
+    every row of a list, the widest of the samples (every form of `UnitConverter.DistanceReading`: "914m", "10.0km",
+    "150km", "1000yd", "15.1nm", "81.0nm"; "5:00"; four-character grid labels; every digit the font's widest) and of the
+    values shown;
+  - a separator only between two filled parts, an empty column keeps its place;
+  - the sender takes what is left up to 40 % of the text room and is cut first (down to "Abc…"), then the main label;
+  - the right edge is the row's (the list's inner padding), less the scrollbar while it shows (measured live) and any
+    row button; the static padding no longer holds the scrollbar; WING's REMOVE / ASK and the row highlights keep off
+    the bar too;
+  - WP: height | range or "done"; WING: the name, cut before its button.
+- **Titles:** the TGT title copied with its text settings (font, material, size, style, spacing, alignment, wrapping,
+  margins, auto-sizing as there; with auto-sizing on, never above the TGT title's shown size) and its rect (height,
+  left edge and width in the panel, from `TgtLayout`); no shrinking. WP takes the TGT title too now. WING switches to
+  "GROUP AND SETTINGS" when the long title does not fit at that size (`PanelTitle`). The panel dump lists the TGT
+  title's size and settings and ours.
+- **Top boxes:** they hug what they hold (the TGT filter box's inner inset at top and bottom), no least height any
+  more; this compacts PNG's and WING's (both had a band), WP's holds more than the TGT box anyway. The panel dump lists
+  the heights next to the TGT filter box's.
+
 
 ## Phases
 
@@ -972,7 +1004,8 @@ Seb's 0.10.0 test (screenshot "ui 2" pending):
     look in red or blue; labels like the lock's; HUD text and icon settings; the player's own lock wins; the map keeps its frame.
     Built 2026-12-21 as 0.10.0 with the TGT-exact layout, the shorter PNG text and the map pick fix, in-game test open.
 13. Row info, titles, right edge (plan above, Seb 2026-12-21): sender | grid | range | time at a PNG row's end with
-    long names cut; titles exactly like TGT's; no text into the right border; a compact PNG top box. Building as 0.10.1.
+    long names cut; titles exactly like TGT's; no text into the right border; a compact PNG top box. Built 2026-12-21 as
+    0.10.1, in-game test open.
 
 ## Decisions
 
@@ -1083,3 +1116,7 @@ Seb's 0.10.0 test (screenshot "ui 2" pending):
 | 102 | Clear buttons | CLEAR / PINGS and CLEAR / WAYPOINTS two-line at the TGT clear button's size and place; the WP clear button's changing labels break at the middle space (Seb, 2026-12-21; 0.10.0) |
 | 103 | PNG text | Only "Pings: whole team" / "Pings: wingmen (2)" / "Pings: wingmen (none yet)" beside CLEAR PINGS, and "No active pings." in the list; the other grey lines are gone (Seb, 2026-12-21; 0.10.0) |
 | 104 | Map pick | The ping pick takes the nearest active unit icon with an image and a living unit within 100 px, without the game's raycast condition, so a selected (locked) icon and the highlighted own aircraft count (`MapPickRules`; Seb's bug, 0.10.0) |
+| 105 | PNG row info | Main label: the unit's code, none for a ground ping or an unknown unit; at the end "sender \| grid \| range \| time", "You" for one's own; the grid is the game's `GridLabels.GetGridPosition` for the ping's map position, no "?" (Seb, 2026-12-21; 0.10.1) |
+| 106 | Row columns | Laid out from the row's right edge inward with fixed widths per list (the longest sample of the unit system, digits made the widest, or a longer value shown); the sender at most 40 % and cut first, then the main label; the scrollbar taken off while it shows; the same for WP and WING rows (`RowColumns`, `RowLine`; Seb, 2026-12-21; 0.10.1) |
+| 107 | Titles | A copy of the TGT title's text settings and rect, never shrunk (with auto-sizing on in the TGT title, not above its shown size); WING's short title when the long one does not fit at that size (Seb, 2026-12-21; 0.10.1) |
+| 108 | Top boxes | Hug their content with the TGT filter box's inner inset, no least height; the list below takes the rest (Seb, 2026-12-21; 0.10.1) |

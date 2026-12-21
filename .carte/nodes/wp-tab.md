@@ -5,11 +5,11 @@ summary: "The WP tab on the right button 4: the route only, laid out like the TG
 anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
-    lines: [24, 322]
-    hash: sha256:bd0b98fbd924bb26
+    lines: [24, 327]
+    hash: sha256:3ef59749dd89a64c
     quote: internal static class WaypointTab
 tags: [client]
-updated: 2026-12-21T01:33:08Z
+updated: 2026-12-21T02:16:16Z
 author: claude
 ---
 
@@ -44,3 +44,6 @@ The route only, on the right button 4. One green box under the title (caption, H
 
 ## 0.10.0
 Laid out at the TGT tab's places (`TgtLayout`): the top box holds every control and the hint; CLEAR first, two-line at the TGT clear button's size; the list box to the bottom.
+
+## 0.10.1
+The TGT title; rows via RowLine (height | range or done).

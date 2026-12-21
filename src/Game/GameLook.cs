@@ -271,27 +271,50 @@ namespace NOPings.Game
 
         // ---- titles ----
 
-        /// <summary>The screen's title in the game's style: a copy of <paramref name="source"/>'s, centred, new text.</summary>
-        /// <param name="height">The TGT title's height (TgtLayout), else the template's within 20 to 44.</param>
-        internal static TMP_Text Title(Transform parent, MFDScreen source, string text, float height = -1)
+        /// <summary>Our titles and the game's they copy, for the panel dump (phase 13).</summary>
+        private static readonly List<(string tab, TMP_Text ours, TMP_Text template, float tgtSize)> titles = new List<(string, TMP_Text, TMP_Text, float)>();
+
+        /// <summary>
+        /// The screen's title, a copy of <paramref name="source"/>'s (the TGT tab's "TARGET SELECTION") with new text and its
+        /// text settings exactly (phase 13, Seb 2026-12-21: ours came out smaller): font, material, size, style, spacing,
+        /// alignment, wrapping, margins, auto-sizing as the TGT title has it, and its rect (height, place and width in the
+        /// panel, from TgtLayout). It never shrinks: a long title that does not fit is the tab's business (WING's short one).
+        /// With auto-sizing on in the TGT title, ours may not grow past the TGT title's shown size either.
+        /// </summary>
+        internal static TMP_Text Title(Transform parent, MFDScreen source, string text, TgtLayout.Measures m, string tab)
         {
             try
             {
                 TMP_Text template = source != null ? FindTitle(source) : null;
                 if (template != null)
                 {
-                    GameObject copy = Clone(template.gameObject, parent, "Title");
+                    // A holder of the TGT title's height in the column; the copy in it at the TGT title's place and width.
+                    var holder = new GameObject("Title", typeof(RectTransform));
+                    holder.transform.SetParent(parent, false);
+                    Size(holder, m != null ? m.TitleHeight : Mathf.Clamp(template.rectTransform.rect.height, 20, 44), 1);
+                    GameObject copy = Clone(template.gameObject, holder.transform, "Title text");
+                    foreach (ContentSizeFitter f in copy.GetComponents<ContentSizeFitter>()) Object.DestroyImmediate(f);
+                    LayoutElement le = copy.GetComponent<LayoutElement>();
+                    if (le != null) le.ignoreLayout = true;
                     TMP_Text title = copy.GetComponent<TMP_Text>();
+                    float shown = CopyTextSettings(template, title);
                     title.text = text;
-                    title.alignment = TextAlignmentOptions.Center;
                     title.raycastTarget = false;
-                    // A long title (WING's) shrinks a little rather than run over the frame.
-                    title.textWrappingMode = TextWrappingModes.NoWrap;
-                    title.enableAutoSizing = true;
-                    title.fontSizeMax = template.fontSize;
-                    title.fontSizeMin = template.fontSize * TitleMinScale;
-                    Size(copy, height > 0 ? height : Mathf.Clamp(template.rectTransform.rect.height, 20, 44), 1);
-                    Logged("title", "a copy of \"" + template.text.Trim() + "\" (" + source.name + ", " + template.fontSize.ToString("0") + " pt)");
+                    RectTransform rt = title.rectTransform;
+                    rt.localScale = template.rectTransform.localScale;
+                    rt.localRotation = Quaternion.identity;
+                    if (m != null && m.TitleWidth > 1)
+                    {
+                        rt.anchorMin = new Vector2(0, 0);
+                        rt.anchorMax = new Vector2(0, 1);
+                        rt.pivot = new Vector2(0, 0.5f);
+                        rt.offsetMin = new Vector2(m.TitleLeft - m.Left, 0);
+                        rt.offsetMax = new Vector2(m.TitleLeft - m.Left + m.TitleWidth, 0);
+                    }
+                    else TabUi.Stretch(rt, 0, 0);
+                    titles.RemoveAll(e => e.tab == tab || e.ours == null);
+                    titles.Add((tab, title, template, shown));
+                    Logged("title", "copies of \"" + template.text.Trim() + "\" (" + source.name + "), its text settings and rect (" + Describe(template, shown) + ")");
                     return title;
                 }
                 Logged("title", "the screen has no plain title, the mod's own");
@@ -300,31 +323,79 @@ namespace NOPings.Game
             {
                 Logged("title", "copying the game's failed (" + e.Message + "), the mod's own");
             }
-            TextMeshProUGUI own = TabUi.Label(parent, text, 22, height > 0 ? height : 30);
+            TextMeshProUGUI own = TabUi.Label(parent, text, 22, m != null ? m.TitleHeight : 30);
             own.alignment = TextAlignmentOptions.Center;
             own.color = On;
             return own;
         }
 
-        /// <summary>A title may shrink to this share of the game's title size and still read as one.</summary>
-        internal const float TitleMinScale = 0.8f;
+        /// <summary>The template's text settings on <paramref name="to"/>; returns the size the template shows.</summary>
+        private static float CopyTextSettings(TMP_Text from, TMP_Text to)
+        {
+            to.font = from.font;
+            if (from.fontSharedMaterial != null) to.fontSharedMaterial = from.fontSharedMaterial;
+            to.fontStyle = from.fontStyle;
+            to.characterSpacing = from.characterSpacing;
+            to.wordSpacing = from.wordSpacing;
+            to.lineSpacing = from.lineSpacing;
+            to.alignment = from.alignment;
+            to.textWrappingMode = from.textWrappingMode;
+            to.overflowMode = from.overflowMode;
+            to.margin = from.margin;
+            to.enableAutoSizing = from.enableAutoSizing;
+            float shown = from.fontSize;
+            if (from.enableAutoSizing)
+            {
+                to.fontSizeMin = Math.Min(from.fontSizeMin, shown);
+                to.fontSizeMax = shown;
+            }
+            to.fontSize = shown;
+            return shown;
+        }
+
+        private static string Describe(TMP_Text t, float tgtSize)
+        {
+            Rect r = t.rectTransform.rect;
+            return t.fontSize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " pt" +
+                   (t.enableAutoSizing ? " (auto-size " + t.fontSizeMin.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "-" +
+                                         t.fontSizeMax.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + ")" : ", no auto-size") +
+                   ", TGT size " + tgtSize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " pt, " + t.alignment + ", " +
+                   t.textWrappingMode + ", font " + (t.font != null ? t.font.name : "none") + ", spacing " +
+                   t.characterSpacing.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + ", rect " + r.width.ToString("0") + "x" + r.height.ToString("0");
+        }
+
+        /// <summary>The TGT title and ours, for the panel dump.</summary>
+        internal static string TitleReport()
+        {
+            var sb = new System.Text.StringBuilder();
+            TargetListSelector tgt = Tgt();
+            TMP_Text live = tgt != null && tgt.screen != null ? FindTitle(tgt.screen) : null;
+            sb.Append("TGT \"").Append(live != null ? live.text.Trim() : "?").Append("\": ").Append(live != null ? Describe(live, live.fontSize) : "not found").Append('\n');
+            foreach ((string tab, TMP_Text ours, TMP_Text _, float size) in titles)
+                if (ours != null) sb.Append(tab).Append(" \"").Append(ours.text).Append("\": ").Append(Describe(ours, size)).Append('\n');
+            return sb.ToString();
+        }
 
         /// <summary>
-        /// Whether <paramref name="text"/> fits the title's width at no less than <see cref="TitleMinScale"/> of its size;
+        /// Whether <paramref name="text"/> fits the title's width at the TGT title's size, without shrinking (phase 13);
         /// null while the title has no width yet (not laid out).
         /// </summary>
         internal static bool? TitleFits(TMP_Text title, string text)
         {
-            float width = title.rectTransform.rect.width;
+            Vector4 margin = title.margin;
+            float width = title.rectTransform.rect.width - margin.x - margin.z;
             if (width <= 1) return null;
             bool auto = title.enableAutoSizing;
             float size = title.fontSize;
+            float tgt = size;
+            foreach ((string _, TMP_Text ours, TMP_Text __, float s) in titles)
+                if (ours == title) tgt = s;
             title.enableAutoSizing = false;
-            title.fontSize = title.fontSizeMax > 0 ? title.fontSizeMax : size;
+            title.fontSize = tgt;
             float needed = title.GetPreferredValues(text, float.PositiveInfinity, float.PositiveInfinity).x;
             title.fontSize = size;
             title.enableAutoSizing = auto;
-            return needed * TitleMinScale <= width;
+            return NOPings.Core.PanelTitle.Fits(needed, width);
         }
 
         /// <summary>The topmost text of the screen that belongs to no button, no list and not the tab button.</summary>
@@ -731,8 +802,9 @@ namespace NOPings.Game
 
         /// <summary>
         /// The rows' inner margin, measured on the live TGT list: the widest sliced outline among the box's own images,
-        /// less what the viewport is inset from the box already, plus <see cref="RowGap"/>; on the right also the
-        /// scrollbar where it lies over the viewport. Never less than the game's own layout padding.
+        /// less what the viewport is inset from the box already, plus <see cref="RowGap"/>. Never less than the game's own
+        /// layout padding. The scrollbar where it lies over the viewport is measured for the log only (phase 13: the row
+        /// texts keep off it while it shows, RowLine).
         /// </summary>
         private static void MeasureMargins(ListTemplate t, VerticalLayoutGroup layout)
         {
@@ -758,10 +830,11 @@ namespace NOPings.Game
             }
             int gameLeft = layout != null ? layout.padding.left : 0, gameRight = layout != null ? layout.padding.right : 0;
             t.PadLeft = Mathf.CeilToInt(Mathf.Max(gameLeft, border + RowGap - insetLeft));
-            t.PadRight = Mathf.CeilToInt(Mathf.Max(gameRight, border + RowGap - insetRight) + barRoom);
+            // Phase 13: the scrollbar is not in the padding any more; a row's texts keep off it while it shows (RowLine).
+            t.PadRight = Mathf.CeilToInt(Mathf.Max(gameRight, border + RowGap - insetRight));
             t.Measured = "rows padded " + t.PadLeft + " px left, " + t.PadRight + " px right (outline " + border.ToString("0.#") + " px, viewport inset " +
-                         insetLeft.ToString("0.#") + "/" + insetRight.ToString("0.#") + " px, scrollbar over the viewport " + barRoom.ToString("0.#") +
-                         " px, the game's padding " + gameLeft + "/" + gameRight + ", gap " + RowGap.ToString("0") + ")";
+                         insetLeft.ToString("0.#") + "/" + insetRight.ToString("0.#") + " px, the game's padding " + gameLeft + "/" + gameRight + ", gap " +
+                         RowGap.ToString("0") + "); scrollbar over the viewport " + barRoom.ToString("0.#") + " px, the row texts keep off it while it shows";
         }
 
         internal static ListTemplate FindListTemplate()
@@ -913,16 +986,20 @@ namespace NOPings.Game
         {
             internal GameObject Go;
             internal Image Icon, Box, Check;
-            internal TMP_Text Name, Right;
+            /// <summary>The main label (phase 13: a copy of the row's name text, placed by <see cref="Line"/>).</summary>
+            internal TMP_Text Name;
+            /// <summary>The right group (sender, fixed columns) and the main label's place (phase 13).</summary>
+            internal RowLine Line;
             internal bool Game;
+            /// <summary>The template's own name and distance texts: empty, kept where the template's layout puts them.</summary>
+            private TMP_Text nameSlot, rightSlot;
             private Image highlight, selection, frame;
             private bool outlined;
-            private float reserved;
             private float height;
 
             internal static LookRow Make(GameObject go, Image icon, Image box, Image check, TMP_Text name, TMP_Text right, bool game, float height)
             {
-                var r = new LookRow { Go = go, Icon = icon, Box = box, Check = check, Name = name, Right = right, Game = game, height = height };
+                var r = new LookRow { Go = go, Icon = icon, Box = box, Check = check, nameSlot = name, rightSlot = right, Game = game, height = height };
                 // The current row's tint, behind everything (the TGT list has no highlight of its own).
                 var tint = new GameObject("Highlight", typeof(RectTransform));
                 tint.transform.SetParent(go.transform, false);
@@ -948,6 +1025,8 @@ namespace NOPings.Game
                     r.outlined = true;
                 }
                 r.selection.enabled = false;
+                r.Line = RowLine.Attach(go, name, right, r.highlight, r.selection);
+                r.Name = r.Line.Main;
                 return r;
             }
 
@@ -1001,8 +1080,8 @@ namespace NOPings.Game
             internal void ShowBox(bool show)
             {
                 if (Box == null) return;
-                bool holdsOthers = Box.gameObject == Go || Name.transform.IsChildOf(Box.transform) || Icon.transform.IsChildOf(Box.transform) ||
-                                   Right.transform.IsChildOf(Box.transform);
+                bool holdsOthers = Box.gameObject == Go || nameSlot.transform.IsChildOf(Box.transform) || Icon.transform.IsChildOf(Box.transform) ||
+                                   rightSlot.transform.IsChildOf(Box.transform);
                 if (!holdsOthers)
                 {
                     if (Box.gameObject.activeSelf != show) Box.gameObject.SetActive(show);
@@ -1024,7 +1103,10 @@ namespace NOPings.Game
                 Name.fontStyle = current ? FontStyles.Bold : FontStyles.Normal;
             }
 
-            /// <summary>A small button at the row's right end (delete, remove, ask); the right-hand text makes room for it.</summary>
+            /// <summary>
+            /// A small button at the row's right end (remove, ask); the texts end before it while it shows, and it keeps off the
+            /// scrollbar with them (RowLine).
+            /// </summary>
             internal LookButton AddButton(string text, float width, Action onClick)
             {
                 LookButton b = Button(Go.transform, text, Math.Max(14, height - 6), onClick);
@@ -1035,26 +1117,8 @@ namespace NOPings.Game
                 rt.pivot = new Vector2(1, 0.5f);
                 rt.sizeDelta = new Vector2(width, Math.Max(14, height - 6));
                 rt.anchoredPosition = new Vector2(-3, 0);
-                if (width + 6 > reserved)
-                {
-                    float more = width + 6 - reserved;
-                    reserved = width + 6;
-                    MakeRoom(Right, more);
-                }
+                Line.AddButton(rt, width);
                 return b;
-            }
-
-            private static void MakeRoom(TMP_Text text, float px)
-            {
-                if (text == null) return;
-                LayoutGroup group = text.transform.parent != null ? text.transform.parent.GetComponent<LayoutGroup>() : null;
-                if (group != null)
-                {
-                    group.padding.right += Mathf.RoundToInt(px);
-                    return;
-                }
-                RectTransform rt = text.rectTransform;
-                rt.offsetMax = new Vector2(rt.offsetMax.x - px, rt.offsetMax.y);
             }
         }
 

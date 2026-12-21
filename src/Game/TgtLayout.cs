@@ -22,6 +22,8 @@ namespace NOPings.Game
         internal sealed class Measures
         {
             public float Left, Right, Top, Bottom, TitleHeight, TitleToBox, BoxToList, FilterHeight, PadLeft, PadTop;
+            /// <summary>The TGT title's left edge from the panel's and its width (phase 13: our titles take its rect).</summary>
+            public float TitleLeft, TitleWidth;
             public Vector2 ClearSize;
             /// <summary>The filter box's own outline image (live, so it follows the theme), or null.</summary>
             public Image Outline;
@@ -104,6 +106,8 @@ namespace NOPings.Game
                 Top = Mathf.Max(0, p.yMax - titleRect.yMax),
                 Bottom = Mathf.Max(0, listRect.yMin - p.yMin),
                 TitleHeight = Mathf.Max(10, titleRect.height),
+                TitleLeft = titleRect.xMin - p.xMin,
+                TitleWidth = titleRect.width,
                 TitleToBox = Mathf.Max(0, titleRect.yMin - filter.yMax),
                 BoxToList = Mathf.Max(0, filter.yMin - listRect.yMax),
                 FilterHeight = Mathf.Max(20, filter.height),
@@ -120,11 +124,12 @@ namespace NOPings.Game
             }
             m.Background = LargestImage(screen.transform, panel, p.width * p.height, new[] { box, list.Box, title.transform });
             m.Text = string.Format(CultureInfo.InvariantCulture,
-                "panel {0:0}x{1:0}; insets left {2:0.#} right {3:0.#} top {4:0.#} bottom {5:0.#}; title {6:0.#} high; gaps title-box {7:0.#}, box-list " +
+                "panel {0:0}x{1:0}; insets left {2:0.#} right {3:0.#} top {4:0.#} bottom {5:0.#}; title {6:0.#} high, {16:0.#} wide at {17:0.#}; gaps title-box {7:0.#}, box-list " +
                 "{8:0.#}; filter box {9:0.#} high, outline {10}; clear button {11:0.#}x{12:0.#} at {13:0.#}/{14:0.#} in the box; background {15}",
                 p.width, p.height, m.Left, m.Right, m.Top, m.Bottom, m.TitleHeight, m.TitleToBox, m.BoxToList, m.FilterHeight,
                 outline != null ? outline.sprite.name : "none (union of its parts)", m.ClearSize.x, m.ClearSize.y, m.PadLeft, m.PadTop,
-                m.Background != null ? (m.Background.sprite != null ? m.Background.sprite.name : "plain") + " #" + ColorUtility.ToHtmlStringRGBA(m.Background.color) : "none");
+                m.Background != null ? (m.Background.sprite != null ? m.Background.sprite.name : "plain") + " #" + ColorUtility.ToHtmlStringRGBA(m.Background.color) : "none",
+                m.TitleWidth, m.TitleLeft);
             return m;
         }
 
@@ -169,36 +174,52 @@ namespace NOPings.Game
             if (m != null && height > 0.5f) TabUi.Spacer(root, height);
         }
 
-        /// <summary>The top box like the TGT filter box: its outline, its inner inset, at least its height.</summary>
+        /// <summary>Our top boxes, for the panel dump.</summary>
+        private static readonly List<(string name, RectTransform box)> topBoxes = new List<(string, RectTransform)>();
+
+        /// <summary>
+        /// The top box like the TGT filter box: its outline and its inner inset (the CLEAR TARGETS button's from the box's
+        /// left and top, the same at the bottom). Phase 13 (Seb, 2026-12-21): it hugs what it holds, no band below; the list
+        /// box under it takes the height.
+        /// </summary>
         internal static GameObject TopBox(Transform root, string name, Measures m, List<Action> refreshers)
         {
-            if (m == null || m.Outline == null) return WithHeight(GameLook.Group(root, name, refreshers), m);
-            GameObject col = TabUi.Column(root, name, 4);
-            int pad = Mathf.RoundToInt(Mathf.Max(3, m.PadLeft)), top = Mathf.RoundToInt(Mathf.Max(3, m.PadTop));
-            col.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(pad, pad, top, top);
-            Image img = col.AddComponent<Image>();
-            Image model = m.Outline;
-            img.sprite = model.sprite;
-            img.type = model.type;
-            img.pixelsPerUnitMultiplier = model.pixelsPerUnitMultiplier;
-            img.fillCenter = model.fillCenter;
-            img.raycastTarget = false;
-            img.color = model.color;
-            // The TGT outline's colour, read live from the game's own (its theme applier keeps it current).
-            refreshers.Add(() =>
+            GameObject col;
+            if (m == null || m.Outline == null) col = GameLook.Group(root, name, refreshers);
+            else
             {
-                if (model != null) img.color = model.color;
-            });
-            return WithHeight(col, m);
+                col = TabUi.Column(root, name, 4);
+                int pad = Mathf.RoundToInt(Mathf.Max(3, m.PadLeft)), top = Mathf.RoundToInt(Mathf.Max(3, m.PadTop));
+                col.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(pad, pad, top, top);
+                Image img = col.AddComponent<Image>();
+                Image model = m.Outline;
+                img.sprite = model.sprite;
+                img.type = model.type;
+                img.pixelsPerUnitMultiplier = model.pixelsPerUnitMultiplier;
+                img.fillCenter = model.fillCenter;
+                img.raycastTarget = false;
+                img.color = model.color;
+                // The TGT outline's colour, read live from the game's own (its theme applier keeps it current).
+                refreshers.Add(() =>
+                {
+                    if (model != null) img.color = model.color;
+                });
+            }
+            LayoutElement le = col.GetComponent<LayoutElement>() ?? col.AddComponent<LayoutElement>();
+            le.flexibleHeight = 0;
+            topBoxes.RemoveAll(b => b.name == name || b.box == null);
+            topBoxes.Add((name, (RectTransform)col.transform));
+            return col;
         }
 
-        private static GameObject WithHeight(GameObject box, Measures m)
+        /// <summary>Our top boxes' heights next to the TGT filter box's, for the panel dump.</summary>
+        internal static string BoxReport()
         {
-            if (m == null) return box;
-            LayoutElement le = box.GetComponent<LayoutElement>() ?? box.AddComponent<LayoutElement>();
-            le.minHeight = m.FilterHeight;
-            le.flexibleHeight = 0;
-            return box;
+            var sb = new System.Text.StringBuilder();
+            sb.Append("TGT filter box ").Append(cached != null ? cached.FilterHeight.ToString("0.#", CultureInfo.InvariantCulture) : "?").Append(" high\n");
+            foreach ((string name, RectTransform box) in topBoxes)
+                if (box != null) sb.Append(name).Append(' ').Append(box.rect.height.ToString("0.#", CultureInfo.InvariantCulture)).Append(" high (hugs its content)\n");
+            return sb.ToString();
         }
 
         /// <summary>The TGT panel's background on ours (the copied HUD screen's is lighter): sprite, type, colour, material.</summary>

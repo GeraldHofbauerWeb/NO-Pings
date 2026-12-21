@@ -9,8 +9,8 @@ using UnityEngine.UI;
 namespace NOPings.Game
 {
     // The "WING" tab on the map's left side panel, button 5 (phase 10, Seb 2026-12-21; a copy of the HUD tab like PNG),
-    // titled "GROUP MANAGEMENT AND SETTINGS" ("GROUP AND SETTINGS" when the long one cannot fit at 80 % of the title
-    // size). First the group: "Pings to WHOLE TEAM", "Wingman names on the HUD", the players (you, the wingmen on the
+    // titled "GROUP MANAGEMENT AND SETTINGS" ("GROUP AND SETTINGS" when the long one does not fit at the TGT title's
+    // size; phase 13: titles never shrink). First the group: "Pings to WHOLE TEAM", "Wingman names on the HUD", the players (you, the wingmen on the
     // server with their colour swatch and box = gets my waypoints and pings, REMOVE; the other teammates with the mod,
     // ASK) and the requests (ACCEPT, DECLINE). Then every setting that was on the PNG tab: what shows, outdated enemies,
     // the ping lifetime, pings per player, sounds. A ping on a friendly player asks nothing since 0.8.0 (it is a
@@ -127,7 +127,7 @@ namespace NOPings.Game
             RefreshWingmen();
         }
 
-        /// <summary>Seb (2026-12-21): the long title if it fits legibly, else the short one; decided once it is laid out.</summary>
+        /// <summary>Seb (2026-12-21): the long title if it fits at the TGT title's size (phase 13: never shrunk), else the short one.</summary>
         private static void CheckTitle()
         {
             if (titleChecked || title == null) return;
@@ -136,8 +136,7 @@ namespace NOPings.Game
             titleChecked = true;
             if (fits.Value) return;
             title.text = ShortTitle;
-            GameLook.Logged("wing title", "\"" + LongTitle + "\" does not fit at " + (GameLook.TitleMinScale * 100).ToString("0") + " % of the title size, \"" +
-                                          ShortTitle + "\" instead");
+            GameLook.Logged("wing title", "\"" + LongTitle + "\" does not fit at the TGT title's size, \"" + ShortTitle + "\" instead");
         }
 
         private static void Build(Transform content, MFDScreen source)
@@ -148,7 +147,7 @@ namespace NOPings.Game
             // 0.10.0: the boxes at the TGT tab's places (TgtLayout), the title in the TGT title's style and size.
             GameObject root = TgtLayout.Root(content, "NO-Pings wing screen", out TgtLayout.Measures m);
             TargetListSelector tgt = GameLook.Tgt();
-            title = GameLook.Title(root.transform, tgt != null && tgt.screen != null ? tgt.screen : source, LongTitle, m != null ? m.TitleHeight : -1);
+            title = GameLook.Title(root.transform, tgt != null && tgt.screen != null ? tgt.screen : source, LongTitle, m, ShortName);
             TgtLayout.Gap(root.transform, m, m != null ? m.TitleToBox : 0);
             rowHeight = GameLook.RowHeight(26);
 
@@ -200,7 +199,6 @@ namespace NOPings.Game
                 Changed();
             };
             r.Ui = GameLook.Row(parent, "Wingman row " + index, withBox: true, toggle, rowHeight);
-            r.Ui.Name.overflowMode = TextOverflowModes.Ellipsis;
             GameLook.ClickOn(r.Ui.Box, toggle);
             // The colour swatch is the row's icon; a click on it picks the next colour.
             GameLook.ClickOn(r.Ui.Icon, () =>
@@ -277,7 +275,8 @@ namespace NOPings.Game
                 bool selected = e != null && e.Selected;
                 r.Ui.Name.text = kind == PlayerRowKind.You ? "You" : GameContext.NameOf(id) + (kind == PlayerRowKind.Teammate ? "  (not a wingman)" : "");
                 r.Ui.Name.color = kind == PlayerRowKind.Wingman && !selected || kind == PlayerRowKind.Teammate ? TabUi.OffColor : Color.white;
-                r.Ui.Right.text = "";
+                // Phase 13: no right group; the name is cut before REMOVE / ASK and the scrollbar (RowLine).
+                r.Ui.Line.Set(null);
                 r.Ui.ShowBox(kind == PlayerRowKind.Wingman);
                 r.Ui.SetBox(selected);
                 r.Ui.Icon.sprite = Ui.Swatch;

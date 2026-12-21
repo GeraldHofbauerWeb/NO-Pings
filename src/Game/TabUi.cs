@@ -418,6 +418,23 @@ namespace NOPings.Game
             catch { return NOPings.Core.Distance.Label(metres); }
         }
 
+        /// <summary>
+        /// The game's own grid label for a map position ("Hc76", the TGT row's: GridLabels.GetGridPosition on
+        /// DynamicMap.gridLabels, 0.35 IL); empty outside the grid or without a map.
+        /// </summary>
+        internal static string GridText(GlobalPosition at)
+        {
+            try
+            {
+                DynamicMap map = DynamicMap.i;
+                return map != null && map.gridLabels != null ? map.gridLabels.GetGridPosition(at) ?? "" : "";
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
         /// <summary>The game's altitude reading (m or ft).</summary>
         internal static string AltitudeText(double metres)
         {

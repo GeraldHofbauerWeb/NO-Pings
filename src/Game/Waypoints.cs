@@ -6,6 +6,7 @@ using Ping = NOPings.Core.Ping;
 
 namespace NOPings.Game
 {
+    // Phase 18 (Seb, 2026-12-21): numbers 1 to 10, reused (WaypointNumbers); the route follows placement, not the number.
     // Waypoints (phase 2, Gerry 2026-12-20): Mod + right click on the map places WP1, WP2 ... at the height chosen in
     // the WP tab. They go only to the selected wingmen, live in the same book as the pings (category Waypoint) and stay
     // until deleted or the mission ends. The follow waypoint on the own aircraft is retired (phase 9, 0.7.0).
@@ -23,6 +24,8 @@ namespace NOPings.Game
         private static double nextTick;
         private static int prunedRevision = -1;
         private static bool followChecked;
+        /// <summary>Phase 18: the number of the last own waypoint placed (0 before the first), where the search for a free one starts.</summary>
+        private static int lastNumber;
 
         /// <summary>The radius for new waypoints (the config), also what a waypoint without its own completes at.</summary>
         internal static double NewRadius => Mathf.Clamp(Plugin.ArrivalRadius.Value, PingWire.MinRadius, PingWire.MaxRadius);
@@ -48,13 +51,24 @@ namespace NOPings.Game
         {
             ulong self = PingService.Self;
             if (self == 0) return false;
-            int number = RouteState.NextNumber(PingService.Book.Of(self));
+            // Phase 18 (Seb): WP1 to WP10, the first free number from the last placed; with all 10 taken the oldest goes first
+            // (removed everywhere, as a delete) and the new one takes its number (Core.WaypointNumbers).
+            List<Ping> own = PingService.Book.Of(self).Where(p => p.Kind == PingKind.Waypoint).ToList();
+            if (own.Count == 0) lastNumber = 0;
+            int number = WaypointNumbers.Next(own, lastNumber, out Ping replaced);
+            if (replaced != null)
+            {
+                if (Selection.IsSelected(replaced)) Selection.Clear();
+                PingService.RemoveOwn(replaced.Id);
+                Plugin.Debug("waypoint " + replaced.Name + " makes room (all " + WaypointNumbers.Max + " taken)");
+            }
             double? altitude = WaypointHeights.Metres(Plugin.WaypointHeight.Value, TabUi.Imperial);
             var wp = new Ping(self, PingService.NextId(), PingKind.Waypoint, at.x, at.z, 0, PingService.Now, PingSource.Player, number, altitude);
             // Its own radius from "radius for new waypoints", before it goes out, so the radius line can follow at once.
             Route.SetRadius(wp, NewRadius);
             bool ok = PingService.AddOwn(wp);
             if (!ok) return false;
+            lastNumber = number;
             SendRadius(wp);
             // Seb (2026-12-21): after placing, the WP tab's rows show the values for new waypoints again.
             Selection.Clear();
@@ -225,6 +239,7 @@ namespace NOPings.Game
         {
             Route.Clear();
             Selection.Clear();
+            lastNumber = 0;
         }
 
         /// <summary>"WP2", a wingman's "WP2 Seb".</summary>

@@ -5,11 +5,11 @@ summary: "Own waypoints and routes on this client: placing at the chosen height 
 anchors:
   - path: src/Game/Waypoints.cs
     symbol: Waypoints
-    lines: [18, 236]
-    hash: sha256:e2ad462bea5d848e
+    lines: [19, 251]
+    hash: sha256:f1e1f5abb7d7959f
     quote: internal static class Waypoints
 tags: [client]
-updated: 2026-12-21T00:54:45Z
+updated: 2026-12-21T14:52:29Z
 author: claude
 ---
 
@@ -30,3 +30,6 @@ Waypoints never expire and are cleared with the mission; Unping last and Clear m
 
 ## 0.8.0
 `Next(owner)` for NEXT; heights through `WaypointHeights.ShortText`.
+
+## 0.14.0 (phase 18)
+`PlaceAt` numbers by `WaypointNumbers` (remembers the last placed number, reset with the route); with all 10 taken the oldest is removed first (`PingService.RemoveOwn`, sent everywhere).

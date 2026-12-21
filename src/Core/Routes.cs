@@ -21,16 +21,24 @@ namespace NOPings.Core
 
         private readonly HashSet<(ulong, uint)> done = new HashSet<(ulong, uint)>();
         private readonly HashSet<(ulong, uint)> hidden = new HashSet<(ulong, uint)>();
-        private readonly Dictionary<ulong, (uint id, int number)> current = new Dictionary<ulong, (uint, int)>();
+        /// <summary>Each owner's current waypoint: its id and its place in the route (phase 18: placement, not the number).</summary>
+        private readonly Dictionary<ulong, (uint id, double created)> current = new Dictionary<ulong, (uint, double)>();
         private readonly Dictionary<(ulong, uint), double> radii = new Dictionary<(ulong, uint), double>();
 
         public bool IsDone(Ping p) => done.Contains((p.Sender, p.Id));
 
         public bool IsHidden(Ping p) => hidden.Contains((p.Sender, p.Id));
 
-        /// <summary>The owner's waypoints in route order (by number, then placement).</summary>
+        /// <summary>
+        /// The owner's waypoints in route order: by placement (phase 18, Seb: the numbers run 1 to 10 and wrap, so a new WP1
+        /// comes after WP2 to WP10; the number is only the label), then by id.
+        /// </summary>
         public static List<Ping> Ordered(IEnumerable<Ping> waypoints, ulong owner) =>
-            waypoints.Where(p => p.Sender == owner && p.Kind == PingKind.Waypoint).OrderBy(p => p.Number).ThenBy(p => p.Created).ToList();
+            waypoints.Where(p => p.Sender == owner && p.Kind == PingKind.Waypoint).OrderBy(p => p.Created).ThenBy(p => p.Id).ToList();
+
+        /// <summary>Whether <paramref name="p"/> comes after the place (created, id) in route order.</summary>
+        private static bool After(Ping p, (uint id, double created) place) =>
+            p.Created > place.created || (p.Created == place.created && p.Id > place.id);
 
         /// <summary>
         /// The owner's current waypoint: the one chosen before while it is still there, not done and not hidden; else the
@@ -44,12 +52,12 @@ namespace NOPings.Core
                 current.Remove(owner);
                 return null;
             }
-            if (current.TryGetValue(owner, out (uint id, int number) was))
+            if (current.TryGetValue(owner, out (uint id, double created) was))
             {
                 Ping same = route.Find(p => p.Id == was.id);
                 if (same != null && Open(same)) return same;
                 // Gone, done or hidden: the next open one after where it was.
-                Ping next = route.FirstOrDefault(p => p.Number > was.number && Open(p)) ?? route.FirstOrDefault(Open);
+                Ping next = route.FirstOrDefault(p => After(p, was) && Open(p)) ?? route.FirstOrDefault(Open);
                 Remember(owner, next);
                 return next;
             }
@@ -63,7 +71,7 @@ namespace NOPings.Core
         {
             done.Remove((p.Sender, p.Id));
             hidden.Remove((p.Sender, p.Id));
-            current[p.Sender] = (p.Id, p.Number);
+            current[p.Sender] = (p.Id, p.Created);
         }
 
         /// <summary>
@@ -90,7 +98,7 @@ namespace NOPings.Core
             List<Ping> all = waypoints as List<Ping> ?? waypoints.ToList();
             Ping now = Current(all, owner);
             if (now == null) return null;
-            return Ordered(all, owner).FirstOrDefault(p => p.Number > now.Number && Open(p));
+            return Ordered(all, owner).FirstOrDefault(p => After(p, (now.Id, now.Created)) && Open(p));
         }
 
         /// <summary>
@@ -105,7 +113,7 @@ namespace NOPings.Core
             Ping next = NextOf(all, owner);
             if (now == null || next == null) return null;
             done.Add((now.Sender, now.Id));
-            current[owner] = (next.Id, next.Number);
+            current[owner] = (next.Id, next.Created);
             return next;
         }
 
@@ -160,18 +168,46 @@ namespace NOPings.Core
         private void Remember(ulong owner, Ping p)
         {
             if (p == null) current.Remove(owner);
-            else current[owner] = (p.Id, p.Number);
+            else current[owner] = (p.Id, p.Created);
         }
 
-        /// <summary>
-        /// The number for a new waypoint: one more than the highest the owner has now, so WP1, WP2, WP3 in placement
-        /// order, and after all are deleted the route starts again at WP1.
-        /// </summary>
-        public static int NextNumber(IEnumerable<Ping> ownWaypoints)
+    }
+
+    /// <summary>
+    /// Waypoint numbers 1 to 10 (phase 18, Seb 2026-12-21: "the numbers do not grow without end"): a new own waypoint takes
+    /// the first free number, the search starting at the last placed number itself and going up, wrapping after 10 (so
+    /// an unticked last one's number is used again: WP5 unticked, the next is WP5); nothing is removed while a number is
+    /// free. With all 10 taken the oldest waypoint goes and the new one takes its number (WP1, then WP2 ...). With none
+    /// left the route starts again at WP1. The route order follows placement (<see cref="RouteState.Ordered"/>).
+    /// </summary>
+    public static class WaypointNumbers
+    {
+        public const int Max = PingLimits.DefaultMaxWaypoints;
+
+        /// <param name="own">The owner's waypoints (any order).</param>
+        /// <param name="lastPlaced">The number of the last one placed (0 before the first).</param>
+        /// <param name="replaced">The oldest waypoint that has to go first, or null.</param>
+        public static int Next(IEnumerable<Ping> own, int lastPlaced, out Ping replaced, int max = Max)
         {
-            int max = 0;
-            foreach (Ping p in ownWaypoints) if (p.Kind == PingKind.Waypoint && p.Number > max) max = p.Number;
-            return Math.Min(999, max + 1);
+            replaced = null;
+            List<Ping> list = (own ?? Enumerable.Empty<Ping>()).Where(p => p.Kind == PingKind.Waypoint).ToList();
+            if (list.Count == 0) return 1;
+            if (list.Count >= max)
+            {
+                replaced = list.OrderBy(p => p.Created).ThenBy(p => p.Id).First();
+                if (replaced.Number >= 1 && replaced.Number <= max) return replaced.Number;
+                list.Remove(replaced);
+            }
+            var taken = new HashSet<int>(list.Select(p => p.Number));
+            int start = lastPlaced >= 1 && lastPlaced <= max ? lastPlaced : 1;
+            for (int i = 0; i < max; i++)
+            {
+                int n = (start - 1 + i) % max + 1;
+                if (!taken.Contains(n)) return n;
+            }
+            // Every number taken by fewer waypoints than the cap (numbers from before 0.14.0): the oldest goes.
+            replaced = replaced ?? list.OrderBy(p => p.Created).ThenBy(p => p.Id).First();
+            return replaced.Number >= 1 && replaced.Number <= max ? replaced.Number : 1;
         }
     }
 

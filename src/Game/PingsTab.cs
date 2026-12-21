@@ -17,9 +17,9 @@ namespace NOPings.Game
     // unit ping's NATO icon, friend or foe from this viewer's side), the unit's short code (none for a ground ping), and
     // at the end "sender | grid | range | time" in the sender's colour (phase 13, RowLine). Unticking an own ping
     // removes it for everyone, someone else's hides it here until it expires (Core.PingVisibility); a row click centres
-    // the map on it (DynamicMap.SetMapTarget). Phase 17 (Seb): the ping settings (Pings to WHOLE TEAM, PING SOUNDS,
-    // Lifetime, Per player) are in the top box under CLEAR PINGS; the other settings stay on WING. An outdated contact's
-    // range column reads "-".
+    // the map on it (DynamicMap.SetMapTarget). Phase 17/18 (Seb): the top box holds PING ENTIRE TEAM and PING SOUNDS
+    // (full-name buttons, no captions), Lifetime and Per player, and CLEAR PINGS with its line at the bottom; the other
+    // settings stay on WING. An outdated contact's range column reads "-".
     internal static class PingsTab
     {
         private const string ShortName = "PNG";
@@ -197,6 +197,16 @@ namespace NOPings.Game
 
             // The TGT tab's filter box: CLEAR / PINGS like CLEAR / TARGETS, the sharing line beside it (Seb, 2026-12-21).
             GameObject top = TgtLayout.TopBox(root.transform, "Clear box", m, refreshers);
+            // Phase 18 (Seb): full-name buttons across the box first, one per row, no caption; then Lifetime and Per player;
+            // CLEAR PINGS with its line at the bottom.
+            GameLook.Switches(top.transform, null, new[] { (PanelLabels.PingEntireTeam, Plugin.ShareWithTeam) }, refreshers, Changed);
+            GameLook.Switches(top.transform, null, new[] { (PanelLabels.PingSounds, Plugin.PingSounds) }, refreshers, Changed);
+            GameLook.Choice(top.transform, "Lifetime", PanelChoices.Lifetimes.Length, i => PanelChoices.LifetimeLabels[i],
+                () => PanelChoices.NearestIndex(PanelChoices.Lifetimes, Plugin.Lifetime.Value),
+                i => Plugin.Lifetime.Value = (float)PanelChoices.Lifetimes[i], refreshers, Changed);
+            GameLook.Choice(top.transform, "Per player", PanelChoices.PingsPerPlayer.Length, i => PanelChoices.PingsPerPlayerLabels[i],
+                () => PanelChoices.NearestIndex(PanelChoices.PingsPerPlayer, Plugin.MaxPerPlayer.Value),
+                i => Plugin.MaxPerPlayer.Value = (int)PanelChoices.PingsPerPlayer[i], refreshers, Changed);
             float clearHeight = m != null && m.ClearSize.y > 10 ? m.ClearSize.y : 40;
             GameObject clearRow = GameLook.HRow(top.transform, "Clear", clearHeight);
             clearButton = GameLook.ClearStyle(clearRow.transform, PingRows.TwoLines("CLEAR PINGS"), clearHeight, () =>
@@ -213,15 +223,6 @@ namespace NOPings.Game
             LayoutElement hint = statusText.gameObject.AddComponent<LayoutElement>();
             hint.minWidth = hint.preferredWidth = 0;
             hint.flexibleWidth = 1;
-            // Phase 17 (Seb): the ping settings from WING, under CLEAR PINGS and the sharing line, in the MAP OPTIONS rows.
-            GameLook.Switches(top.transform, "Pings to", new[] { ("WHOLE TEAM", Plugin.ShareWithTeam) }, refreshers, Changed);
-            GameLook.Switches(top.transform, "Sound", new[] { ("PING SOUNDS", Plugin.PingSounds) }, refreshers, Changed);
-            GameLook.Choice(top.transform, "Lifetime", PanelChoices.Lifetimes.Length, i => PanelChoices.LifetimeLabels[i],
-                () => PanelChoices.NearestIndex(PanelChoices.Lifetimes, Plugin.Lifetime.Value),
-                i => Plugin.Lifetime.Value = (float)PanelChoices.Lifetimes[i], refreshers, Changed);
-            GameLook.Choice(top.transform, "Per player", PanelChoices.PingsPerPlayer.Length, i => PanelChoices.PingsPerPlayerLabels[i],
-                () => PanelChoices.NearestIndex(PanelChoices.PingsPerPlayer, Plugin.MaxPerPlayer.Value),
-                i => Plugin.MaxPerPlayer.Value = (int)PanelChoices.PingsPerPlayer[i], refreshers, Changed);
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
 
             rowHeight = GameLook.RowHeight(28);

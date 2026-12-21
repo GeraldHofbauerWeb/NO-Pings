@@ -5,11 +5,11 @@ summary: "Draws the active pings on the maximized map: markers under DynamicMap.
 anchors:
   - path: src/Game/MapLayer.cs
     symbol: MapLayer
-    lines: [36, 451]
-    hash: sha256:fc8cbff19c21c489
+    lines: [36, 467]
+    hash: sha256:aaa3b79f0975354b
     quote: internal static class MapLayer
 tags: [client]
-updated: 2026-12-21T04:32:21Z
+updated: 2026-12-21T14:52:29Z
 author: claude
 ---
 
@@ -49,3 +49,6 @@ A unit ping gets a `PingBoxes` copy of the game's lock box (hidden while the gam
 
 ## 0.13.0 (phase 17)
 No flash and no map icon repaint (the icon keeps the game's colours). The box's top line (`PingBoxes.Box.Top`) "TGT" / "PNG", shown, dimmed and masked with the name; its range `PingRange.Map` ("RNG -" while outdated); the fallback label "-".
+
+## 0.14.0 (phase 18)
+While the game's lock box is on the unit our box stays placed like it with square, name and range off; the top line shows above the game's name per `PingBoxes.LockBoxState` (`LockedTopLine`).

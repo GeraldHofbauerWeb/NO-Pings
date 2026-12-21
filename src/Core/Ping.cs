@@ -83,12 +83,13 @@ namespace NOPings.Core
         public const double DefaultGroundLifetime = PanelChoices.DefaultLifetime;
         public const double DefaultTargetLifetime = PanelChoices.DefaultLifetime;
         public const int DefaultMaxPerSender = 5;
-        public const int DefaultMaxWaypoints = 12;
+        /// <summary>Phase 18 (Seb): waypoints WP1 to WP10; the server half keeps a wider cap of its own.</summary>
+        public const int DefaultMaxWaypoints = 10;
 
         public double GroundLifetime { get; }
         public double TargetLifetime { get; }
         public int MaxPerSender { get; }
-        /// <summary>Waypoints per player; a 13th drops his oldest.</summary>
+        /// <summary>Waypoints per player; an 11th drops his oldest (the placing side frees its number first, WaypointNumbers).</summary>
         public int MaxWaypoints { get; }
 
         /// <summary>Out-of-range config values are clamped: lifetimes to 5 s to 1 h, the cap to 1 to 20.</summary>

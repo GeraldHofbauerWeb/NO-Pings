@@ -5,11 +5,11 @@ summary: "Draws the waypoints on the maximized map with the game's own pieces: c
 anchors:
   - path: src/Game/WaypointMap.cs
     symbol: WaypointMap
-    lines: [30, 356]
-    hash: sha256:a45374a45cc85143
+    lines: [30, 357]
+    hash: sha256:85766c2b7d974b42
     quote: internal static class WaypointMap
 tags: [client]
-updated: 2026-12-20T03:06:20Z
+updated: 2026-12-21T14:52:29Z
 author: claude
 ---
 
@@ -26,3 +26,6 @@ Gerry and Seb (2026-12-20): reuse the vanilla waypoint system, client-side only.
 **0.3.6:** on the minimap too (no labels there); markers upright, the line's angle set in the map's own frame because `PlaceMarker` sets a world angle; each route in its player's colour, the own one too.
 
 **0.3.8:** `LabelTemplate` exposes the objective marker's label for the ping labels.
+
+## 0.14.0
+The route lines are drawn in placement order (creation time), as `RouteState.Ordered`.

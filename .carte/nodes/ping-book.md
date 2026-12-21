@@ -14,7 +14,7 @@ anchors:
     hash: sha256:c656c429205af903
     quote: public sealed class Ping
 tags: [core]
-updated: 2026-12-21T00:32:53Z
+updated: 2026-12-21T14:52:29Z
 author: claude
 ---
 
@@ -34,3 +34,6 @@ author: claude
 
 ## 0.7.0
 The follow kind is not carried (rejected) and has no cap group. A replacement with the same creation time (within 0.5 s) keeps its place, so an edited waypoint is not the newest for the cap; a newer copy of an id moves to the end.
+
+## 0.14.0
+`PingLimits.DefaultMaxWaypoints` is 10 (the server model keeps 50).

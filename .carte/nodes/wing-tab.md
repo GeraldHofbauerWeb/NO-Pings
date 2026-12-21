@@ -6,10 +6,10 @@ anchors:
   - path: src/Game/WingTab.cs
     symbol: WingTab
     lines: [19, 309]
-    hash: sha256:b2c85f740f2effc9
+    hash: sha256:5195dbc80c7dcaa3
     quote: internal static class WingTab
 tags: [client, phase-10]
-updated: 2026-12-21T04:32:22Z
+updated: 2026-12-21T14:52:30Z
 author: claude
 ---
 
@@ -32,3 +32,6 @@ Its rows report as "WING" (`RowLine.Columns` without columns: the text size and 
 
 ## 0.13.0 (phase 17)
 Top box: "Enemies MARK OUTDATED", "On the HUD WINGMAN NAMES". The settings box: Show rows, the server note, the keys hint last. "N not on this server", the swatch line and the lifetime sentence are gone.
+
+## 0.14.0 (phase 18)
+Top box: HIGHLIGHT OUTDATED CONTACTS and WINGMAN NAMES ON HUD, full width, no captions.

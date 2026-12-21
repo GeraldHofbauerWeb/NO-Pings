@@ -10,8 +10,8 @@ namespace NOPings.Game
 {
     // The "WING" tab on the map's left side panel, button 5 (phase 10, Seb 2026-12-21; a copy of the HUD tab like PNG),
     // titled "GROUP MANAGEMENT AND SETTINGS" ("GROUP AND SETTINGS" when the long one does not fit at the TGT title's
-    // size; phase 13: titles never shrink). First the group box: "Enemies MARK OUTDATED" and "On the HUD WINGMAN NAMES"
-    // (phase 17; "Pings to WHOLE TEAM" went to the PNG tab with the lifetime, pings per player and sounds), the players
+    // size; phase 13: titles never shrink). First the group box: "HIGHLIGHT OUTDATED CONTACTS" and "WINGMAN NAMES ON HUD"
+    // (phase 18, full-name buttons; "Pings to WHOLE TEAM" went to the PNG tab in phase 17), the players
     // (you, the wingmen on the server with their colour swatch and box = gets my waypoints and pings, REMOVE; the other
     // teammates with the mod, ASK) and the requests (ACCEPT, DECLINE). Then the settings box: what shows, the server
     // note and the keys hint. A ping on a friendly player asks nothing since 0.8.0 (it is a friendly unit ping): ASK here
@@ -154,10 +154,10 @@ namespace NOPings.Game
 
             // The group (from the WP tab's Wingmen page, 0.5.0-0.7.0).
             GameObject team = TgtLayout.TopBox(root.transform, "Group box", m, refreshers);
-            // Phase 17 (Seb): MARK OUTDATED where "Pings to" was (that went to the PNG tab with the other ping settings).
-            GameLook.Switches(team.transform, "Enemies", new[] { ("MARK OUTDATED", Plugin.StaleContacts) }, refreshers, Changed);
-            // Phase 6 (Seb): the wingmen's names next to their aircraft on the HUD, all the time.
-            GameLook.Switches(team.transform, "On the HUD", new[] { ("WINGMAN NAMES", Plugin.WingmanNames) }, refreshers, Changed);
+            // Phase 17/18 (Seb): full-name buttons across the box, one per row, no captions: the outdated contacts' colour
+            // and "?" (MARK OUTDATED), and the wingmen's names next to their aircraft on the HUD (phase 6).
+            GameLook.Switches(team.transform, null, new[] { (PanelLabels.HighlightOutdated, Plugin.StaleContacts) }, refreshers, Changed);
+            GameLook.Switches(team.transform, null, new[] { (PanelLabels.WingmanNamesOnHud, Plugin.WingmanNames) }, refreshers, Changed);
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
             wingmenList = GameLook.List(root.transform, "Wingman list", VisibleWingmanRows, rowHeight, 4);
             wingmenEmpty = TabUi.Label(root.transform, "No other player with NO-Pings on your side.", 13, 18);

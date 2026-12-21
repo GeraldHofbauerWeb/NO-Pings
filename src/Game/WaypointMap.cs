@@ -87,7 +87,8 @@ namespace NOPings.Game
                 if (c != null) currents.Add((c.Sender, c.Id));
             }
             var previous = new Dictionary<ulong, Vector3>();
-            foreach (Ping p in listed.OrderBy(p => p.Sender).ThenBy(p => p.Kind).ThenBy(p => p.Number).ThenBy(p => p.Created))
+            // Phase 18: the route lines follow placement (the numbers 1 to 10 wrap), as RouteState.Ordered.
+            foreach (Ping p in listed.OrderBy(p => p.Sender).ThenBy(p => p.Kind).ThenBy(p => p.Created).ThenBy(p => p.Id))
             {
                 if (!markers.TryGetValue((p.Sender, p.Id), out Marker m)) continue;
                 bool visible = !Waypoints.Route.IsHidden(p);

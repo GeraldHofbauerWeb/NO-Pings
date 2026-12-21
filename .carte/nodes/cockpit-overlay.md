@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [33, 558]
-    hash: sha256:29255a7c0bcd3599
+    lines: [33, 583]
+    hash: sha256:830a812bb1ffbeeb
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-21T04:32:21Z
+updated: 2026-12-21T14:52:29Z
 author: claude
 ---
 
@@ -51,3 +51,6 @@ Label ranges through `GameRange` (3D from the own aircraft, none without one), r
 
 ## 0.13.0 (phase 17)
 No flash: the label in the ping colour at once. A unit ping's label `PingLines.HudText` with "TGT" / "PNG" above the code (the game's layout kept), at an arrow `PingLines.EdgeText`; no range while the contact is outdated (`GameRange.Accurate`, asked every update; the fallback's text key holds it too).
+
+## 0.14.0 (phase 18)
+A locked pinged unit: our marker off, but `PingLines.LockedHudText` through `HudLabels` at the game's marker (`LockedAnchor`: the HUD marker, else the known position's screen point); none off screen.

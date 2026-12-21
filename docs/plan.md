@@ -1454,6 +1454,39 @@ Seb, after 0.13.0:
 
 1. **Waypoint numbers with a gap:** the first free number; nothing is removed while one is free.
 
+### Built (0.14.0, 2026-12-21)
+
+- **WING top box:** "HIGHLIGHT OUTDATED CONTACTS" (`StaleContacts`) and "WINGMAN NAMES ON HUD" (`WingmanNames`), one
+  per row across the inner width, no caption column (`Core.PanelLabels`); settings unchanged.
+- **PNG top box,** top to bottom: "PING ENTIRE TEAM", "PING SOUNDS" (full-width, no captions), "Lifetime", "Per
+  player", then CLEAR PINGS (TGT clear button size) with its "Pings: ..." line at the bottom; the box hugs its rows.
+- **Pinged and locked:**
+  - HUD: while the player has a pinged unit locked, our marker look and our label stay off (the game's lock look), but
+    the top line is drawn as a copy of the game's lock text (`PingLines.LockedHudText`): "TGT" / "PNG" with every other
+    line blank, at the unit's HUD marker (else its known position's screen point), so it sits above the game's code
+    whether the game shows its lock text for that unit or not. Off screen there is no line (no code to sit above).
+  - Map: our box stays placed like the game's lock box with its square, name and range off; its top line stays above
+    the game's `infoName`, hidden with the game's texts and at half strength while the game masks that box
+    (`PingBoxes.LockBoxState`: `infoName` off = `Show(false)`, `infoRange` off = `Mask`; `Core.LockedTopLine`).
+  - Unlocking gives the full ping look back; a ping's end leaves the game's lock alone.
+- **Waypoints 1 to 10** (`Core.WaypointNumbers`):
+  - `PingLimits.DefaultMaxWaypoints` 10 (the server half keeps 50);
+  - a new own waypoint takes the first free number, searching from the last placed number itself (so a just-unticked
+    last waypoint's number comes back: Seb's "WP5 unticked, the next is WP5") upward, wrapping after 10;
+  - with all 10 taken the oldest is removed first (sent as a removal, so every receiver drops it) and the new one takes
+    its number; with none left the numbering starts at 1 again.
+- **Route order by placement:** `RouteState.Ordered` sorts by creation time, then id; the current pointer remembers (id,
+  creation time); "the next after where it was", NEXT, SET CURRENT, the reach logic, the WP list and the map's route
+  lines (`WaypointMap`) follow placement. An edited waypoint keeps its creation time (`WaypointEdit.WithAltitude`), and
+  a wingman's waypoints carry their age on the wire, so the order holds on every client.
+- **Server half and PingApi:**
+  - route state on the wire is by id (`NOP1|V`: current id and done ids), never by number;
+  - the server book keeps 50 waypoints per player and accepts repeated numbers (test);
+  - `PingApi.Waypoints` lists them with their names in book order;
+  - NO-Commander takes no waypoints (only commander-to-player pings since 0.20.3);
+  - nothing assumed unique or increasing numbers, so neither needed a change.
+- **Not touched:** the tab row text sizing (open point 0, Gerry's).
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1504,7 +1537,7 @@ Seb, after 0.13.0:
     ping settings in the PNG top box, WING and WP tidied. Built 2026-12-21 as 0.13.0, in-game test open.
 18. Full-label buttons, the TGT / PNG line kept while locked, waypoints 1 to 10 (plan above, Seb 2026-12-21): WING and
     PNG buttons without captions; CLEAR PINGS at the bottom of the PNG box; the top line stays on a locked ping; at
-    most 10 waypoints with numbers reused, the route in placement order.
+    most 10 waypoints with numbers reused, the route in placement order. Built 2026-12-21 as 0.14.0, in-game test open.
 
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT
@@ -1643,6 +1676,12 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 125 | Map masking | A ping's mark within 80 units of a newer ping's mark or any game lock box is masked: half strength, the name dimmed, no RNG (a ground ping: no range); replaces the map's 2e rule; the HUD keeps it (Seb, 2026-12-21; 0.12.0) |
 | 126 | Outdated pings without a range | The viewer side's `IsTargetPositionAccurate(unit, 20)` at every label update: map "RNG -", HUD no range (the lines in place), PNG "-"; back once accurate (Seb, 2026-12-21; 0.13.0) |
 | 127 | No flash | The fresh-ping flash is removed; the ping colour from the first frame; supersedes 112 (Seb, 2026-12-21; 0.13.0) |
-| 128 | Top line | "TGT" over an enemy unit ping's code, "PNG" over a friendly's, none on ground pings; the game's lock text layout kept on the HUD (a balancing line below), a copy of `infoName` one line up on the map; masked and dimmed with the code; none while locked (Seb, 2026-12-21; 0.13.0) |
+| 128 | Top line (the "none while locked" part superseded by 133) | "TGT" over an enemy unit ping's code, "PNG" over a friendly's, none on ground pings; the game's lock text layout kept on the HUD (a balancing line below), a copy of `infoName` one line up on the map; masked and dimmed with the code; none while locked (Seb, 2026-12-21; 0.13.0) |
 | 129 | Box-only map pings | The unit's map icon keeps the game's colours (selected > wingman > outdated > side); only the ping box and its texts take the ping colour (Seb, 2026-12-21; 0.13.0) |
 | 130 | Settings moved | WHOLE TEAM, PING SOUNDS, Lifetime, Per player in the PNG top box; MARK OUTDATED in WING's top box; WING's three grey lines and WP's hint gone; the keys hint last in WING's settings box; ROUTE LINES under "Reached within" (Seb, 2026-12-21; 0.13.0) |
+| 131 | Full-name buttons | WING: HIGHLIGHT OUTDATED CONTACTS, WINGMAN NAMES ON HUD; PNG: PING ENTIRE TEAM, PING SOUNDS; one per row across the box, no caption column (Seb, 2026-12-21; 0.14.0) |
+| 132 | PNG box order | The two buttons, Lifetime, Per player, then CLEAR PINGS with its line at the bottom (Seb, 2026-12-21; 0.14.0) |
+| 133 | Top line while locked | A try: the TGT / PNG line stays on a locked ping, alone above the game's lock text on the HUD and above the game's lock box name on the map (hidden with its texts, half strength while masked); everything else is the lock's (Seb, 2026-12-21; 0.14.0) |
+| 134 | Waypoints 1 to 10 | At most 10 own waypoints; the first free number searching from the last placed one (WP5 unticked: the next is WP5); all taken: the oldest goes and its number is reused; none left: WP1; the server keeps 50 (Seb, 2026-12-21; 0.14.0) |
+| 135 | Route by placement | The route (current, NEXT, SET CURRENT, reach, list, route lines) follows placement order; the number is only the label (Seb, 2026-12-21; 0.14.0) |
+| 136 | NO-Commander scope | NO-Commander scope (Seb 2026-12-21): no waypoints; commander-to-player pings only; player pings stay between players; the integration is refined after the main UI. |

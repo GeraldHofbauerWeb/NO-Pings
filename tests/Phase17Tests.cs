@@ -5,14 +5,12 @@ using Xunit;
 public class PingTopLineTests
 {
     [Theory]
-    [InlineData(PingLookKind.EnemyUnit, false, "TGT")]
-    [InlineData(PingLookKind.FriendlyUnit, false, "PNG")]
-    [InlineData(PingLookKind.Ground, false, null)]
-    [InlineData(PingLookKind.UnknownUnit, false, null)]
-    [InlineData(PingLookKind.EnemyUnit, true, null)]
-    [InlineData(PingLookKind.FriendlyUnit, true, null)]
-    public void TheTopLine_PerKind(PingLookKind kind, bool locked, string expected) =>
-        Assert.Equal(expected, PingLines.TopLine(kind, locked));
+    [InlineData(PingLookKind.EnemyUnit, "TGT")]
+    [InlineData(PingLookKind.FriendlyUnit, "PNG")]
+    [InlineData(PingLookKind.Ground, null)]
+    [InlineData(PingLookKind.UnknownUnit, null)]
+    public void TheTopLine_PerKind(PingLookKind kind, string expected) =>
+        Assert.Equal(expected, PingLines.TopLine(kind));
 
     [Fact]
     public void TheHudLabel_KeepsTheGamesLayout()

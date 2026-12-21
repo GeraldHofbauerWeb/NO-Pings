@@ -1688,6 +1688,46 @@ Seb's 0.14.2 test, so far:
 - **Order:** PNG rows `Line.Set(sender, time, grid, range)` with the time, grid and range samples in that order.
 - Tests 748 (`Phase20Tests`; phase 19's outdated-row test now expects the range). Built by me, not the agent.
 
+## Phase 21 (plan, Seb 2026-12-21): no duplicate pings of one unit
+
+Seb's bug: pressing the ping button on the map repeatedly with a unit nearby creates duplicate pings of the same unit
+that fill up the list.
+
+- **Cause:** every press makes a new ping with a new id (`PingService.PlaceOwn`); nothing checks for an active ping on
+  the same unit, only the per-player cap (1 / 3 / 5 / 10) pushes the oldest out. The cockpit press goes the same way.
+- **What the game does (0.35 IL):** `DynamicMap.SelectFromMap` takes the nearest unit icon within 100 px of the mouse
+  whose image is a raycast target; `MapIcon.SelectIcon` turns that off for a selected icon, so a click next to a lock
+  goes to the nearest unit NOT locked yet. Our ping pick (`HoverPick.NearestUnit`) uses the same 100 px but ignores
+  the raycast condition (0.10.0, decision 104), so a locked unit can be pinged.
+
+### Seb's answers (2026-12-21)
+
+1. **Like the map lock:** a press near an existing ping first pings another unit close by, within the game's distance;
+   only when no other unit is in range, or all in range are pinged already, the existing ping is refreshed.
+2. **Two senders, one unit:** merged into one ping; the newer sender takes it over.
+
+### Plan
+
+1. **The map pick for a press** (`HoverPick`): of the pickable unit icons within 100 px (the game's radius; locked units
+   still count, decision 104), the nearest unit WITHOUT an active unit ping (from anyone) is pinged. When every unit in
+   range has one, the press refreshes the nearest of them. No unit in range: a ground ping, as now. The own aircraft
+   keeps its ground ping below it (phase 9).
+2. **Refresh** (`PingService`): an own active ping on that unit keeps its id; its creation time becomes now (the timer
+   restarts), its point becomes the side's current known position, it moves to the top of the list and is sent again
+   (receivers replace it by id and move it to the newest, `PingBook.Add`), with the ping sound. A unit pinged by another
+   player: the press takes it over (point 3).
+3. **One ping per unit** (`Core.PingBook`, on every client and the server half alike, so no new wire message): when a
+   unit ping arrives (own or a teammate's) for a unit that already has an active unit ping from another sender, the
+   older one leaves the book; the newest sender's ping stays. The PNG row, the HUD and the map show that one ping.
+4. **Cockpit press:** the game's target-select pick stays (no cycling there); a press on a unit that already has an
+   active ping refreshes it (own) or takes it over (another sender's) instead of adding a duplicate.
+5. **Not changed:** ground pings (each press is a new ping, as now; Seb reported unit pings only), waypoints, the
+   per-player cap.
+6. **Tests:** Core: the pick order (the nearest unpinged within 100 px first; all pinged: the nearest pinged refreshed;
+   none in range: ground), refresh (same id, new time, newest in the list), one ping per unit (the newer sender wins, on
+   arrival in any order of senders), no duplicate from the cockpit press.
+7. Version 0.14.4.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1747,6 +1787,8 @@ Seb's 0.14.2 test, so far:
 20. PNG rows like the TGT rows (plan above, Seb 2026-12-21, 0.14.2 test): the right group ends at the visible edge; an
     outdated contact "?" for the grid with its range kept; the label right behind the icon (PNG and WP); sender | timer |
     grid | range. Built 2026-12-21 as 0.14.3, in-game test open.
+21. No duplicate pings of one unit (plan above, Seb 2026-12-21): a press pings the nearest unpinged unit within the game's
+    100 px first, else refreshes the pinged one; one ping per unit across senders, the newest wins.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under

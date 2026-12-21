@@ -136,7 +136,8 @@ namespace NOPings.Game
                 PingMark mark = PingMarks.Of(row.Ping, row.Sender, row.DistanceLabel, listStyle: true, hud: true);
                 r.Ui.Icon.sprite = mark.Icon;
                 r.Ui.Icon.preserveAspect = true;
-                r.Ui.Icon.color = mark.IconColour;
+                // Phase 14 (Seb): a unit ping's icon in the ping colour, orange or teal, as on the HUD and the map.
+                r.Ui.Icon.color = mark.Frame ?? mark.IconColour;
                 r.Ui.SetIconFrame(null);
                 // Phase 13 (Seb): the unit's code (a ground ping has none), then "You | Hc76 | 4.7nm | 0:41" at the end.
                 r.Ui.Name.text = PingRowText.Main(mark.Layout);

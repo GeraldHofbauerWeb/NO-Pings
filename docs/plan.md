@@ -972,6 +972,105 @@ Seb's 0.10.0 test (screenshot "ui 2" pending):
   the heights next to the TGT filter box's.
 
 
+## Phase 14 (plan, Seb 2026-12-21): outdated contacts on the HUD; pings that recolour like a lock
+
+Seb's 0.10.0 test with reference shots "2a ref" (text size) and "2e ref" (several pings in one place), Discord
+2026-12-21 ~03:03:
+- **(2a)** the HUD ping labels are about three times the game's lock text ("BNKR 4.3nm", "RDR 9.9nm", "You 1.7nm"
+  next to the game's small "VL-49" lock label and "Destroy Vehicle Depots 7.0nm");
+- **(2e)** pinged vehicles in a convoy stack their labels into an unreadable block. Seb's "ui2" shot shows the same on
+  the map ("APC/SPAAG 2.1nm").
+
+### What the game does (0.35 IL)
+
+- `CombatHUD.RefreshSettings` sets the lock text `targetInfo.fontSize = (int)PlayerSettings.hmdTextSize` (and
+  `targetText` from `overlayTextSize`). The size is in the units of the HUD canvas `targetInfo` sits on. NO-Pings'
+  label uses the same number on its own overlay canvas with another scale, so it comes out far bigger.
+- Legacy HUD markers carry the game's own `outdated` flag (`HUDUnitMarker.SetOutdated`, half alpha; the test is
+  `IsTargetPositionAccurate(unit, 20)`, the same as the map's outdated colour). The physical HUD halves the alpha of
+  a marker that is not observed.
+- A locked friendly gets `targetUnitSpriteFriendly`, the X that warns against friendly fire; a locked hostile keeps its
+  icon and turns the selected (green) colour.
+
+### Plan
+
+1. **Outdated contacts on the HUD:** an enemy contact the game calls outdated gets the outdated colour (the map's and
+   the TGT row's grey-red) on both HUDs, keeping the game's alpha. Selected and locked keep the game's colours.
+2. **Colour order on a HUD marker:** the player's lock (the game's green) > ping > wingman > outdated > the game's side
+   colour. Exactly one applies.
+3. **(2b) Enemy ping:** the unit's OWN icon and its label turn orange (the "Enemy unit ping" slot, `#FF7A00`), like a
+   lock turns it green. No frame and no sprite swap. The player's lock still overrides.
+4. **(2c) Friendly ping:** the same in teal (the "Friendly unit ping" slot, new default teal), keeping the unit's own
+   icon. Never the lock's X sprite: a ping only recolours and labels.
+5. **(2a) Label exactly like the lock's:**
+   - a copy of `CombatHUD.targetInfo` as a sibling on the same HUD canvas, so `(int)hmdTextSize` gives the same size
+     on screen and follows the setting;
+   - the same text layout as the game (name or code, three line breaks, `DistanceReading`);
+   - the physical HUD the same way with its own lock text (research: `PhysicalHMDCenter.UpdateTargetInfo`);
+   - ground pings and the edge arrows use the same text.
+6. **(2e) No stacked labels:** within a small screen area only the newest ping's label shows (code and range); the
+   others there keep only their colour. The area follows the label size. The same on the map.
+7. **Tests:** the colour order, the label suppression by area and age, the friendly sprite rule (never the X), the
+   size rule taken from the game's text.
+
+### Seb's answers (2026-12-21)
+
+1. **Teal:** picked by us, around `#00B39E`, checked for distance to the wingman cyan `#00FFFF`, the palette cyan
+   `#40FFFF` and the HUD greens; added to the Lunacy colour doc for Seb to compare.
+2. **Teal everywhere:** the map's friendly frame turns teal too. Friendly pings are teal on the HUD, the map and the PNG
+   list; enemy pings orange everywhere. The phase 5 slot "Friendly unit ping" gets the teal default.
+3. **(2e) on the HUD and the map.**
+
+### Added: the fresh-ping flash (Seb, 2026-12-21)
+
+- When a unit ping is new, the unit's marker and its label flash twice within about 1 s between the unit's normal colour
+  and the ping colour, then stay in the ping colour: enemy red, orange, red, orange, then orange; friendly blue, teal,
+  blue, teal, then teal. The game's normal side colour and the ping slot colour only, never the game's warning colour.
+- All pings, one's own too (it confirms the ping landed); on both HUDs and on the map (frame and labels).
+- The game's own marker flash is the missile warning (`ThreatList.OnMissileWarning` -> `CombatHUD.FlashMarker` ->
+  `HUDUnitMarker.SetFlashing`; physical `MarkerInput.isFlashing`). It always wins: missile warning (game) > lock (game
+  green) > ping (with its flash) > wingman > outdated > side. A ping flash is two flashes only and never the warning
+  colour, so it cannot pass for that warning.
+- Tests: the flash timeline (colour at t), the order with a missile warning, every ping flashes.
+
+### Built (0.11.0, 2026-12-21)
+
+- **Colour order** (`Core.HudColours`, `Game.PingLocks`): missile warning (game) > lock (game) > ping (with its flash) >
+  wingman > outdated > side, one applies.
+  - Legacy HUD: the game repaints a marker only on events (`UpdateColor`) and every frame only while `fresh` (a new
+    contact's 1 s fade from the warning colour) or `flashing` (the missile warning, a 20 rad/s blink with the warning
+    colour); NO-Pings paints pinged and outdated markers every frame after the HUD update, at the game's alpha
+    (`opacity`, halved while outdated at full size), and leaves a marker to the game while it flashes, is selected, or
+    (unpinged) fades in as new; a marker it stops painting gets `UpdateColor` back. Outdated markers are tracked through
+    a postfix on `SetOutdated`, so only those are looked at.
+  - Physical HUD: the same order in the `SetupMarkerForUnit` postfix (wingman colour included now); `isSelected` is no
+    longer set for pings (0.10.0 did, which stopped a pinged unit's missile warning blink); the outdated test is the
+    game's `IsTargetPositionAccurate(unit, 20)` (buildings, scenery, containers never).
+- **Ping look:** the unit's own icon (no sprite swap, never the lock's X on a friendly), the lock's full size kept from
+  0.10.0, in the ping colour; on the map the frame and labels in the ping colour; in the PNG list the icon and the row
+  text. Unit-ping labels take the ping colour everywhere (`PingStyle.LabelInSenderColour` false); ground pings keep the
+  sender's.
+- **Teal** `#00AE9A` (near Seb's `#00B39E`, CIEDE2000 1.4 from it): CIEDE2000 21.0 from the wingman cyan `#00FFFF`,
+  21.2 from the palette cyan `#40FFFF`, 31.9 from the green `#00FF00`, 24.1 from the spring green `#40FF9F`, 35.8 from
+  the map's friendly blue `#008FFF`, 53 from the orange; CIE76 at least 30 from every meaning colour. The new default
+  of "NO-Pings Friendly Unit Ping"; a theme file older than version 2 that still holds the old `#2F5BFF` takes the teal,
+  one chosen later stays. Added to the Lunacy colour document's variables (`design/make_sketch.py`).
+- **Flash** (`Core.PingFlash`, `Core.FlashClock`): 0.25 s steps, normal, ping, normal, ping, then steady from 0.75 s;
+  counted from when this client first saw the ping (HUD and map in step), no flash for a ping first seen older than 2 s.
+- **Labels (2a, `Game.HudLabels`):** pooled copies of the game's own lock text as siblings on its HUD
+  (`CombatHUD.targetInfo` on the legacy HUD; `PhysicalHMDCenter.targetInfo`, placed with
+  `CameraHelper.ScreenToCollimatedLocal` like `UpdateTargetInfo` does, on the physical one); size, font, material and
+  layout copied from it every frame, so the text-size setting applies. Text as the game writes it: `"[player]\ncode\n\n\nrange"`
+  at the marker for a unit, the sender's name the same way for a ground ping, one line at an edge arrow, one line under a
+  waypoint's icon. The overlay's own labels stand in only while the game's text is not there.
+- **No stacked labels (2e, `Core.LabelSpread`):** within 4 x 5 label sizes of a shown label only the newest ping's
+  label shows; on the HUD and the maximized map; the markers keep their colours.
+- **Physical lock text (IL):** `PhysicalHMDCenter.UpdateTargetInfo` takes the first target of
+  `WeaponManager.GetTargetList()`, its screen position from `PhysicalHUDMarkerManager.TryGetMarker` (else
+  `WorldToScreenPoint`), sets `targetInfo.transform.localPosition = CameraHelper.ScreenToCollimatedLocal(camera, screen,
+  PhysicalHUDRoot.i.CollimationDistance)` and the text `"[player]\ncode\n\n\n" + DistanceReading` (the distance in 1 m steps
+  below 1 km, else 50 m); `ApplyTextSizes` sizes it through `PhysicalTextScaler.Apply(PhysicalHUDScaling.TextFactor, ...)`.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1006,6 +1105,9 @@ Seb's 0.10.0 test (screenshot "ui 2" pending):
 13. Row info, titles, right edge (plan above, Seb 2026-12-21): sender | grid | range | time at a PNG row's end with
     long names cut; titles exactly like TGT's; no text into the right border; a compact PNG top box. Built 2026-12-21 as
     0.10.1, in-game test open.
+14. Outdated contacts on the HUD; pings that recolour like a lock (plan above, Seb 2026-12-21): one colour order per HUD
+    marker; enemy pings orange, friendly teal, the unit's own icon; a fresh ping flashes twice; labels as copies of the
+    game's lock text; no stacked labels. Built 2026-12-21 as 0.11.0, in-game test open.
 
 ## Decisions
 
@@ -1120,3 +1222,9 @@ Seb's 0.10.0 test (screenshot "ui 2" pending):
 | 106 | Row columns | Laid out from the row's right edge inward with fixed widths per list (the longest sample of the unit system, digits made the widest, or a longer value shown); the sender at most 40 % and cut first, then the main label; the scrollbar taken off while it shows; the same for WP and WING rows (`RowColumns`, `RowLine`; Seb, 2026-12-21; 0.10.1) |
 | 107 | Titles | A copy of the TGT title's text settings and rect, never shrunk (with auto-sizing on in the TGT title, not above its shown size); WING's short title when the long one does not fit at that size (Seb, 2026-12-21; 0.10.1) |
 | 108 | Top boxes | Hug their content with the TGT filter box's inner inset, no least height; the list below takes the rest (Seb, 2026-12-21; 0.10.1) |
+| 109 | HUD colour order | One colour per HUD marker: missile warning (game) > lock (game green) > ping (with its fresh flash) > wingman > outdated > side; the game's alpha kept; outdated contacts on both HUDs in the map's outdated colour (`HudColours`; Seb, 2026-12-21; 0.11.0) |
+| 110 | Ping look | A ping recolours the unit's own icon at the lock's size; no sprite swap, never the friendly lock's X, no frame on the HUD; enemy orange `#FF7A00`, friendly teal `#00AE9A` on the HUD, the map (frame, labels) and the PNG list (Seb, 2026-12-21; 0.11.0) |
+| 111 | Teal | `#00AE9A`, CIEDE2000 at least 20 from the cyans and greens, 36 from the map's friendly blue; the "Friendly unit ping" default; an old file with `#2F5BFF` moves to it (colour file version 2) (Seb, 2026-12-21; 0.11.0) |
+| 112 | Fresh-ping flash | Twice in 0.25 s steps between the unit's normal colour and the ping colour, then steady; every ping, one's own too; HUD and map; from first sight here, none for a ping first seen older than 2 s; never the warning colour (`PingFlash`, `FlashClock`; Seb, 2026-12-21; 0.11.0) |
+| 113 | HUD labels | Copies of the game's lock text on its HUD (legacy `CombatHUD.targetInfo`, physical `PhysicalHMDCenter.targetInfo`), size and font from it every frame, text as `ShowTargetInfo` writes it; ground pings, edge arrows and overlay waypoints the same (`HudLabels`; Seb, 2026-12-21; 0.11.0) |
+| 114 | No stacked labels | Within 4 x 5 label sizes of a shown label only the newest ping's label shows, HUD and map; the markers keep their colour (`LabelSpread`; Seb, 2026-12-21; 0.11.0) |

@@ -14,6 +14,8 @@ namespace NOPings.Game
         internal static readonly DisplaySettings Display = new DisplaySettings();
         /// <summary>Pings unticked in the PNG list (phase 11): not drawn here, still listed until they expire.</summary>
         internal static readonly PingVisibility Hidden = new PingVisibility();
+        /// <summary>Phase 14: when each ping was first seen here, for the fresh-ping flash on the HUD and the map.</summary>
+        internal static readonly FlashClock Flash = new FlashClock();
         private static int hiddenPrunedRevision = -1;
 
         // Seeded from the clock, so ids from before a game restart rarely collide with new ones on a teammate's book.
@@ -62,9 +64,16 @@ namespace NOPings.Game
             if (hiddenPrunedRevision != Book.Revision)
             {
                 hiddenPrunedRevision = Book.Revision;
-                Hidden.Prune(Book.Snapshot(now, PingCategory.Ping));
+                List<Ping> alive = Book.Snapshot(now, PingCategory.Ping);
+                Hidden.Prune(alive);
+                var keys = new HashSet<(ulong, uint)>();
+                foreach (Ping p in alive) keys.Add((p.Sender, p.Id));
+                Flash.Prune(keys);
             }
         }
+
+        /// <summary>Seconds since this client first saw the ping (Core.FlashClock); infinite for one that came in old.</summary>
+        internal static double FlashAge(Ping p) => p == null ? double.PositiveInfinity : Flash.FlashAge(p.Sender, p.Id, p.Age(Now), Now);
 
         /// <summary>A fresh id for an own ping or waypoint.</summary>
         internal static uint NextId()

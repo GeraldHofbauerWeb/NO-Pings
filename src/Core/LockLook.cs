@@ -12,8 +12,8 @@ namespace NOPings.Core
     public static class PingLock
     {
         /// <summary>
-        /// The HUD label's colour: false (the default since 0.10.0, Seb: "keeping the red/blue color") takes the unit's HUD
-        /// side colour, true the sender's. The map and the PNG list keep the sender's (<see cref="PingStyle.LabelInSenderColour"/>).
+        /// The HUD label's colour: false (phase 14, Seb: the label turns orange or teal with the unit, as a lock turns it
+        /// green) takes the ping colour, true the sender's.
         /// </summary>
         public const bool HudLabelInSenderColour = false;
 
@@ -30,7 +30,7 @@ namespace NOPings.Core
         public static string LabelText(string playerName, string code, string range) =>
             (string.IsNullOrEmpty(playerName) ? "" : playerName + "\n") + (code ?? "") + "\n\n\n" + (range ?? "");
 
-        public static string LabelColour(string sideColour, string senderColour) => HudLabelInSenderColour ? senderColour : sideColour;
+        public static string LabelColour(string pingColour, string senderColour) => HudLabelInSenderColour ? senderColour : pingColour;
     }
 
     /// <summary>
@@ -44,6 +44,14 @@ namespace NOPings.Core
     public static class HudSizes
     {
         public const double DefaultHmdIconSize = 30, DefaultTextSize = 40, DefaultUnitIconScaling = 100;
+
+        /// <summary>
+        /// Phase 14 (2a): a ping label is a copy of the game's lock text and takes its size as the game set it
+        /// (CombatHUD.RefreshSettings: (int)hmdTextSize; the physical HUD's PhysicalTextScaler); without the game's text,
+        /// the setting as RefreshSettings rounds it.
+        /// </summary>
+        public static double LabelSize(double gameTextSize, bool physical, double hudTextSize, double hmdTextSize) =>
+            gameTextSize > 0 && !double.IsNaN(gameTextSize) ? gameTextSize : Math.Floor(TextSize(physical, hudTextSize, hmdTextSize));
 
         /// <summary>The text size in the HUD's own units: hmdTextSize on the legacy HUD, hudTextSize on the physical one.</summary>
         public static double TextSize(bool physical, double hudTextSize, double hmdTextSize)

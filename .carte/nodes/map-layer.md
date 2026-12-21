@@ -5,11 +5,11 @@ summary: "Draws the active pings on the maximized map: markers under DynamicMap.
 anchors:
   - path: src/Game/MapLayer.cs
     symbol: MapLayer
-    lines: [32, 344]
-    hash: sha256:58d73427e850e881
+    lines: [35, 400]
+    hash: sha256:95ab20010d0888c6
     quote: internal static class MapLayer
 tags: [client]
-updated: 2026-12-21T01:10:27Z
+updated: 2026-12-21T02:33:47Z
 author: claude
 ---
 
@@ -37,3 +37,6 @@ Labels like the target lock: the name or code above, the range below (maximized 
 
 ## 0.9.0
 Markers rebuild on `ColourStore.Signature` (a player's colour pick or the colour menu); a commander marker takes its kind's colour (`Wingmen.ColourOf(Ping)`).
+
+## 0.11.0 (phase 14)
+A unit ping's frame and labels in the ping colour, flashing twice between the unit's map colour (or the wingman's) and the ping colour when fresh; `Spread` hides the labels of older pings crowding a newer one's (`LabelSpread`, in the map canvas's world units).

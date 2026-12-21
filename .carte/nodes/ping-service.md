@@ -5,11 +5,11 @@ summary: "The client's pings: the book, own ping ids, placing and removing own p
 anchors:
   - path: src/Game/PingService.cs
     symbol: PingService
-    lines: [11, 238]
-    hash: sha256:3778660892f0780e
+    lines: [11, 247]
+    hash: sha256:0a0648eba16a9a4b
     quote: internal static class PingService
 tags: [client]
-updated: 2026-12-21T00:54:45Z
+updated: 2026-12-21T02:33:47Z
 author: claude
 ---
 
@@ -36,3 +36,6 @@ author: claude
 
 ## 0.8.0
 `Hidden` (`PingVisibility`, the PNG list's unticked pings, pruned with the book, cleared with a mission) and `Drawn` (what the map and the HUD draw).
+
+## 0.11.0
+`Flash` (a `FlashClock`) and `FlashAge(p)`; pruned with the book's revision.

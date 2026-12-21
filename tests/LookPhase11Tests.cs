@@ -85,8 +85,12 @@ public class PingLabelLayoutTests
     public void TheCode_FallsBackToTheName(string code, string name, string expected) => Assert.Equal(expected, PingStyle.UnitCode(code, name));
 
     [Fact]
-    public void ALabel_KeepsTheSendersColour() =>
-        Assert.Equal("#40FFFF", PingStyle.LabelColour("#40FFFF", PingStyle.EnemyFrame));
+    public void AUnitPingsLabel_TakesThePingColour_AGroundPingsTheSenders()
+    {
+        // Phase 14 (Seb): enemy pings orange everywhere, friendly teal.
+        Assert.Equal(PingStyle.EnemyFrame, PingStyle.LabelColour("#40FFFF", PingStyle.EnemyFrame));
+        Assert.Equal("#40FFFF", PingStyle.LabelColour("#40FFFF", null));
+    }
 }
 
 public class FrameColourTests
@@ -133,15 +137,15 @@ public class FrameColourTests
     }
 
     [Fact]
-    public void TheBlue_KeepsAwayFromWhatIsShown()
+    public void TheTeal_KeepsAwayFromWhatIsShown()
     {
-        foreach (string c in Shown()) Assert.True(DeltaE(PingStyle.FriendlyFrame, c) >= 30, "blue vs " + c + ": " + DeltaE(PingStyle.FriendlyFrame, c));
-        // The Boscali spectator violet is the closest; still apart.
+        foreach (string c in Shown()) Assert.True(DeltaE(PingStyle.FriendlyFrame, c) >= 30, "teal vs " + c + ": " + DeltaE(PingStyle.FriendlyFrame, c));
+        // The Boscali spectator violet (the blue's closest before 0.11.0): far from the teal.
         Assert.True(DeltaE(PingStyle.FriendlyFrame, "#A76BFF") >= 20);
     }
 
     [Fact]
-    public void OrangeAndBlue_AreFarApart() => Assert.True(DeltaE(PingStyle.EnemyFrame, PingStyle.FriendlyFrame) >= 80);
+    public void OrangeAndTeal_AreFarApart() => Assert.True(DeltaE(PingStyle.EnemyFrame, PingStyle.FriendlyFrame) >= 80);
 }
 
 public class PingVisibilityTests

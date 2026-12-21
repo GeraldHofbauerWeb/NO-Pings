@@ -5,11 +5,11 @@ summary: 'The "PNG" tab (PingsTab) on the left button 4: the active pings like t
 anchors:
   - path: src/Game/PingsTab.cs
     symbol: PingsTab
-    lines: [21, 246]
-    hash: sha256:a2bbf2f72b78aca2
+    lines: [21, 247]
+    hash: sha256:24060fc6447964a6
     quote: internal static class PingsTab
 tags: [client]
-updated: 2026-12-21T02:16:16Z
+updated: 2026-12-21T02:33:47Z
 author: claude
 ---
 
@@ -45,3 +45,6 @@ Laid out at the TGT tab's places (`TgtLayout`): the TGT title, a top box with CL
 
 ## 0.10.1
 Rows: the unit's code (none for a ground ping), then sender | grid | range | time via RowLine; the grid from `TabUi.GridText` (`DynamicMap.i.gridLabels.GetGridPosition`). The top box is compact.
+
+## 0.11.0
+A unit ping's row icon in the ping colour (orange, teal); the row text follows `PingMarks.LabelColour` (the ping colour for unit pings).

@@ -1228,7 +1228,7 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
 
 - **The lock box:** `UnitMapIcon.OnSelectIcon` instantiates `DynamicMap.targetMarker` (a `TargetMarker`) in
   `DynamicMap.infoLayer` and adds it to `DynamicMap.mapMarkers`. `TargetMarker.Update` sets its `localScale` to one
-  times 0.5 (maximized) or 1, divided by the map image's scale (the same size on screen at every zoom), its rotation to
+  times 1 (maximized) or 0.5 (minimap), divided by the map image's scale (the same size on screen at every zoom), its rotation to
   zero and its `localPosition` to the icon's. Its texts (`UnityEngine.UI.Text`): `infoName`, `infoPlayer`,
   `infoSpeed`, `infoAlt`, `infoHeading`, `infoRange` (`"RNG " + UnitConverter.DistanceReading(` the 3D distance `)`).
 - **Full:** `Show(true)`: the square (`MapMarker.markerImg`) and the texts white at alpha 0.75.
@@ -1245,7 +1245,7 @@ dimming of crowded lock boxes for our pings, so 1) does not conflict either.
    the colour order deciding); back to the game's colour when the ping ends. The game's selected colour wins while
    locked.
 3. **The ping box (1):** a copy of the game's lock square: the `markerImg` of `DynamicMap.targetMarker` (sprite, size,
-   image type), placed and scaled the way `TargetMarker.Update` does (the icon's `localPosition`, one times 0.5 or 1
+   image type), placed and scaled the way `TargetMarker.Update` does (the icon's `localPosition`, one times 1 (maximized) or 0.5
    over the map image's scale, upright), in the ping colour. It replaces the frame sized from the icon.
 4. **The labels:** copies of the lock box's `infoName` (above) and `infoRange` (below) at their places, font and size:
    the name or code as `infoName` shows it, and `"RNG " + DistanceReading(` the 3D distance `)` exactly as the game

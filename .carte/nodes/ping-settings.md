@@ -5,11 +5,11 @@ summary: 'The "PNG" tab (PingsTab) on the left button 4: the active pings like t
 anchors:
   - path: src/Game/PingsTab.cs
     symbol: PingsTab
-    lines: [21, 242]
-    hash: sha256:c0c9171d50a63e37
+    lines: [21, 246]
+    hash: sha256:a2bbf2f72b78aca2
     quote: internal static class PingsTab
 tags: [client]
-updated: 2026-12-21T01:33:08Z
+updated: 2026-12-21T02:16:16Z
 author: claude
 ---
 
@@ -42,3 +42,6 @@ Now `PingsTab` (`src/Game/PingsTab.cs`) on the left button 4: the ping list only
 
 ## 0.10.0
 Laid out at the TGT tab's places (`TgtLayout`): the TGT title, a top box with CLEAR / PINGS (two lines, the TGT clear button's size) and one sharing line ("Pings: wingmen (2)", `PingRows.ShareLine`), the list box to the bottom. Rows: no frame, the unit's icon in its HUD side colour.
+
+## 0.10.1
+Rows: the unit's code (none for a ground ping), then sender | grid | range | time via RowLine; the grid from `TabUi.GridText` (`DynamicMap.i.gridLabels.GetGridPosition`). The top box is compact.

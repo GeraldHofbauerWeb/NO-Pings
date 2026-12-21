@@ -89,6 +89,9 @@ namespace NOPings.Game
             Part(sb, "HUD button prefab (HUDOptions.buttonPrefab)", b => Prefab(b, hud != null ? hud.buttonPrefab : null));
             Part(sb, "List margins (NO-Pings)", b => b.Append(GameLook.ListMargins).Append('\n'));
             Part(sb, "TGT layout copied to PNG, WP and WING (NO-Pings)", b => b.Append(TgtLayout.Text).Append('\n'));
+            // Phase 13: the TGT title's size and ours, and the top boxes' heights.
+            Part(sb, "Titles (NO-Pings)", b => b.Append(GameLook.TitleReport()));
+            Part(sb, "Top boxes (NO-Pings)", b => b.Append(TgtLayout.BoxReport()));
             Part(sb, "PNG panel (NO-Pings)", b => ScreenTree(b, PingsTab.Screen, null));
             Part(sb, "WING panel (NO-Pings)", b => ScreenTree(b, WingTab.Screen, null));
             Part(sb, "WP panel (NO-Pings)", b => ScreenTree(b, WaypointTab.Screen, null));

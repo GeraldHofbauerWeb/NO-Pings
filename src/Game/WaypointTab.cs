@@ -132,7 +132,9 @@ namespace NOPings.Game
             waypointRows.Clear();
             // 0.10.0: the boxes at the TGT tab's places (TgtLayout).
             GameObject root = TgtLayout.Root(content, "NO-Pings waypoint screen", out TgtLayout.Measures m);
-            GameLook.Title(root.transform, source, "WAYPOINTS", m != null ? m.TitleHeight : -1);
+            // Phase 13: the TGT title's settings, like PNG and WING.
+            TargetListSelector tgt = GameLook.Tgt();
+            GameLook.Title(root.transform, tgt != null && tgt.screen != null ? tgt.screen : source, "WAYPOINTS", m, "WP");
             TgtLayout.Gap(root.transform, m, m != null ? m.TitleToBox : 0);
             rowHeight = GameLook.RowHeight(26);
 
@@ -181,7 +183,6 @@ namespace NOPings.Game
                 if (Waypoints.Selection.Click(r.Waypoint)) PingsTab.CentreMapOn(r.Waypoint);
                 Changed();
             }, rowHeight);
-            r.Ui.Name.overflowMode = TextOverflowModes.Ellipsis;
             // The checkmark (0.8.0, the PNG rule): an own waypoint is deleted for everyone, a wingman's hidden here only.
             GameLook.ClickOn(r.Ui.Box, () =>
             {
@@ -276,6 +277,7 @@ namespace NOPings.Game
                 a => WaypointHeights.ShortText(a, imperial),
                 p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); });
             while (waypointRows.Count < rows.Count) waypointRows.Add(WaypointRowFor(routeList.Content, waypointRows.Count));
+            var lines = new List<RowLine>();
             Sprite waypointIcon = WaypointMap.WaypointSprite != null ? WaypointMap.WaypointSprite : Ui.Diamond;
             for (int i = 0; i < waypointRows.Count; i++)
             {
@@ -297,12 +299,15 @@ namespace NOPings.Game
                 r.Ui.Icon.color = row.Current ? GameLook.Selected : text;
                 r.Ui.Name.text = row.Title;
                 r.Ui.Name.color = text;
-                r.Ui.Right.text = row.Height + " | " + (row.Done ? "done" : row.Range);
-                r.Ui.Right.color = text;
+                // Phase 13: height | range or "done" in fixed columns from the row's right edge.
+                r.Ui.Line.Set(null, row.Height, WaypointRowText.RangeOrDone(row.Done, row.Range));
+                r.Ui.Line.SetColour(text);
+                lines.Add(r.Ui.Line);
                 r.Ui.SetBox(!row.Hidden);
                 r.Ui.SetCurrent(row.Current);
                 r.Ui.SetSelected(Waypoints.Selection.IsSelected(row.Waypoint));
             }
+            RowLine.Columns(lines, ColumnSamples.Height(imperial), ColumnSamples.RangeOrDone(TabUi.DistanceText));
             Ping selected = edit.Target;
             setCurrentTarget = selected != null ? WaypointEdit.SetCurrentTarget(selected, Waypoints.Route.Current(listed, selected.Sender)) : null;
             nextOwner = WaypointEdit.NextOwner(selected, PingService.Self);

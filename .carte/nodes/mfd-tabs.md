@@ -10,11 +10,11 @@ anchors:
     quote: internal static class MfdTabs
   - path: src/Game/TabUi.cs
     symbol: TabUi
-    lines: [17, 442]
-    hash: sha256:64a0398ae9c15eb2
+    lines: [17, 459]
+    hash: sha256:30dc38dd59fcfcac
     quote: internal static class TabUi
 tags: [client]
-updated: 2026-12-21T00:54:51Z
+updated: 2026-12-21T02:16:21Z
 author: claude
 ---
 
@@ -32,3 +32,6 @@ The PNG tab (left) and the WP tab (right) share it; 0.2.x had it inside the PNG 
 
 ## 0.8.0
 `ScrollList` has a fill mode (`SetFill`: at least a few rows, flexible, never hidden) for the PNG and WP list boxes that take the rest of the screen; `Reveal` then measures the viewport. The tabs pass `PanelButtons.Plan` as their button order.
+
+## 0.10.1
+`TabUi.GridText(GlobalPosition)`: the game's grid label (`DynamicMap.i.gridLabels.GetGridPosition`), "" outside the grid or without a map.

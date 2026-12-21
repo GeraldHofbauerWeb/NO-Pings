@@ -14,8 +14,8 @@ namespace NOPings.Game
     // The "PNG" tab on the map's left side panel, button 4 (phase 10, Seb 2026-12-21; a copy of the HUD tab, see
     // MfdTabs), laid out like the TGT tab (phase 11): the title, a green box with CLEAR PINGS (a copy of CLEAR TARGETS)
     // and the hint beside it, and the list box filling the rest. A row: the checkmark, the icon (a ground ping's ring; a
-    // unit ping's NATO icon with a thick orange or blue frame, friend or foe from this viewer's side), the pinging
-    // player's name or the unit's short code in the sender's colour, distance and time left. Unticking an own ping
+    // unit ping's NATO icon, friend or foe from this viewer's side), the unit's short code (none for a ground ping), and
+    // at the end "sender | grid | range | time" in the sender's colour (phase 13, RowLine). Unticking an own ping
     // removes it for everyone, someone else's hides it here until it expires (Core.PingVisibility); a row click centres
     // the map on it (DynamicMap.SetMapTarget). The settings that were on this tab's second page are on WING now.
     internal static class PingsTab
@@ -119,6 +119,7 @@ namespace NOPings.Game
                 p => { GlobalPosition at = PingPositions.Map(p); return (at.x, at.z); }, GameContext.NameOf,
                 haveViewer ? ((double)viewer.x, (double)viewer.z) : ((double, double)?)null, PingService.Shows, TabUi.DistanceText);
             while (rows.Count < list.Count) rows.Add(PingRowUi(pingList.Content, rows.Count));
+            var lines = new List<RowLine>();
             for (int i = 0; i < rows.Count; i++)
             {
                 PingListRow r = rows[i];
@@ -137,12 +138,16 @@ namespace NOPings.Game
                 r.Ui.Icon.preserveAspect = true;
                 r.Ui.Icon.color = mark.IconColour;
                 r.Ui.SetIconFrame(null);
-                r.Ui.Name.text = mark.Layout.Top;
+                // Phase 13 (Seb): the unit's code (a ground ping has none), then "You | Hc76 | 4.7nm | 0:41" at the end.
+                r.Ui.Name.text = PingRowText.Main(mark.Layout);
                 r.Ui.Name.color = mark.LabelColour;
-                r.Ui.Right.text = row.DistanceLabel + " | " + row.RemainingLabel;
-                r.Ui.Right.color = mark.LabelColour;
+                r.Ui.Line.Set(row.Sender, TabUi.GridText(PingPositions.Map(row.Ping)), row.DistanceLabel, row.RemainingLabel);
+                r.Ui.Line.SetColour(mark.LabelColour);
                 r.Ui.SetBox(!PingService.Hidden.IsHidden(row.Ping));
+                lines.Add(r.Ui.Line);
             }
+            // The grid, range and time columns as wide as their longest value in the unit system, the same in every row.
+            RowLine.Columns(lines, ColumnSamples.Grid(), ColumnSamples.Range(TabUi.DistanceText), ColumnSamples.Time());
             emptyText.gameObject.SetActive(list.Count == 0);
             pingList.Fit(list.Count);
         }
@@ -175,7 +180,7 @@ namespace NOPings.Game
             // 0.10.0: the boxes at the TGT tab's places (TgtLayout); the title in the TGT title's style and size.
             GameObject root = TgtLayout.Root(content, "NO-Pings screen", out TgtLayout.Measures m);
             TargetListSelector tgt = GameLook.Tgt();
-            GameLook.Title(root.transform, tgt != null && tgt.screen != null ? tgt.screen : source, "NO-PINGS", m != null ? m.TitleHeight : -1);
+            GameLook.Title(root.transform, tgt != null && tgt.screen != null ? tgt.screen : source, "NO-PINGS", m, ShortName);
             TgtLayout.Gap(root.transform, m, m != null ? m.TitleToBox : 0);
 
             // The TGT tab's filter box: CLEAR / PINGS like CLEAR / TARGETS, the sharing line beside it (Seb, 2026-12-21).
@@ -207,7 +212,6 @@ namespace NOPings.Game
         {
             var r = new PingListRow();
             r.Ui = GameLook.Row(parent, "Ping row " + index, withBox: true, () => CentreMapOn(r.Ping), rowHeight);
-            r.Ui.Name.overflowMode = TextOverflowModes.Ellipsis;
             // Phase 11 (Seb, 2026-12-21): the checkmark, as in the TGT list.
             GameLook.ClickOn(r.Ui.Box, () =>
             {

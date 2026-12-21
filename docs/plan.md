@@ -1684,6 +1684,15 @@ WP tab; the range on the HUD stays as it is.
     ground-ping and waypoint labels on the map in the lock box's text style; map waypoints labelled "WP1" without height.
     Built 2026-12-21 as 0.14.1, in-game test open.
 
+**Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
+size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
+the row at scale 1 (`RowLine.Copy`), while the TGT row's texts (and our row's empty slots, cloned from the same template)
+carry the template's own scale chain; the titles, which look right, keep the template's scale. 0.14.2 compares DRAWN sizes:
+a drawn TGT row's size is its number times its scale relative to its MFD screen (`GameLook.ScreenScale`), the template's
+laid-out and stored numbers carry our slot's scale, and every source is converted onto the copy's scale
+(`Core.RowTextSize.AtScale`) before the pick and the row-height cap. The panel dump's "Row texts" part now lists the
+scales (TGT drawn, our slots, our copies) and the sizes before conversion. Not yet seen in the game.
+
 **Open, for Gerry (Seb, 2026-12-21, after testing 0.12.0):** "text size issue inside PNG and TGT tab persists". The row
 text in the mod's own tabs (PNG, WP, WING) is still too big next to the game's TGT rows. Seb clarified: the game's TGT
 tab itself is unchanged and works, so only our rows' copies are sized wrong. Gerry fixes this himself; the panel dump's "Row texts" part and

@@ -1209,14 +1209,29 @@ namespace NOPings.Game
                 if (list == null) return;
                 foreach (TargetListSelector_UnitItem item in list.GetComponentsInChildren<TargetListSelector_UnitItem>(false))
                 {
-                    if (Drawn(Read(itemName, item))) names.Add(Read(itemName, item).fontSize);
-                    if (Drawn(Read(itemDist, item))) dists.Add(Read(itemDist, item).fontSize);
+                    // The size as drawn: the number times the text's scale on its screen (RowTextSize.AtScale).
+                    TMP_Text n = Read(itemName, item), d = Read(itemDist, item);
+                    if (Drawn(n)) names.Add(n.fontSize * ScreenScale(n.transform));
+                    if (Drawn(d)) dists.Add(d.fontSize * ScreenScale(d.transform));
                 }
             }
             catch (Exception e)
             {
                 Logged("drawn tgt rows", "reading the TGT rows failed (" + e.Message + ")");
             }
+        }
+
+        /// <summary>
+        /// A transform's scale relative to its MFD screen (the screen's own world scale divided out, so the TGT screen on the
+        /// right and ours on the left compare even if the two differ); its world scale without a screen; 0 when unknown.
+        /// </summary>
+        internal static float ScreenScale(Transform t)
+        {
+            if (t == null) return 0;
+            float own = Mathf.Abs(t.lossyScale.y);
+            MFDScreen screen = t.GetComponentInParent<MFDScreen>(true);
+            float of = screen != null ? Mathf.Abs(screen.transform.lossyScale.y) : 1f;
+            return of > 1e-6f ? own / of : own;
         }
 
         private static bool Drawn(TMP_Text t) =>

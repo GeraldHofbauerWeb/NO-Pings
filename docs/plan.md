@@ -931,9 +931,14 @@ Seb's 0.10.0 test (screenshot "ui 2" pending):
 4. **Tests:** Core: the row text and column widths (long names, both unit systems, own as "You", the cut order), the
    title fit rule; in the game: PNG/WP/WING next to TGT with long player names and long ranges.
 
-### Open for Seb
+### Seb's answers and additions (2026-12-21)
 
-1. A ground ping's main label (the sender moves to the end): "GND" like the TGT filter's ground label, or "GROUND"?
+1. **A ground ping row has no main label:** just the circle icon, then the info at the end.
+2. **Build now** as 0.10.1.
+3. **(Added) The PNG top box is compact:** the green box around CLEAR / PINGS hugs the button and the one status line,
+   with the TGT filter box's inner spacing, no empty band below; the list box gets the freed height. The button size
+   stays.
+
 
 ## Phases
 
@@ -967,7 +972,7 @@ Seb's 0.10.0 test (screenshot "ui 2" pending):
     look in red or blue; labels like the lock's; HUD text and icon settings; the player's own lock wins; the map keeps its frame.
     Built 2026-12-21 as 0.10.0 with the TGT-exact layout, the shorter PNG text and the map pick fix, in-game test open.
 13. Row info, titles, right edge (plan above, Seb 2026-12-21): sender | grid | range | time at a PNG row's end with
-    long names cut; titles exactly like TGT's; no text into the right border. One open question.
+    long names cut; titles exactly like TGT's; no text into the right border; a compact PNG top box. Building as 0.10.1.
 
 ## Decisions
 

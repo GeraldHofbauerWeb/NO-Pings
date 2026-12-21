@@ -27,7 +27,7 @@ namespace NOPings.Game
         private static MFDScreen screen;
         private static VirtualMFD installedOn;
         private static bool failed;
-        private static float nextCheck, nextRefresh;
+        private static float nextRefresh;
         private static bool wasActive;
         private static bool themeChanged;
         private static readonly List<Action> refreshers = new List<Action>();

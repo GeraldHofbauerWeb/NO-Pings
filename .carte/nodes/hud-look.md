@@ -10,26 +10,26 @@ anchors:
     quote: public static class HudColours
   - path: src/Core/HudLook.cs
     symbol: PingLines
-    lines: [55, 80]
-    hash: sha256:5b96a1247440439e
+    lines: [56, 88]
+    hash: sha256:7dea06f4a7891618
     quote: public static class PingLines
   - path: src/Core/HudLook.cs
     symbol: PingRange
-    lines: [87, 97]
+    lines: [113, 123]
     hash: sha256:4cd21ba6dcac9e22
     quote: public static class PingRange
   - path: src/Core/HudLook.cs
     symbol: LabelSpread
-    lines: [118, 138]
+    lines: [144, 164]
     hash: sha256:530aa08b1cdb1181
     quote: public static class LabelSpread
   - path: src/Core/HudLook.cs
     symbol: ColourDistance
-    lines: [156, 216]
+    lines: [182, 242]
     hash: sha256:4411ea24402add79
     quote: public static class ColourDistance
 tags: [core, phase-14, phase-17]
-updated: 2026-12-21T04:32:21Z
+updated: 2026-12-21T14:52:29Z
 author: claude
 ---
 
@@ -39,3 +39,6 @@ author: claude
 - `PingLines` (0.13.0): `TopLine(kind, locked)` "TGT" / "PNG" / none; `HudText(top, player, code, range)` = top + the game's lock text + a balancing line; `EdgeText`.
 - `PingRange` (0.13.0): `Map` ("RNG -" while outdated), `Hud` (none), `List` ("-").
 - `LabelSpread.Shown` (2e on the HUD), `PingHudSprite.Of` (always the own icon), `ColourDistance.DeltaE2000`.
+
+## 0.14.0 (phase 18)
+`PingLines.TopLine(kind)` (no lock argument) and `LockedHudText(top, hasPlayer)`: the top line alone, the other lines blank, for a locked pinged unit; `LockedTopLine.Alpha(texts, masked)` for the map; `PanelLabels` (full-name buttons).

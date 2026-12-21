@@ -5,36 +5,36 @@ summary: "Unity-free route logic: one current waypoint per owner, done and hidde
 anchors:
   - path: src/Core/Routes.cs
     symbol: RouteState
-    lines: [17, 176]
-    hash: sha256:7e8ea66ba322095a
+    lines: [17, 174]
+    hash: sha256:d4070c09fea9f4f4
     quote: public sealed class RouteState
   - path: src/Core/Routes.cs
     symbol: WaypointHeights
-    lines: [183, 248]
+    lines: [219, 284]
     hash: sha256:12cdb023150c422f
     quote: public static class WaypointHeights
   - path: src/Core/Routes.cs
     symbol: StaleFade
-    lines: [271, 323]
+    lines: [307, 359]
     hash: sha256:72ef19c3a738e662
     quote: public static class StaleFade
   - path: src/Core/Routes.cs
     symbol: ClickActions
-    lines: [326, 339]
+    lines: [362, 375]
     hash: sha256:8175a3d1a85f908e
     quote: public static class ClickActions
   - path: src/Core/Routes.cs
     symbol: WingmanColour
-    lines: [395, 404]
+    lines: [431, 440]
     hash: sha256:443c32768d7ace57
     quote: public static class WingmanColour
   - path: src/Core/Routes.cs
     symbol: TargetRows
-    lines: [448, 453]
+    lines: [484, 489]
     hash: sha256:e4e3c48640a7991d
     quote: public static class TargetRows
 tags: [core]
-updated: 2026-12-21T00:54:44Z
+updated: 2026-12-21T14:52:29Z
 author: claude
 ---
 
@@ -59,3 +59,6 @@ A radius per waypoint by (sender, id): `SetRadius`, `HasRadius`, `RadiusOf(p, fa
 - `NextOf`/`Next`: NEXT marks the current waypoint done and makes the next open one in order current; nothing at the last.
 - `WaypointHeights.ShortText`: the preset label, else "3k m"/"9.1k m"/"10k ft".
 - `DefaultArrivalRadius` is 3 nm (the 1, 3, 5, 8 nm set).
+
+## 0.14.0 (phase 18)
+`Ordered` by placement (creation time, then id), not by number; the current pointer is (id, creation time), and "after where it was" / `NextOf` compare placement. `NextNumber` gave way to `WaypointNumbers.Next(own, lastPlaced, out replaced)`: 1 to 10, the first free from the last placed one, all taken = the oldest goes and its number is reused, none left = 1.

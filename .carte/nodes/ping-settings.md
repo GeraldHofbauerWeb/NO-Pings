@@ -5,11 +5,11 @@ summary: 'The "PNG" tab (PingsTab) on the left button 4: the active pings like t
 anchors:
   - path: src/Game/PingsTab.cs
     symbol: PingsTab
-    lines: [23, 269]
-    hash: sha256:3bc74e9ad423cb9d
+    lines: [23, 270]
+    hash: sha256:f287892e73d31788
     quote: internal static class PingsTab
 tags: [client]
-updated: 2026-12-21T04:32:22Z
+updated: 2026-12-21T14:52:29Z
 author: claude
 ---
 
@@ -54,3 +54,6 @@ Rows with `MainFixed` (the code never cut), ranges from `GameRange.Text`, column
 
 ## 0.13.0 (phase 17)
 The top box holds, under CLEAR PINGS and the sharing line, "Pings to WHOLE TEAM", "Sound PING SOUNDS", "Lifetime" and "Per player" (moved from WING; `Changed` applies them). The range column reads "-" for an outdated contact (`GameRange.ListText`).
+
+## 0.14.0 (phase 18)
+Top box: PING ENTIRE TEAM, PING SOUNDS (full width, no captions), Lifetime, Per player, then CLEAR PINGS with its line at the bottom.

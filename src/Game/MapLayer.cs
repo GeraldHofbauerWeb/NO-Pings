@@ -174,9 +174,12 @@ namespace NOPings.Game
                 }
                 if (m.Box != null)
                 {
-                    // Phase 16: the game's lock box copy instead of the frame; hidden while the game's own lock box is there.
-                    m.LockBox = !MapBoxRules.Shows(PingBoxes.LockBox(unitIcon) != null);
-                    if (m.Box.Go.activeSelf == m.LockBox) m.Box.Go.SetActive(!m.LockBox);
+                    // Phase 16: the game's lock box copy instead of the frame; while the game's own lock box is there our
+                    // square and texts hide (phase 18: the top line stays, above the game's name).
+                    TargetMarker gameBox = PingBoxes.LockBox(unitIcon);
+                    m.LockBox = !MapBoxRules.Shows(gameBox != null);
+                    if (!m.Box.Go.activeSelf) m.Box.Go.SetActive(true);
+                    if (m.Box.Square.enabled == m.LockBox) m.Box.Square.enabled = !m.LockBox;
                     if (m.Frame.enabled) m.Frame.enabled = false;
                     if (m.Top.enabled) m.Top.enabled = false;
                     if (m.Bottom.enabled) m.Bottom.enabled = false;
@@ -184,15 +187,28 @@ namespace NOPings.Game
                     if (gameIcon) m.Rect.position = unitIcon.iconImage.rectTransform.position;
                     if (m.Shape.enabled == gameIcon) m.Shape.enabled = !gameIcon;
                     if (m.Shape.enabled) m.Shape.color = WithAlpha(m.Shape.color, alpha);
-                    if (!m.LockBox)
+                    string top = PingLines.TopLine(m.Kind) ?? "";
+                    if (m.Box.Top.text != top) m.Box.Top.text = top;
+                    if (m.LockBox)
+                    {
+                        // Phase 18 (Seb's try): pinged and locked: the game's box and texts, our top line above its name,
+                        // hidden with the game's texts and at half strength while the game masks that box.
+                        PingBoxes.Place(m.Box, gameIcon ? unitIcon : null, at, map, maximized);
+                        if (m.Box.Name.enabled) m.Box.Name.enabled = false;
+                        if (m.Box.Range.enabled) m.Box.Range.enabled = false;
+                        (bool gameTexts, bool gameMasked) = PingBoxes.LockBoxState(gameBox);
+                        float strength = (float)LockedTopLine.Alpha(gameTexts, gameMasked);
+                        bool showTop = strength > 0 && top.Length > 0;
+                        if (m.Box.Top.enabled != showTop) m.Box.Top.enabled = showTop;
+                        m.Box.Top.color = WithAlpha(shownColour, labelAlpha * strength);
+                    }
+                    else
                     {
                         PingBoxes.Place(m.Box, gameIcon ? unitIcon : null, at, map, maximized);
                         m.Box.Square.color = WithAlpha(shownColour, Mathf.Max(alpha, 0.6f));
                         bool texts = MapBoxRules.ShowsTexts(PingBoxes.ShowTargetInfo, maximized);
                         if (m.Box.Name.enabled != texts) m.Box.Name.enabled = texts;
                         // Phase 17: "TGT" / "PNG" above the code; "RNG -" while the contact is outdated (TargetMarker.Update).
-                        string top = PingLines.TopLine(m.Kind, locked: false) ?? "";
-                        if (m.Box.Top.text != top) m.Box.Top.text = top;
                         if (m.Box.Top.enabled != (texts && top.Length > 0)) m.Box.Top.enabled = texts && top.Length > 0;
                         m.Box.Top.color = WithAlpha(shownColour, labelAlpha);
                         string range = texts ? PingRange.Map(GameRange.Accurate(p), GameRange.Text(p)) : "";

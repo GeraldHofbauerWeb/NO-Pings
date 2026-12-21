@@ -50,14 +50,22 @@ namespace NOPings.Core
     /// <summary>
     /// The ping's own lines (phase 17, Seb 2026-12-21; the fresh-ping flash of 0.11.0 is gone): a unit ping gets a top line
     /// above its code, "TGT" on an enemy, "PNG" on a friendly ("TGT" on a friendly could read as "shoot this"); a ground
-    /// ping none. Lock wins: while the player has the unit locked the game's look shows alone, without the line.
+    /// ping none. Phase 18 (Seb's try): the line stays while the player has the unit locked, alone above the game's lock
+    /// text (the rest is the game's look), so the unit reads as pinged and locked.
     /// </summary>
     public static class PingLines
     {
         public const string Enemy = "TGT", Friendly = "PNG";
 
-        public static string TopLine(PingLookKind kind, bool locked) =>
-            locked ? null : kind == PingLookKind.EnemyUnit ? Enemy : kind == PingLookKind.FriendlyUnit ? Friendly : null;
+        public static string TopLine(PingLookKind kind) =>
+            kind == PingLookKind.EnemyUnit ? Enemy : kind == PingLookKind.FriendlyUnit ? Friendly : null;
+
+        /// <summary>
+        /// The HUD label of a pinged unit the player has locked (phase 18): only the top line, in the place it has above the
+        /// code in <see cref="HudText"/>; every other line kept as a blank, so it sits above the game's own lock text.
+        /// </summary>
+        public static string LockedHudText(string top, bool hasPlayer) =>
+            string.IsNullOrEmpty(top) ? null : HudText(top, hasPlayer ? " " : null, " ", " ");
 
         /// <summary>
         /// The HUD label as the game's lock text (CombatHUD.ShowTargetInfo: "[player]\ncode\n\n\nrange"), with the top line
@@ -77,6 +85,24 @@ namespace NOPings.Core
             string line = (code ?? "") + (string.IsNullOrEmpty(range) ? "" : " " + range);
             return string.IsNullOrEmpty(top) ? line : top + "\n" + line;
         }
+    }
+
+    /// <summary>
+    /// The map's top line while the game's lock box is on the unit (phase 18): our box is hidden and the line sits above the
+    /// game's name text; hidden with the game's texts (TargetMarker.Show(false)), at half strength while the game masks
+    /// that box (TargetMarker.Mask).
+    /// </summary>
+    public static class LockedTopLine
+    {
+        /// <summary>The line's strength over the game's lock box: 0 hidden, 0.5 masked, 1 full.</summary>
+        public static double Alpha(bool lockTextsShown, bool lockBoxMasked) => !lockTextsShown ? 0 : lockBoxMasked ? 0.5 : 1;
+    }
+
+    /// <summary>The full-name buttons of the tabs (phase 18, Seb): no caption column, upper case like the game's buttons.</summary>
+    public static class PanelLabels
+    {
+        public const string PingEntireTeam = "PING ENTIRE TEAM", PingSounds = "PING SOUNDS";
+        public const string HighlightOutdated = "HIGHLIGHT OUTDATED CONTACTS", WingmanNamesOnHud = "WINGMAN NAMES ON HUD";
     }
 
     /// <summary>

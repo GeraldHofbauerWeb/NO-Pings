@@ -130,6 +130,18 @@ namespace NOPings.Game
         private static string Describe(Text t) =>
             (t.font != null ? t.font.name : "no font") + " " + t.fontSize + " at " + t.rectTransform.anchoredPosition + ", " + Size(t.rectTransform);
 
+        /// <summary>
+        /// Phase 18: what the game's lock box shows: its texts (off after TargetMarker.Show(false): no target info, the
+        /// minimap) and whether it is masked (TargetMarker.Mask turns infoRange off).
+        /// </summary>
+        internal static (bool texts, bool masked) LockBoxState(TargetMarker box)
+        {
+            if (box == null || infoName == null || infoRange == null) return (false, false);
+            Text name = infoName(box), range = infoRange(box);
+            bool texts = name != null && name.enabled && name.gameObject.activeInHierarchy;
+            return (texts, texts && range != null && !range.enabled);
+        }
+
         /// <summary>The game's own lock box of the unit's icon (UnitMapIcon.targetMarker), or null.</summary>
         internal static TargetMarker LockBox(UnitMapIcon icon) => icon != null && iconTarget != null ? iconTarget(icon) : null;
 

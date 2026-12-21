@@ -164,11 +164,24 @@ namespace NOPings.Game
                 }
                 if (m.LockLabel)
                 {
-                    // Lock wins: while the player has the unit locked or selected, only the game's lock shows.
+                    // Lock wins: while the player has the unit locked or selected, the game's lock shows; phase 18 (Seb's
+                    // try): the ping's top line stays, alone, above the game's lock text.
                     Unit unit = PingPositions.UnitOf(p);
-                    if (unit == null || PingLocks.LockedByPlayer(unit))
+                    if (unit == null)
                     {
                         m.Go.SetActive(false);
+                        continue;
+                    }
+                    if (PingLocks.LockedByPlayer(unit))
+                    {
+                        m.Go.SetActive(false);
+                        string locked = PingLines.LockedHudText(TopLine(m), m.PlayerName != null);
+                        if (gameText && locked != null && LockedAnchor(unit, p, cam, out Vector2 lockAt))
+                        {
+                            double lockLife = PingService.Book.Limits.LifetimeOf(p);
+                            float lockFade = Mathf.Clamp01((float)((lockLife - p.Age(now)) / PingLook.FadeOutSeconds));
+                            HudLabels.Add(lockAt, locked, new Color(m.Colour.r, m.Colour.g, m.Colour.b, lockFade), p.Created);
+                        }
                         continue;
                     }
                 }
@@ -317,8 +330,20 @@ namespace NOPings.Game
             return m.LockLabel ? PingLines.HudText(TopLine(m), m.PlayerName, m.Name, range) : PingLock.LabelText(null, m.Name, range);
         }
 
-        /// <summary>A unit ping's top line: "TGT" on an enemy, "PNG" on a friendly (a locked one shows no label at all).</summary>
-        private static string TopLine(Marker m) => m.LockLabel ? PingLines.TopLine(m.Kind, locked: false) : null;
+        /// <summary>
+        /// Where the game puts its lock text for a locked unit (CombatHUD.ShowTargetInfo, PhysicalHMDCenter.UpdateTargetInfo):
+        /// at the unit's HUD marker, else at its known position's screen point; false behind the camera.
+        /// </summary>
+        private static bool LockedAnchor(Unit unit, Ping p, Camera cam, out Vector2 at)
+        {
+            if (PingLocks.TryMarkerScreen(unit, out at)) return true;
+            Vector3 screen = cam.WorldToScreenPoint(PingPositions.World(p).ToLocalPosition());
+            at = new Vector2(screen.x, screen.y);
+            return screen.z > 0;
+        }
+
+        /// <summary>A unit ping's top line: "TGT" on an enemy, "PNG" on a friendly (phase 18: also while locked).</summary>
+        private static string TopLine(Marker m) => m.LockLabel ? PingLines.TopLine(m.Kind) : null;
 
         /// <summary>Where the game-text label goes, in screen pixels: the game's marker, our icon, or the arrow's tail.</summary>
         private static Vector2 LabelAnchor(Marker m, bool offScreen, float size)

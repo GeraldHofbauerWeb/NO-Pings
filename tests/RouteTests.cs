@@ -23,7 +23,7 @@ public class RouteStateTests
     }
 
     [Fact]
-    public void Order_IsByNumberWhateverTheListOrder()
+    public void Order_IsByPlacementWhateverTheListOrder()
     {
         List<Ping> shuffled = Route().AsEnumerable().Reverse().ToList();
         Assert.Equal(new[] { 1, 2, 3 }, RouteState.Ordered(shuffled, Me).Select(p => p.Number));
@@ -139,17 +139,6 @@ public class RouteStateTests
         Assert.False(r.IsDone(route[0]));
     }
 
-    [Fact]
-    public void Numbers_CountOnAndRestartAfterAllAreDeleted()
-    {
-        Assert.Equal(1, RouteState.NextNumber(new Ping[0]));
-        List<Ping> route = Route().Where(p => p.Sender == Me).ToList();
-        Assert.Equal(4, RouteState.NextNumber(route));
-        route.RemoveAt(1);
-        Assert.Equal(4, RouteState.NextNumber(route));
-        route.RemoveAt(1);
-        Assert.Equal(2, RouteState.NextNumber(route));
-    }
 }
 
 public class WaypointHeightTests

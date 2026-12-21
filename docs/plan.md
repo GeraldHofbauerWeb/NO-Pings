@@ -1147,6 +1147,63 @@ triangle needs more: a small "?" inside the triangle of an outdated air contact.
   5. **Tests:** Core: when the "?" icon shows (outdated, air, not minimized, not locked, not ground) and when the
      triangle comes back.
 
+## Phase 16 (plan, Seb 2026-12-21): map pings and the game's lock box without conflict
+
+Seb, with three shots in Discord (2026-12-21 04:16):
+- **"map lock icon plus our ping":** a pinged, locked aircraft. The game's white lock square with its texts (name
+  above, RNG below, SPD / ALT / HDG right); inside it our smaller orange frame, and our orange "VT-7" / "2.7nm" lying
+  on the game's "VT-7" / "RNG".
+- **"multiple vanilla locks":** zoomed out, the game draws one lock box full and the others near it grey and dim.
+- **"multiple pings":** each ping its own small frame, none dimmed; only the newest label (2e works).
+
+Seb's points: 0) the map's ping highlight in exactly the HUD's ping colours; 1) our square identical in size to the
+game's lock square, so nothing conflicts when a pinged contact gets locked, the text the same; 2) copy the game's
+dimming of crowded lock boxes for our pings, so 1) does not conflict either.
+
+### What the game does (0.35 IL)
+
+- **The lock box:** `UnitMapIcon.OnSelectIcon` instantiates `DynamicMap.targetMarker` (a `TargetMarker`) in
+  `DynamicMap.infoLayer` and adds it to `DynamicMap.mapMarkers`. `TargetMarker.Update` sets its `localScale` to one
+  times 0.5 (maximized) or 1, divided by the map image's scale (the same size on screen at every zoom), its rotation to
+  zero and its `localPosition` to the icon's. Its texts (`UnityEngine.UI.Text`): `infoName`, `infoPlayer`,
+  `infoSpeed`, `infoAlt`, `infoHeading`, `infoRange` (`"RNG " + UnitConverter.DistanceReading(` the 3D distance `)`).
+- **Full:** `Show(true)`: the square (`MapMarker.markerImg`) and the texts white at alpha 0.75.
+- **Masked:** `TargetMarker.DynamicHide`: without `MapOptions.showTargetInfo` or off the maximized map, `Show(false)`;
+  else a box with a NEWER `TargetMarker` (later in `mapMarkers`) within 80 units (`transform.position`) is masked:
+  `Mask()` turns the square and the texts grey at alpha 0.5 and hides `infoRange`.
+
+### Plan
+
+1. **Colours (0):** the map's ping look takes the HUD's ping colours from the same slots and the same function (phase
+   15's `#FFA726` / `#00F5C4` included); the same flash timeline; the same order (missile warning > lock > ping >
+   wingman > outdated > side).
+2. **The unit's map icon** turns the ping colour too, like the HUD (Seb): through `UnitMapIcon.UpdateColor` (a postfix,
+   the colour order deciding); back to the game's colour when the ping ends. The game's selected colour wins while
+   locked.
+3. **The ping box (1):** a copy of the game's lock square: the `markerImg` of `DynamicMap.targetMarker` (sprite, size,
+   image type), placed and scaled the way `TargetMarker.Update` does (the icon's `localPosition`, one times 0.5 or 1
+   over the map image's scale, upright), in the ping colour. It replaces the frame sized from the icon.
+4. **The labels:** copies of the lock box's `infoName` (above) and `infoRange` (below) at their places, font and size:
+   the name or code as `infoName` shows it, and `"RNG " + DistanceReading(` the 3D distance `)` exactly as the game
+   writes it. No SPD / ALT / HDG (those stay the lock's).
+5. **Lock wins:** while the unit has the game's lock box (its `UnitMapIcon.targetMarker` is set), our box and labels
+   hide; the game's box sits in the same place at the same size, so nothing jumps or overlaps. The PNG row and the HUD
+   are unchanged by this.
+6. **Crowding (2), the game's rule:** a ping box is masked when a newer ping box, or any game lock box, lies within the
+   game's 80 units (`transform.position`, on the maximized map). Masked: the box in the ping colour at half strength
+   (Seb), the name dimmed the same way, the RNG line hidden, as the game's `Mask` does. Without the target-info option
+   or on the minimap: the box only, as the game's `Show(false)`. This replaces the map's own 2e label rule
+   (`LabelSpread` stays for the HUD).
+7. **Tests:** Core: the masking rule (newest wins, a lock box always counts, 80 units), the label texts (RNG format,
+   3D distance), the hide-while-locked rule, the icon colour order.
+8. Version: after phase 15 (0.11.1), as 0.11.2 or folded into 0.11.1, as Seb decides.
+
+### Seb's answers (2026-12-21)
+
+1. **Masked ping box:** the ping colour at half strength (still readable as a ping), the RNG line hidden.
+2. **Range text:** "RNG 7.1nm", the 3D distance like the game's lock box.
+3. **The map icon:** recoloured too, like the HUD (icon, box and labels in the ping colour).
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1185,7 +1242,11 @@ triangle needs more: a small "?" inside the triangle of an outdated air contact.
     marker; enemy pings orange, friendly teal, the unit's own icon; a fresh ping flashes twice; labels as copies of the
     game's lock text; no stacked labels. Built 2026-12-21 as 0.11.0, in-game test open.
 15. 0.11.0 test fixes (plan above, Seb 2026-12-21): row text at the TGT row's shown size, a right inset like TGT's, the
-    PNG top box with the TGT box's real insets, brighter ping colours for the flash; the game's "?" icon for unlocked outdated air contacts on the HUD.
+    PNG top box with the TGT box's real insets, brighter ping colours for the flash; the game's "?" icon for unlocked
+    outdated air contacts on the HUD.
+16. Map pings and the game's lock box (plan above, Seb 2026-12-21): the HUD's ping colours on the map, the unit's map
+    icon recoloured; the ping box a copy of the game's lock square with its name and RNG texts; hidden while locked; the
+    game's 80-unit masking for crowded ping boxes.
 
 ## Decisions
 

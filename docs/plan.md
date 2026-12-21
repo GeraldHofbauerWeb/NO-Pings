@@ -1778,6 +1778,43 @@ key should remove the whole list of your own pings the same way.
   `PlayerSettings.pressDelay` clears all own pings once. Tested in `Phase21Tests` (one group, short on release, hold once,
   nothing after the hold).
 
+## Phase 23 (plan, Seb 2026-12-21): the wingman map info after the first MP test
+
+Seb's first multiplayer test (with Gerry, 2026-12-21 ~18:06):
+1. The wingman's player name keeps the game's blue while his icon has our colour; both should match.
+2. The MAP tab's INFO on a wingman doubles the name: "Gerry3010 [TA-30 Compass]", below it "Gerry3010". Once is enough.
+3. The MAP tab's INFO on a wingman shows weapon range circles as for a ground SAM; never for air units.
+
+### What the game does (0.35 IL)
+
+- Our wingman info (`WingmanTips`) is a copy of the game's map tooltip per wingman, refreshed by the game
+  (`MapToolTip.Refresh`, `RefreshAirUnitTooltip`) and shown all the time; the game shows its own only on hover.
+- **The text:** `Refresh` writes `MapIcon.GetInfoText()` into `infoText`; for a player's aircraft that is `unitName`
+  ("Gerry3010 [TA-30 Compass]") + "\n" + `Player.GetDisplayName()` ("Gerry3010"), so the game itself names him twice.
+  Its colour comes from the side (the icon's `GetColor`), while NO-Pings paints only the icon in the wingman colour.
+- **The circles:** `RefreshAirUnitTooltip` enables `circle1` (red, the selected weapon's `targetRequirements.maxRange`)
+  and `circle2` (cyan, size 0) for an aircraft of the viewer's own side, plus `line1` to its locked target.
+
+### Seb's answers (2026-12-21)
+
+1. The blue name was the map info next to the icon.
+2. All three fixes only in our wingman info; the game's own hover tooltip stays as the game draws it.
+
+### Plan
+
+1. **Colour:** after every game refresh of one of our copies, its text takes the wingman icon's current colour
+   (`iconImage.color`: the wingman colour, a ping colour while pinged, the game's selected colour while locked), as the
+   ORDERS name-only label already does. A postfix on `MapToolTip.Refresh` that acts only on our copies (`WingmanTips`'
+   own tooltips), never on the game's.
+2. **One name:** in our copies the text keeps the first line ("Gerry3010 [TA-30 Compass]") and drops a second line
+   that only repeats the player's name (`Core.WingmanInfo`: drop line 2 when line 1 already contains it).
+3. **No range circles:** in our copies `circle1` and `circle2` are switched off after every refresh. The line to the
+   wingman's locked target (`line1`) stays (Seb named only the circles).
+4. **Unchanged:** the game's own hover tooltip (name twice, the circle on hover), SAMs and ground units, the ORDERS
+   name-only label.
+5. **Tests:** Core: the name rule (duplicate second line dropped, other lines kept, a non-player unchanged).
+6. Version 0.14.5.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1841,6 +1878,8 @@ key should remove the whole list of your own pings the same way.
     100 px first, else refreshes the pinged one; one ping per unit across senders, the newest wins. Built 2026-12-21 as 0.14.4, in-game test open.
 22. Holding "Unping last" clears all your pings (plan above, Seb 2026-12-21): the Controls action gets the game's
     press-and-hold: release removes the last ping, a hold to the press delay removes all own pings. Built 2026-12-21 as 0.14.4, in-game test open.
+23. The wingman map info (plan above, Seb 2026-12-21, first MP test): the text in the icon's colour, the name once, no
+    range circles; only in our wingman info, the game's hover tooltip unchanged.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under

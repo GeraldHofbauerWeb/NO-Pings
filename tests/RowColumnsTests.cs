@@ -14,12 +14,12 @@ public class PingRowTextTests
     [Fact]
     public void AUnitPing_ShowsItsCode_AGroundPing_NoMainLabel()
     {
-        Assert.Equal("MBT", PingRowText.Main(Layout(PingKind.Target, PingLookKind.EnemyUnit, "Seb", "MBT")));
-        Assert.Equal("SAM R", PingRowText.Main(Layout(PingKind.Target, PingLookKind.FriendlyUnit, "Seb", "SAM R")));
-        Assert.Equal("", PingRowText.Main(Layout(PingKind.Ground, PingLookKind.Ground, "Seb", null)));
+        Assert.Equal("MBT", PingRowText.MainLabel(Layout(PingKind.Target, PingLookKind.EnemyUnit, "Seb", "MBT")));
+        Assert.Equal("SAM R", PingRowText.MainLabel(Layout(PingKind.Target, PingLookKind.FriendlyUnit, "Seb", "SAM R")));
+        Assert.Equal("", PingRowText.MainLabel(Layout(PingKind.Ground, PingLookKind.Ground, "Seb", null)));
         // A unit this client does not know: the sender is at the end already.
-        Assert.Equal("", PingRowText.Main(Layout(PingKind.Target, PingLookKind.UnknownUnit, "Seb", null)));
-        Assert.Equal("", PingRowText.Main(null));
+        Assert.Equal("", PingRowText.MainLabel(Layout(PingKind.Target, PingLookKind.UnknownUnit, "Seb", null)));
+        Assert.Equal("", PingRowText.MainLabel(null));
     }
 
     [Fact]

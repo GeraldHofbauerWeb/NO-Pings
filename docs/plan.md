@@ -794,6 +794,60 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
 - **Markers follow the unit:** a marker is rebuilt when its look changes (the unit becomes known or changes sides),
   checked once a second.
 
+## Phase 12 (plan, Seb 2026-12-21): unit pings in the game's own lock look
+
+Seb's 0.8.0 test:
+1. the ping text follows neither the HUD/HMD text size nor the unit icon scaling;
+2. the orange/blue frame draws a black box;
+3. a pinged unit the player locks hides the game's lock look behind the ping's.
+
+His fix: drop the frame; a pinged unit looks exactly like a locked target, only in red (enemy) or blue (friendly); when
+the player locks it the game's own lock takes over (green), with nothing for us to do as long as the ping is scaled
+like a lock.
+
+### What the game does (0.35 IL)
+
+- **Settings:** `PlayerSettings.hudTextSize` and `hmdTextSize` (text), `unitIconScaling` and `hmdIconSize` (icons).
+  NO-Pings' cockpit labels use `overlayTextSize` (the objective labels' size) today, so they ignore the HUD ones.
+- **Legacy HUD lock:**
+  - `HUDUnitMarker.SelectMarker()` sets `selected` and swaps the marker's sprite for the lock frame,
+    `GameAssets.targetUnitSpriteOld` (hostile) or `targetUnitSpriteFriendly`, in the selected colour;
+  - `CombatHUD.ShowTargetInfo()` places one text block, `CombatHUD.targetInfo`, on the marker: the name, three line
+    breaks, then `UnitConverter.DistanceReading` (name above, range below the marker).
+- **Physical HUD (HMD):** each marker's `MarkerInput` has `isSelected`, `color` and `baseIconSize`, built in
+  `SetupMarkerForUnit`, where NO-Pings already sets the wingman colour (phase 6); `HighlightMarker(unit)` gives a 4 s
+  highlight.
+
+### Plan
+
+1. **No frame:** the orange/blue frame sprite and the own NATO icon copy go (no black box); the frame colour slots
+   become the unit ping colours, red-ish for enemy, blue for friendly (phase 5 slots renamed: "Enemy unit ping",
+   "Friendly unit ping").
+2. **Legacy HUD: the unit's own marker in the lock look:**
+   - while a unit is pinged and not locked by the player, its `HUDUnitMarker` gets the lock frame sprite (the same one
+     `SelectMarker` uses), its selected size and the ping colour;
+   - when the ping ends, the game's own sprite and colour come back (`SetFactionColor`/`UpdateColor`, as for wingmen).
+3. **Physical HUD:** in the existing `SetupMarkerForUnit` postfix, a pinged unit's `MarkerInput` gets `isSelected` = 1
+   and the ping colour, so the game draws its lock look itself, at its own size.
+4. **The label like `targetInfo`:**
+   - a copy of `CombatHUD.targetInfo` (the game's font, material and size rules) on the pinged marker, with the code
+     above and the range below, built the same way (name, "\n\n\n", `DistanceReading`), in the ping colour;
+   - its size follows `hudTextSize`, or `hmdTextSize` on the physical HUD, as the game's does.
+5. **Lock versus ping:** when the player locks the pinged unit (`HUDUnitMarker.selected`, or the unit in
+   `CombatHUD.targetList`), NO-Pings draws nothing for that unit (no colour, no label), so only the game's green lock
+   shows. When the lock ends, the ping look comes back while the ping lives.
+6. **Ground pings and all other cockpit labels** (waypoints, edge arrows) take their size from `hudTextSize` /
+   `hmdTextSize` and their icons from `unitIconScaling` / `hmdIconSize`, not `overlayTextSize`.
+7. **Map:** the same idea with the game's map target marker (`GameAssets.targetUnitSprite`, the code as `infoName`),
+   in the ping colour, hidden while the player has the unit selected.
+8. **Tests:** the lock-versus-ping rule, the label text layout, the size rules from the settings, colour slot renaming
+   and migration.
+
+### Open for Seb
+
+1. Map (point 7): the same lock look, or keep the map as it is for now?
+2. Phase 5 tooltips: the game writes "Color" (US); NO-Pings' rows say "Color" too to match. Keep that?
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -822,6 +876,8 @@ Seb: ping labels and the PNG list follow the game's target lock and TGT tab.
 11. Pings like the game's target lock (plan above, Seb 2026-12-21): name or code above, range below; unit pings as the
     unit's NATO icon with an orange or blue border; the PNG tab like the TGT tab. Built 2026-12-21 as 0.8.0 with
     phase 10, in-game test open.
+12. Unit pings in the game's own lock look (plan above, Seb 2026-12-21): no frame; the unit's own marker in the lock
+    look in red or blue; labels like the lock's; HUD text and icon settings; the player's own lock wins. Two open questions.
 
 ## Decisions
 

@@ -310,13 +310,14 @@ the same range and fashion as the game's own colours, so it fits in seamlessly. 
 | Commander: Mission target / Accepted request / Objective (three slots, Seb) | `#00FF00` each today (an assumption) | Server pings from the Claude commander |
 | Map Icon Wingman | `#00FFFF` (Gerry, 2026-12-20) | A wingman's aircraft on the map and the HUD (phase 6) |
 | Map Icon Outdated | `#DF6A65` (the vanilla theme's Map Icon Hostile `#FF140A` mixed half with light grey) | Enemy contacts whose position the game no longer calls accurate |
+| Enemy unit ping frame / Friendly unit ping frame | `#FF7A00` / `#2F5BFF` (phase 11) | The frame around a pinged unit's NATO icon on the HUD and the map |
 
 The PNG and WP panels keep taking the game's own HUD and menu colours (they follow any theme already) and get no
 slots of their own, unless Seb wants them.
 
 ### Seb's answers (2026-12-20)
 
-1. The default colours: still open (table above).
+1. **Defaults:** today's colours (Seb, 2026-12-21); the three commander slots start at `#00FF00`.
 2. **Per theme group:** `NOPINGS.json` next to the theme's own files; switching theme switches the NO-Pings colours.
 3. **Basic mode too:** the NO-Pings section shows in basic and advanced mode.
 4. **Commander markers: one slot per type:** Mission target, Accepted request, Objective.

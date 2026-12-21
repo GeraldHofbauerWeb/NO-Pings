@@ -5,16 +5,16 @@ summary: Places a list row's texts (main label, sender, fixed columns) by Core.R
 anchors:
   - path: src/Game/RowLine.cs
     symbol: RowLine
-    lines: [18, 319]
-    hash: sha256:ff25164b919a41f5
+    lines: [18, 376]
+    hash: sha256:b1f2a318bd8155fd
     quote: "internal sealed class RowLine : MonoBehaviour"
   - path: src/Game/RowLine.cs
     symbol: TextWidths
-    lines: [422, 472]
+    lines: [501, 551]
     hash: sha256:918e652469065665
     quote: internal static class TextWidths
 tags: [client, phase-13]
-updated: 2026-12-21T03:39:32Z
+updated: 2026-12-21T17:28:16Z
 author: claude
 ---
 
@@ -26,3 +26,5 @@ author: claude
 ## 0.11.1 (phase 15)
 `RowTextSizes`: the TGT rows' shown size (a drawn TGT row via `GameLook.DrawnTgtRowSizes`, else the row's own template texts laid out once with a sample and `ForceMeshUpdate`), capped to the row height, applied before every layout and before the column widths are measured. `MainFixed` (PNG: the code never cut, the sender to "…"). The right group ends at the TGT row's own right inset (`RowInset`). `Columns(list, lines, samples)` stores `Reports` for the panel dump ("Row texts").
 
+## 0.14.2-0.14.4
+Row texts at the TGT rows' drawn size (scale-aware, 0.14.2) and `RowEdges` (0.14.3), by the coordinator; open point 0 (Gerry's).

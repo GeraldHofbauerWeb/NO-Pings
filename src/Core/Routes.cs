@@ -421,6 +421,43 @@ namespace NOPings.Core
 
         public static bool Shows(WingmanDisplay display, bool mapMaximized, bool online, bool hasAircraftIcon, bool hoveredByGame) =>
             display != WingmanDisplay.Nothing && mapMaximized && online && hasAircraftIcon && !hoveredByGame;
+
+        /// <summary>
+        /// Phase 23 (Seb: "once is enough"): our copy of a wingman's map info keeps its first line ("Gerry3010 [TA-30
+        /// Compass]", the unit's name) and drops a second line that only repeats the player's name (MapIcon.GetInfoText:
+        /// unitName + "\n" + the display name), that is when the first line already holds it. Every other line stays; a unit
+        /// without a player (one line) is unchanged.
+        /// </summary>
+        public static string OneName(string infoText)
+        {
+            if (string.IsNullOrEmpty(infoText)) return infoText ?? "";
+            string[] lines = infoText.Split('\n');
+            if (lines.Length < 2) return infoText;
+            string second = lines[1].Trim();
+            if (second.Length == 0 || lines[0].IndexOf(second, StringComparison.Ordinal) < 0) return infoText;
+            var kept = new List<string> { lines[0] };
+            for (int i = 2; i < lines.Length; i++) kept.Add(lines[i]);
+            return string.Join("\n", kept);
+        }
+    }
+
+    /// <summary>
+    /// "Wingman names on HUD" as the game's own ally name tag (phase 23, Seb 2026-12-21; AllyInfo / PhysicalAllyInfo
+    /// .UpdateAllyInfoOnHover, 0.35 IL): the same text as the game writes (the display name, "\n", the aircraft's code and
+    /// "\n\n\n " so the marker sits in the gap), for every wingman in view all the time while the switch is on.
+    /// </summary>
+    public static class WingmanTag
+    {
+        public static string Text(string displayName, string code) =>
+            (string.IsNullOrEmpty(displayName) ? "" : displayName + "\n") + (code ?? "") + "\n\n\n ";
+
+        /// <summary>
+        /// Whether a wingman's tag shows: the switch on, his marker drawn on screen, not locked by the player and the HUD
+        /// not jammed (where the game hides its own tag too), and not the ally the game tags itself right now (no second
+        /// tag).
+        /// </summary>
+        public static bool Shows(bool switchOn, bool markerOnScreen, bool locked, bool jammed, bool taggedByGame) =>
+            switchOn && markerOnScreen && !locked && !jammed && !taggedByGame;
     }
 
     /// <summary>

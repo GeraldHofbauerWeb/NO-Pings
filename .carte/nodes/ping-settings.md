@@ -5,11 +5,11 @@ summary: 'The "PNG" tab (PingsTab) on the left button 4: the active pings like t
 anchors:
   - path: src/Game/PingsTab.cs
     symbol: PingsTab
-    lines: [24, 276]
-    hash: sha256:560f44509f371f54
+    lines: [24, 279]
+    hash: sha256:6f6169bf7f476b0d
     quote: internal static class PingsTab
 tags: [client]
-updated: 2026-12-21T15:26:30Z
+updated: 2026-12-21T17:28:16Z
 author: claude
 ---
 
@@ -60,3 +60,6 @@ Top box: PING ENTIRE TEAM, PING SOUNDS (full width, no captions), Lifetime, Per 
 
 ## 0.14.1 (phase 19)
 A unit ping of another side whose position fails the 100 m test shows "?" in the grid column and no range (`GameRange.Accurate(p, 100)`, `GameRange.OwnSide`).
+
+## 0.14.2-0.14.4
+Rows like the TGT rows: the label right behind the icon, sender | timer | grid | range, outdated "? | range" (0.14.3, the coordinator).

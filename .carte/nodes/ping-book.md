@@ -5,8 +5,8 @@ summary: "The active pings of all players: one list per sender, a cap that drops
 anchors:
   - path: src/Core/PingBook.cs
     symbol: PingBook
-    lines: [26, 196]
-    hash: sha256:502a5466137a746f
+    lines: [31, 240]
+    hash: sha256:52262b69541f3610
     quote: public sealed class PingBook
   - path: src/Core/Ping.cs
     symbol: Ping
@@ -14,7 +14,7 @@ anchors:
     hash: sha256:c656c429205af903
     quote: public sealed class Ping
 tags: [core]
-updated: 2026-12-21T14:52:29Z
+updated: 2026-12-21T17:28:15Z
 author: claude
 ---
 
@@ -37,3 +37,6 @@ The follow kind is not carried (rejected) and has no cap group. A replacement wi
 
 ## 0.14.0
 `PingLimits.DefaultMaxWaypoints` is 10 (the server model keeps 50).
+
+## 0.14.2-0.14.4
+One ping per unit: `Superseded`, `LastMerged`, `OnUnit`, `PingedUnits` (0.14.4, the coordinator).

@@ -25,12 +25,12 @@ anchors:
     quote: public static class ClickActions
   - path: src/Core/Routes.cs
     symbol: WingmanColour
-    lines: [431, 440]
+    lines: [468, 477]
     hash: sha256:443c32768d7ace57
     quote: public static class WingmanColour
   - path: src/Core/Routes.cs
     symbol: TargetRows
-    lines: [484, 489]
+    lines: [521, 526]
     hash: sha256:e4e3c48640a7991d
     quote: public static class TargetRows
 tags: [core]

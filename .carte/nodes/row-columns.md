@@ -5,21 +5,21 @@ summary: "Core rules of 0.10.1: the PNG row text, the column samples, the right-
 anchors:
   - path: src/Core/RowColumns.cs
     symbol: RowColumns
-    lines: [136, 206]
+    lines: [137, 207]
     hash: sha256:e2351ec986434f79
     quote: public static class RowColumns
   - path: src/Core/RowColumns.cs
     symbol: PingRowText
-    lines: [13, 41]
-    hash: sha256:b721f7541a30aa05
+    lines: [13, 42]
+    hash: sha256:60542ca448312514
     quote: public static class PingRowText
   - path: src/Core/RowColumns.cs
     symbol: PanelTitle
-    lines: [212, 219]
+    lines: [213, 220]
     hash: sha256:28b1e63dd1fea4f1
     quote: public static class PanelTitle
 tags: [core, phase-13]
-updated: 2026-12-21T15:26:30Z
+updated: 2026-12-21T17:28:16Z
 author: claude
 ---
 
@@ -34,3 +34,6 @@ author: claude
 
 ## 0.14.1 (phase 19)
 `PingRowText.Columns(unknown, grid, range)`, `UnknownPosition(unitPing, ownSide, accurate100)`, `RowAccuracyMetres` 100 (the TGT row's "?").
+
+## 0.14.2-0.14.4
+`PingRowText` follows the 0.14.3 order and the "? | range" rule (the coordinator).

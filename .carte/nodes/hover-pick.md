@@ -5,11 +5,11 @@ summary: What is under the cursor on the map, found the way the game's own map c
 anchors:
   - path: src/Game/HoverPick.cs
     symbol: HoverPick
-    lines: [20, 77]
-    hash: sha256:81014bc0a18049a0
+    lines: [20, 82]
+    hash: sha256:b1ee0b8039a43af5
     quote: internal static class HoverPick
 tags: [client]
-updated: 2026-12-21T01:33:08Z
+updated: 2026-12-21T17:28:15Z
 author: claude
 ---
 
@@ -20,3 +20,6 @@ Copies `DynamicMap.SelectFromMap` (0.35 IL): of the private `iconLookup` it take
 
 ## 0.10.0 (Seb's bug)
 `NearestUnit` no longer asks for the icon image's raycast flag (`MapPickRules.Pickable`): the game turns it off for a selected icon (`MapIcon.SelectIcon`) and a highlighted one (`HighlightIcon`, the own aircraft), so a locked target and the own aircraft can be pinged now.
+
+## 0.14.2-0.14.4
+Picks through `MapPickRules.Choose` (re-ping like the map lock, 0.14.4, the coordinator).

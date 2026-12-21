@@ -1122,6 +1122,28 @@ Seb's 0.11.0 test (Discord 2026-12-21 ~04:03, reference shot "ehm2"):
    the lock green). Seb accepts the teal being close to the wingman cyan.
 2. **Plan only for now:** no build until Seb says so (more test points may come first).
 
+### Added: a "?" in outdated air contacts on the HUD (Seb, 2026-12-21)
+
+Seb: the outdated colour works; on the map the colour alone is enough and stays as it is. On the HUD the air contact's
+triangle needs more: a small "?" inside the triangle of an outdated air contact.
+
+- **What the game does (IL):** `HUDUnitMarker.SetOutdated` stores `outdated`; only a SELECTED (locked) marker swaps its
+  sprite, to `GameAssets.targetUnitSpriteOld` (`SelectMarker` the same; the physical HUD in `SetupMarkerForUnit`). An
+  unlocked outdated contact keeps its triangle; 0.11.0 adds only the outdated colour at the game's alpha.
+- **Plan:**
+  1. A "?" centred in the triangle's visual centre (below the rect's middle), as a child of the marker's image, so it
+     moves, scales and hides with it; its size a share of the icon's (follows `hmdIconSize`, physical
+     `unitIconScaling`); the HUD's own font (the lock text's); the marker's colour and alpha, so the colour order still
+     decides (a pinged outdated contact: an orange "?" in an orange triangle).
+  2. **Which contacts:** those the game calls outdated (the same 20 m test as the colour) and draws with the air
+     triangle: aircraft and helicopters. Not on minimized markers (too small), not while the game shows its own
+     `targetUnitSpriteOld` (a locked outdated contact), not on ground or sea contacts, not on the map.
+  3. **Physical HUD:** research how its markers are drawn (`PhysicalHUDMarkerAtlas`, `FindMarkersJob`): either a
+     triangle-with-"?" sprite added to its atlas, or a small 3D text at the marker's collimated position (as the HUD
+     labels are placed).
+  4. **Tests:** Core: when the "?" shows (outdated, air, not minimized, not locked), its place in the triangle and its
+     size share.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1160,7 +1182,7 @@ Seb's 0.11.0 test (Discord 2026-12-21 ~04:03, reference shot "ehm2"):
     marker; enemy pings orange, friendly teal, the unit's own icon; a fresh ping flashes twice; labels as copies of the
     game's lock text; no stacked labels. Built 2026-12-21 as 0.11.0, in-game test open.
 15. 0.11.0 test fixes (plan above, Seb 2026-12-21): row text at the TGT row's shown size, a right inset like TGT's, the
-    PNG top box with the TGT box's real insets, brighter ping colours for the flash.
+    PNG top box with the TGT box's real insets, brighter ping colours for the flash; a "?" in outdated air contacts' triangle on the HUD.
 
 ## Decisions
 

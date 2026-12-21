@@ -1728,6 +1728,19 @@ that fill up the list.
    arrival in any order of senders), no duplicate from the cockpit press.
 7. Version 0.14.4.
 
+### Built (0.14.4, 2026-12-21)
+
+- **One ping per unit (`Core.PingBook.Add`):** a player's unit ping on a unit that already has another active player ping
+  (another sender, or a sender's duplicates from an older client) takes it out (`LastMerged`); an older one arriving
+  after a newer one is not kept (`AddResult.Superseded`). Server markers and ground pings are not merged. The server half
+  uses the same book, so every client and the server agree without a new wire message.
+- **Refresh (`PingService.PlaceOwn`):** a press on a unit with my active ping (`PingBook.OnUnit`) sends that ping again
+  with its id and the time now: it moves to the top here and at the receivers (`Add` replaces it by id, a newer copy goes
+  to the end) and its timer restarts; the cockpit press goes the same way.
+- **Map pick (`HoverPick.NearestUnit`, `Core.MapPickRules.Choose`):** within the game's 100 px the nearest unit without an
+  active ping (`PingBook.PingedUnits`, anyone's), else the nearest pinged one; locked units still count.
+- Tests: `Phase21Tests` (merge in both arrival orders, duplicates, refresh order, the pick, the hold binding). Built by me.
+
 ## Phase 22 (plan, Seb 2026-12-21): holding "Unping last" clears all your pings, like the game's unlock
 
 Seb: the game's target lock clears ALL locked targets when the unlock key is held for a while; holding the "remove ping"
@@ -1757,6 +1770,13 @@ key should remove the whole list of your own pings the same way.
 5. **Tests:** Core: a game action with a short and a hold binding forms one chord group (short on release, hold once at
    the delay, no short after the hold); the "Unping last" action's group has both.
 6. Folded into 0.14.4 with phase 21 (Seb decides).
+
+### Built (0.14.4, 2026-12-21)
+
+- `PingInput.Rebuild` adds `Binding.Direct(RewiredActions.UnpingLast, hold: true)` for `PingAction.ClearAll`; the chord
+  group then has both (`ChordKey` ignores the hold flag): a short press removes the last own ping on release, a hold to
+  `PlayerSettings.pressDelay` clears all own pings once. Tested in `Phase21Tests` (one group, short on release, hold once,
+  nothing after the hold).
 
 ## Phases
 
@@ -1818,9 +1838,9 @@ key should remove the whole list of your own pings the same way.
     outdated contact "?" for the grid with its range kept; the label right behind the icon (PNG and WP); sender | timer |
     grid | range. Built 2026-12-21 as 0.14.3, in-game test open.
 21. No duplicate pings of one unit (plan above, Seb 2026-12-21): a press pings the nearest unpinged unit within the game's
-    100 px first, else refreshes the pinged one; one ping per unit across senders, the newest wins.
+    100 px first, else refreshes the pinged one; one ping per unit across senders, the newest wins. Built 2026-12-21 as 0.14.4, in-game test open.
 22. Holding "Unping last" clears all your pings (plan above, Seb 2026-12-21): the Controls action gets the game's
-    press-and-hold: release removes the last ping, a hold to the press delay removes all own pings.
+    press-and-hold: release removes the last ping, a hold to the press delay removes all own pings. Built 2026-12-21 as 0.14.4, in-game test open.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -1986,3 +2006,6 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 142 | Outdated PNG row | Exactly the TGT row: "?" in the grid's place (100 m, own side never), the range to the known position kept; supersedes the single "?" of phase 19 (Seb, 2026-12-21; 0.14.3) |
 | 143 | Label after the icon | PNG and WP rows start their label right behind the icon (the row's checkbox-to-icon gap); the TGT row's lased / missile space is not used; WING unchanged (Seb, 2026-12-21; 0.14.3) |
 | 144 | PNG order | sender \| timer \| grid \| range: our information first, grid and range last as in the TGT row (Seb, 2026-12-21; 0.14.3) |
+| 145 | One ping per unit | A player's unit ping replaces any other active player ping on the same unit, the newest stays whatever the arrival order (`PingBook`, clients and server alike); server markers and ground pings are not merged (Seb, 2026-12-21; 0.14.4) |
+| 146 | Re-ping | A press first takes the nearest unpinged unit within the game's 100 px (like the map lock); when all in range are pinged, it refreshes the nearest (own: same id, timer restarted, top of the list) or takes it over (Seb, 2026-12-21; 0.14.4) |
+| 147 | Hold to clear | The Controls action "Unping last" also clears all own pings when held to the press delay; its short press acts on release, as the game's unlock key (Seb, 2026-12-21; 0.14.4) |

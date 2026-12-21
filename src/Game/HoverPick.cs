@@ -58,8 +58,12 @@ namespace NOPings.Game
             Dictionary<Unit, UnitMapIcon> icons = iconLookup(map);
             if (icons == null) return null;
             Vector3 mouse = Input.mousePosition;
-            float best = PickRadiusSquared;
-            Unit nearest = null;
+            // Phase 21 (Seb, 2026-12-21): like the game's map lock, which skips an icon already selected, a press prefers
+            // the nearest unit WITHOUT an active ping; when every unit in range has one, the nearest of them (the press
+            // refreshes it or takes it over). Locked units still count (decision 104).
+            HashSet<uint> pinged = PingService.Book.PingedUnits(PingService.Now);
+            var units = new List<Unit>();
+            var candidates = new List<(double, bool)>();
             foreach (UnitMapIcon icon in icons.Values)
             {
                 if (icon == null) continue;
@@ -68,11 +72,12 @@ namespace NOPings.Game
                 Vector3 p = icon.transform.position;
                 float dx = p.x - mouse.x, dy = p.y - mouse.y;
                 float d = dx * dx + dy * dy;
-                if (d >= best) continue;
-                best = d;
-                nearest = u;
+                if (d >= PickRadiusSquared) continue;
+                units.Add(u);
+                candidates.Add((d, pinged.Contains(u.persistentID.Id)));
             }
-            return nearest;
+            int chosen = MapPickRules.Choose(candidates, PickRadiusSquared);
+            return chosen >= 0 ? units[chosen] : null;
         }
     }
 }

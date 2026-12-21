@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -115,5 +116,32 @@ namespace NOPings.Core
     public static class MapPickRules
     {
         public static bool Pickable(bool iconActive, bool hasImage, bool unitDisabled) => iconActive && hasImage && !unitDisabled;
+
+        /// <summary>
+        /// Phase 21 (Seb, 2026-12-21: like the game's map lock, which skips an icon already selected): of the candidates
+        /// within the radius the nearest one WITHOUT an active ping; when every one in range has a ping, the nearest of
+        /// those (the press then refreshes it or takes it over); -1 when none is in range.
+        /// </summary>
+        public static int Choose(IList<(double distanceSquared, bool pinged)> candidates, double radiusSquared)
+        {
+            int free = -1, taken = -1;
+            double bestFree = radiusSquared, bestTaken = radiusSquared;
+            for (int i = 0; i < (candidates?.Count ?? 0); i++)
+            {
+                (double d, bool pinged) = candidates[i];
+                if (double.IsNaN(d) || d >= radiusSquared) continue;
+                if (!pinged && d < bestFree)
+                {
+                    bestFree = d;
+                    free = i;
+                }
+                else if (pinged && d < bestTaken)
+                {
+                    bestTaken = d;
+                    taken = i;
+                }
+            }
+            return free >= 0 ? free : taken;
+        }
     }
 }

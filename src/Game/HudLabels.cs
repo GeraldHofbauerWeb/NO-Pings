@@ -31,6 +31,7 @@ namespace NOPings.Game
             public string Text;
             public Color Colour;
             public double Created;
+            public int Rank;
         }
 
         private static readonly List<Request> requests = new List<Request>();
@@ -98,8 +99,9 @@ namespace NOPings.Game
         }
 
         /// <summary>A label for this frame at a screen point (pixels), newest pings first when they crowd (2e).</summary>
-        internal static void Add(Vector2 screen, string text, Color colour, double created) =>
-            requests.Add(new Request { Screen = screen, Text = text ?? "", Colour = colour, Created = created });
+        /// <param name="rank">Phase 24: 1 for a commander mark, which keeps its label over player marks near it.</param>
+        internal static void Add(Vector2 screen, string text, Color colour, double created, int rank = 0) =>
+            requests.Add(new Request { Screen = screen, Text = text ?? "", Colour = colour, Created = created, Rank = rank });
 
         /// <summary>The game lock text's size on screen in pixels (the 2e area and the edge clamp follow it).</summary>
         internal static float ScreenSize(Camera cam)
@@ -132,7 +134,7 @@ namespace NOPings.Game
                 {
                     float size = ScreenSize(cam);
                     spots.Clear();
-                    foreach (Request r in requests) spots.Add(new LabelSpot(r.Screen.x, r.Screen.y, r.Created));
+                    foreach (Request r in requests) spots.Add(new LabelSpot(r.Screen.x, r.Screen.y, r.Created, r.Rank));
                     bool[] shown = LabelSpread.Shown(spots, size);
                     float collimation = 0;
                     if (physical)

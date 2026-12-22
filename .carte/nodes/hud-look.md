@@ -10,26 +10,26 @@ anchors:
     quote: public static class HudColours
   - path: src/Core/HudLook.cs
     symbol: PingLines
-    lines: [56, 88]
-    hash: sha256:7dea06f4a7891618
+    lines: [56, 94]
+    hash: sha256:544f9fcfde1b6837
     quote: public static class PingLines
   - path: src/Core/HudLook.cs
     symbol: PingRange
-    lines: [113, 121]
+    lines: [119, 127]
     hash: sha256:bf354a3dbc7c8e49
     quote: public static class PingRange
   - path: src/Core/HudLook.cs
     symbol: LabelSpread
-    lines: [142, 162]
-    hash: sha256:530aa08b1cdb1181
+    lines: [151, 172]
+    hash: sha256:cb2a825e356b8d71
     quote: public static class LabelSpread
   - path: src/Core/HudLook.cs
     symbol: ColourDistance
-    lines: [180, 240]
+    lines: [190, 250]
     hash: sha256:4411ea24402add79
     quote: public static class ColourDistance
 tags: [core, phase-14, phase-17]
-updated: 2026-12-21T15:26:30Z
+updated: 2026-12-22T15:31:51Z
 author: claude
 ---
 
@@ -45,3 +45,6 @@ author: claude
 
 ## 0.14.1 (phase 19)
 `GameHide` and `PingVisibilityRules` (the game's hiding reasons per HUD and the map, forced while a shown unit ping lasts, restore at its end, our icon where the game draws none).
+
+## 0.15.0 (phase 24)
+Phase 24: `PingLines.TopLine(kind, commander)` ("CMD PRIO TGT"), `PingLines.Recon`; `LabelSpot.Rank` (commander marks first in `LabelSpread`).

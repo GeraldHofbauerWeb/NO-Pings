@@ -18,6 +18,8 @@ namespace NOPings.Game
         /// <summary>The pinged unit, when this client knows it.</summary>
         public Unit Unit;
         public bool Friendly;
+        /// <summary>Phase 24: the commander's mission target (lemon, "CMD PRIO TGT" / "RECON", above player marks).</summary>
+        public bool Commander;
     }
 
     // Phase 11 (Seb, 2026-12-21): pings like the game's target lock. A unit ping is the same T line for friend and foe;
@@ -55,15 +57,22 @@ namespace NOPings.Game
                 iconColour = sender;
             }
             Color? frame = layout.Frame != null && ColorUtility.TryParseHtmlString(layout.Frame, out Color f) ? f : (Color?)null;
+            // Phase 24 (Seb): a commander target on a unit takes the commander's lemon instead of the ping orange or teal.
+            bool commander = CommanderLabels.IsCommander(p);
+            if (commander && frame.HasValue) frame = sender;
             Color label = PingStyle.LabelInSenderColour || frame == null ? sender : frame.Value;
             return new PingMark
             {
                 Layout = layout, Icon = icon, IconColour = iconColour, Frame = frame, LabelColour = label, Unit = unit, Friendly = friendly,
+                Commander = commander,
             };
         }
 
-        /// <summary>The name above a ground ping: "You", the commander's label for a server marker, else the sender's name.</summary>
+        /// <summary>
+        /// The name above a ground ping: "You", "RECON" for the commander's recon point (phase 24, Seb: instead of "Recon
+        /// I9"), the commander's label for another server marker, else the sender's name.
+        /// </summary>
         internal static string SenderName(Ping p) =>
-            PingService.IsOwn(p) ? "You" : p.IsServer ? PingList.ServerName(p) : GameContext.NameOf(p.Sender);
+            PingService.IsOwn(p) ? "You" : CommanderLabels.IsRecon(p) ? PingLines.Recon : p.IsServer ? PingList.ServerName(p) : GameContext.NameOf(p.Sender);
     }
 }

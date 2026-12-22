@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NOPings.Core
 {
@@ -69,13 +70,21 @@ namespace NOPings.Core
         /// with a later one near it), or of ANY game lock box. On the maximized map only; the minimap shows boxes alone.
         /// </summary>
         public static bool[] Masked(IReadOnlyList<(double x, double y, double created)> pings, IReadOnlyList<(double x, double y)> locks,
+            double distance = MaskDistance) =>
+            Masked(pings?.Select(p => (p.x, p.y, p.created, 0)).ToList(), locks, distance);
+
+        /// <summary>
+        /// Phase 24 (Seb: commander markers always on top): a mark is masked by a mark of a higher rank near it (a commander
+        /// mark, rank 1, over player marks, rank 0), by a newer one of the same rank, or by any game lock box.
+        /// </summary>
+        public static bool[] Masked(IReadOnlyList<(double x, double y, double created, int rank)> pings, IReadOnlyList<(double x, double y)> locks,
             double distance = MaskDistance)
         {
             int n = pings?.Count ?? 0;
             var masked = new bool[n];
             for (int i = 0; i < n; i++)
             {
-                (double x, double y, double created) a = pings[i];
+                (double x, double y, double created, int rank) a = pings[i];
                 if (locks != null)
                     foreach ((double x, double y) l in locks)
                         if (Near(a.x, a.y, l.x, l.y, distance))
@@ -87,9 +96,9 @@ namespace NOPings.Core
                 for (int j = 0; j < n; j++)
                 {
                     if (j == i) continue;
-                    (double x, double y, double created) b = pings[j];
-                    bool newer = b.created > a.created || (b.created == a.created && j > i);
-                    if (newer && Near(a.x, a.y, b.x, b.y, distance))
+                    (double x, double y, double created, int rank) b = pings[j];
+                    bool over = b.rank > a.rank || (b.rank == a.rank && (b.created > a.created || (b.created == a.created && j > i)));
+                    if (over && Near(a.x, a.y, b.x, b.y, distance))
                     {
                         masked[i] = true;
                         break;

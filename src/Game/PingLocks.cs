@@ -184,6 +184,10 @@ namespace NOPings.Game
         internal static Color PingColour(bool friendly) =>
             ColourStore.ToColor(friendly ? PingColours.Current.FriendlyFrame : PingColours.Current.EnemyFrame);
 
+        /// <summary>A unit ping's colour: the commander's lemon for its mission target (phase 24), else <see cref="PingColour(bool)"/>.</summary>
+        internal static Color ColourOf(Ping p, bool friendly) =>
+            CommanderLabels.IsCommander(p) ? ColourStore.ToColor(PingColours.Current.Commander(PingSource.MissionTarget)) : PingColour(friendly);
+
         private static bool Friendly(Unit unit)
         {
             FactionHQ local = GameContext.LocalHQ;
@@ -397,7 +401,7 @@ namespace NOPings.Game
             switch (tint)
             {
                 case HudTint.Ping:
-                    c = PingColour(friendly);
+                    c = ColourOf(ping, friendly);
                     break;
                 case HudTint.Outdated:
                     // The game's new-contact fade runs first.
@@ -536,7 +540,7 @@ namespace NOPings.Game
             switch (tint)
             {
                 case HudTint.Ping:
-                    c = PingColour(friendly);
+                    c = ColourOf(ping, friendly);
                     break;
                 case HudTint.Wingman:
                     c = WingmanUnits.Colour;

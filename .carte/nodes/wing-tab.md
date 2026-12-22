@@ -5,11 +5,11 @@ summary: 'The "WING" tab on the left button 5 (phase 10): the group (team switch
 anchors:
   - path: src/Game/WingTab.cs
     symbol: WingTab
-    lines: [19, 309]
-    hash: sha256:5195dbc80c7dcaa3
+    lines: [19, 307]
+    hash: sha256:fc75e6526b08c6c7
     quote: internal static class WingTab
 tags: [client, phase-10]
-updated: 2026-12-21T14:52:30Z
+updated: 2026-12-22T15:31:52Z
 author: claude
 ---
 
@@ -35,3 +35,6 @@ Top box: "Enemies MARK OUTDATED", "On the HUD WINGMAN NAMES". The settings box: 
 
 ## 0.14.0 (phase 18)
 Top box: HIGHLIGHT OUTDATED CONTACTS and WINGMAN NAMES ON HUD, full width, no captions.
+
+## 0.15.0 (phase 24)
+Phase 24: the Show row PLAYER / COMMANDER; the request and objective switches and the server note are gone.

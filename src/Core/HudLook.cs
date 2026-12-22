@@ -56,9 +56,15 @@ namespace NOPings.Core
     public static class PingLines
     {
         public const string Enemy = "TGT", Friendly = "PNG";
+        /// <summary>Phase 24 (Seb): the commander's mission target on a unit, and its recon point on the ground.</summary>
+        public const string Commander = "CMD PRIO TGT", Recon = "RECON";
 
         public static string TopLine(PingLookKind kind) =>
             kind == PingLookKind.EnemyUnit ? Enemy : kind == PingLookKind.FriendlyUnit ? Friendly : null;
+
+        /// <summary>The top line with the sender in mind: a commander target on a unit reads "CMD PRIO TGT".</summary>
+        public static string TopLine(PingLookKind kind, bool commander) =>
+            commander && (kind == PingLookKind.EnemyUnit || kind == PingLookKind.FriendlyUnit) ? Commander : TopLine(kind);
 
         /// <summary>
         /// The HUD label of a pinged unit the player has locked (phase 18): only the top line, in the place it has above the
@@ -120,18 +126,21 @@ namespace NOPings.Core
 
     }
 
-    /// <summary>A label's place on screen and how new its ping is.</summary>
+    /// <summary>A label's place on screen, its rank and how new its ping is.</summary>
     public struct LabelSpot
     {
         public double X, Y;
         /// <summary>Larger is newer (the ping's creation time).</summary>
         public double Created;
+        /// <summary>Phase 24: 1 for a commander mark, which ranks above every player mark (0).</summary>
+        public int Rank;
 
-        public LabelSpot(double x, double y, double created)
+        public LabelSpot(double x, double y, double created, int rank = 0)
         {
             X = x;
             Y = y;
             Created = created;
+            Rank = rank;
         }
     }
 
@@ -150,7 +159,8 @@ namespace NOPings.Core
             var shown = new bool[n];
             double w = AreaWidth * Math.Max(0, labelSize), h = AreaHeight * Math.Max(0, labelSize);
             var kept = new List<LabelSpot>();
-            foreach (int i in Enumerable.Range(0, n).OrderByDescending(i => spots[i].Created).ThenBy(i => i))
+            // Phase 24 (Seb): commander marks first, then the newest within each rank.
+            foreach (int i in Enumerable.Range(0, n).OrderByDescending(i => spots[i].Rank).ThenByDescending(i => spots[i].Created).ThenBy(i => i))
             {
                 LabelSpot s = spots[i];
                 if (kept.Any(k => Math.Abs(k.X - s.X) < w && Math.Abs(k.Y - s.Y) < h)) continue;

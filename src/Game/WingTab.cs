@@ -13,8 +13,8 @@ namespace NOPings.Game
     // size; phase 13: titles never shrink). First the group box: "HIGHLIGHT OUTDATED CONTACTS" and "WINGMAN NAMES ON HUD"
     // (phase 18, full-name buttons; "Pings to WHOLE TEAM" went to the PNG tab in phase 17), the players
     // (you, the wingmen on the server with their colour swatch and box = gets my waypoints and pings, REMOVE; the other
-    // teammates with the mod, ASK) and the requests (ACCEPT, DECLINE). Then the settings box: what shows, the server
-    // note and the keys hint. A ping on a friendly player asks nothing since 0.8.0 (it is a friendly unit ping): ASK here
+    // teammates with the mod, ASK) and the requests (ACCEPT, DECLINE). Then the settings box: what shows (PLAYER,
+    // COMMANDER since phase 24) and the keys hint. A ping on a friendly player asks nothing since 0.8.0 (it is a friendly unit ping): ASK here
     // is the way to ask.
     internal static class WingTab
     {
@@ -169,11 +169,9 @@ namespace NOPings.Game
             // The settings (from the PNG tab's Settings page, 0.6.0-0.7.0): MAP OPTIONS rows in an outlined group.
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
             GameObject group = GameLook.Group(root.transform, "Settings box", refreshers);
-            GameLook.Switches(group.transform, "Show", new[] { ("PLAYER", Plugin.ShowPlayerPings), ("TARGETS*", Plugin.ShowMissionTargets) },
+            // Phase 24 (Seb): the commander marks mission targets only; the request and objective switches went.
+            GameLook.Switches(group.transform, "Show", new[] { ("PLAYER", Plugin.ShowPlayerPings), ("COMMANDER", Plugin.ShowMissionTargets) },
                 refreshers, Changed);
-            GameLook.Switches(group.transform, "", new[] { ("REQUESTS*", Plugin.ShowAcceptedRequests), ("OBJECTIVES*", Plugin.ShowObjectives) },
-                refreshers, Changed);
-            TabUi.Label(group.transform, "* needs a server with NO-Pings (later)", 12, 16).color = TabUi.OffColor;
             // Phase 17 (Seb): the keys hint as the settings box's last line.
             TabUi.Label(group.transform, "Keys: Controls > Edit bindings > NO-Pings.", 12, 16).color = TabUi.OffColor;
         }

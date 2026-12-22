@@ -35,13 +35,13 @@ namespace NOPings.Core
 
     /// <summary>
     /// The NO-Pings colour slots (phase 5, Seb 2026-12-20/21): the eight player colours, the wingman's aircraft, outdated
-    /// contacts, the two unit ping frames (phase 11) and the commander's three marker types. The defaults are today's
+    /// contacts, the two unit ping frames (phase 11) and the commander's targets (phase 24; three marker types before). The defaults are today's
     /// colours; the outdated one is derived from the active theme's hostile colour until the player sets it.
     /// </summary>
     public static class ColourSlots
     {
         public const string Wingman = "wingman", Outdated = "outdated", EnemyFrame = "enemyFrame", FriendlyFrame = "friendlyFrame",
-            CommanderMission = "commanderMission", CommanderRequest = "commanderRequest", CommanderObjective = "commanderObjective";
+            CommanderMission = "commanderMission";
 
         public static string Player(int index) => "player" + (index + 1).ToString(CultureInfo.InvariantCulture);
 
@@ -81,28 +81,19 @@ namespace NOPings.Core
             });
             list.Add(new ColourSlot
             {
-                Id = CommanderMission, Name = "NO-Pings Commander Mission Target", Default = PingColours.CommanderDefault,
-                Tooltip = "Color of the commander's mission target markers.",
-            });
-            list.Add(new ColourSlot
-            {
-                Id = CommanderRequest, Name = "NO-Pings Commander Accepted Request", Default = PingColours.CommanderDefault,
-                Tooltip = "Color of the commander's markers for accepted requests.",
-            });
-            list.Add(new ColourSlot
-            {
-                Id = CommanderObjective, Name = "NO-Pings Commander Objective", Default = PingColours.CommanderDefault,
-                Tooltip = "Color of the commander's objective markers.",
+                // Phase 24 (Seb, 2026-12-22): one commander slot, for its mission targets only (the objective and request
+                // markers are gone); the id stays, so a colour chosen for mission targets is kept.
+                Id = CommanderMission, Name = "NO-Pings Commander Target", Default = PingColours.CommanderDefault,
+                Retired = new[] { (PingColours.RetiredCommanderDefault, 4) },
+                Tooltip = "Color of the commander's mission targets: CMD PRIO TGT on a unit, RECON on the ground, and their PNG rows.",
             });
             return list;
         }
 
         public static ColourSlot Get(string id) => All.FirstOrDefault(s => s.Id == id);
 
-        /// <summary>The commander slot of a server marker's source; null for a player's.</summary>
-        public static string CommanderOf(PingSource source) =>
-            source == PingSource.MissionTarget ? CommanderMission : source == PingSource.AcceptedRequest ? CommanderRequest
-            : source == PingSource.Objective ? CommanderObjective : null;
+        /// <summary>The commander slot of a server marker (phase 24: one for every source); null for a player's.</summary>
+        public static string CommanderOf(PingSource source) => source == PingSource.Player ? null : CommanderMission;
     }
 
     /// <summary>
@@ -200,16 +191,23 @@ namespace NOPings.Core
     /// <summary>The colour file of a theme group and the active set.</summary>
     public static class PingColours
     {
-        public const string CommanderDefault = "#00FF00";
+        /// <summary>
+        /// Phase 24 (Seb, 2026-12-22): lemon, the commander's own colour: CIEDE2000 7.4 from the game's map lock yellow,
+        /// 21 from the HUD green, 31 from the ping orange, 33 from the ping teal (see the tests).
+        /// </summary>
+        public const string CommanderDefault = "#F2FF00";
+
+        /// <summary>The commander colours' default until 0.14.5 (the game's HUD objective green).</summary>
+        public const string RetiredCommanderDefault = "#00FF00";
         /// <summary>The file next to the game's COLOR.json, HUD.json, TAC.json and MENU.json.</summary>
         public const string FileName = "NOPINGS.json";
         /// <summary>The install-wide defaults (BepInEx/config), the wingman colour moved from Display.WingmanColour.</summary>
         public const string InstallFileName = "NO-Pings-colours.json";
         /// <summary>
-        /// 2 since 0.11.0 (the friendly ping's default turned teal), 3 since 0.11.1 (both ping colours brighter); older
-        /// files may hold the old defaults.
+        /// 2 since 0.11.0 (the friendly ping's default turned teal), 3 since 0.11.1 (both ping colours brighter), 4 since
+        /// 0.15.0 (the commander's lemon); older files may hold the old defaults.
         /// </summary>
-        public const int Version = 3;
+        public const int Version = 4;
 
         /// <summary>The set of the active theme group; the game side loads it on a theme switch.</summary>
         public static PingColourSet Current { get; set; } = new PingColourSet();

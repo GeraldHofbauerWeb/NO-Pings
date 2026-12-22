@@ -92,6 +92,12 @@ namespace NOPings.Game
             // one (PingBook keeps one ping per unit, the newest).
             if (kind == PingKind.Target && unitId != 0)
             {
+                // Phase 24 (Seb): no player ping on a commander target; the unit is marked for the whole side already.
+                if (!CommanderLabels.AllowsPlayerPing(Book.CommanderOn(unitId, Now)))
+                {
+                    Plugin.Debug("no ping: unit " + unitId + " is the commander's target");
+                    return false;
+                }
                 Ping mine = Book.OnUnit(self, unitId, Now);
                 if (mine != null)
                 {

@@ -5,11 +5,11 @@ summary: "Draws the active pings on the maximized map: markers under DynamicMap.
 anchors:
   - path: src/Game/MapLayer.cs
     symbol: MapLayer
-    lines: [36, 503]
-    hash: sha256:663bcd06249f9aff
+    lines: [36, 507]
+    hash: sha256:0ac90ca66e152590
     quote: internal static class MapLayer
 tags: [client]
-updated: 2026-12-21T15:26:30Z
+updated: 2026-12-22T15:31:52Z
 author: claude
 ---
 
@@ -55,3 +55,6 @@ While the game's lock box is on the unit our box stays placed like it with squar
 
 ## 0.14.1 (phase 19)
 Ground pings: the sender and range as `PingBoxes.MakeTexts` copies placed like the lock box; masked like the boxes. An unticked ping hides its info-layer copies; rebinding destroys them.
+
+## 0.15.0 (phase 24)
+Phase 24: commander marks rank above player marks in `Mask`; "CMD PRIO TGT" over a commander box.

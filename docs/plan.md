@@ -87,7 +87,8 @@ are not affected.
     Forcing relays would take a global setting that also changes the game's own server connection (open, phase 1
     test: the debug log says per teammate whether the session is relayed or direct).
 - **Server path:** the server says hello first, and clients send only after that. A client then also sends a copy of
-  each player ping to the server, so the commander and the web map see them.
+  each player ping to the server (the server half's book). The commander does not see or use them: player pings are
+  for comms between players only (decisions 6b and 136).
 - **Friends** (wingmen) pair over Steam: mutual, several, kept as Steam IDs on each client, so they outlive rounds and
   servers. Both players must be online for a request to arrive; Steam keeps no messages.
 - **Chat is not a carrier** (Gerry): every player would see the lines.
@@ -134,10 +135,9 @@ are not affected.
   - a soft dependency with one adapter class `MapPings`, and a bridge route `GET /v1/pings`;
   - the sidecar adds `pings` and `waypoints` to `/api/map/view`, and `map.js` gets a layer: the global map shows all
     sides, a faction view shows that side;
-  - server pings from the commander: mission targets (markers for `assign_mission`, as in the GCR days), objectives
-    with a position, accepted requests (CAP station, airlift drop point, `/req arty` grid). No free marker tool
-    (Gerry);
-  - players' pings reach the commander as comms entries; an enemy designation carries the exact unit.
+  - server pings from the commander: mission targets (markers for `assign_mission`, as in the GCR days). No free
+    marker tool (Gerry). Objectives with a position and accepted requests were dropped in phase 24 (Seb, 2026-12-22);
+  - players' pings do not reach the commander: they stay between players (decisions 6b and 136).
 - **Rules text** goes through the Playbook for Seb's review.
 
 ## Phase 1 as built (2026-12-20)
@@ -1950,6 +1950,42 @@ Seb, after the commander-marker survey of 2026-12-22 (no round running; code of 
 4. **Conflict 2b:** the commander takes over a unit that has a player ping: the player ping leaves on every client.
 5. **Conflict 4:** NO-Commander clears its mission markers at the official round end (its session).
 
+### Built (NO-Pings 0.15.0, 2026-12-22)
+
+NO-Pings' part; NO-Commander's (no objective / request markers, the round-end clear, the rules text) is its session's.
+
+- **Sources** (`DisplaySettings.Shows`, `ShownOnClients`):
+  - a client never shows AcceptedRequest or Objective markers, whoever sends them; that keeps them off the map, the
+    HUD, the PNG list, the forced visibility and the colours, since all of those ask `PingService.Drawn`;
+  - the server half and PingApi v1 accept them unchanged;
+  - WING's "Show" row reads PLAYER / COMMANDER; the REQUESTS* / OBJECTIVES* row and the "* needs a server" note are
+    gone; their config keys stay, described as unused.
+- **Priority** (`MapBoxRules.Masked` with ranks, `LabelSpot.Rank`): on the map's 80-unit masking and the HUD's label
+  spreading a commander mark (rank 1) ranks above player marks; within a rank the newest wins; a game lock box masks
+  any ping mark as before.
+- **One marker per unit, the commander's wins:**
+  - `PingBook.Add` keeps no player ping on a unit with an active commander target (`Superseded`);
+  - a commander target arriving for a unit removes the player pings on it (`LastMerged`), on every client alike;
+  - server markers are never removed by player pings;
+  - the map pick counts commander targets as taken (`PingBook.CommanderUnits` with the pinged units into
+    `MapPickRules.Choose`);
+  - a press that still lands on one, map or cockpit, adds nothing (`PingService.PlaceOwn`,
+    `CommanderLabels.AllowsPlayerPing`).
+- **Look:**
+  - one colour slot "NO-Pings Commander Target" (the id `commanderMission` kept, so a chosen colour stays), default
+    lemon `#F2FF00`; colour file version 4 moves an untouched old `#00FF00`; the old request and objective slots are
+    skipped as unknown;
+  - a commander target on a unit: the ping look (lock-box copy, HUD marker recolour, labels) in lemon
+    (`PingMarks.Commander`, `PingLocks.ColourOf`), top line "CMD PRIO TGT" (`PingLines.TopLine(kind, commander)`), kept
+    above the code while locked;
+  - recon (a ground mission target): the ring in lemon, "RECON" as its name (`PingMarks.SenderName`), the range below;
+  - PNG row: icon and code in lemon (none for recon), sender column "CMD Strike" / "CMD SEAD" / "CMD Hunt" /
+    "CMD Recon" (`PingRow.KindLabel` = `CommanderLabels.Sender`: "CMD " and the label's first word, "CMD Target"
+    without one), the timer blank (TTL 0), grid, range.
+- **Housekeeping:** the plan's server-path lines say player pings stay between players (decisions 6b, 136);
+  `PingRow.KindLabel` is used (above). The server views' `ServerColour` for the web map stays `#00FF00` (PingApi v1
+  unchanged).
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -2018,7 +2054,8 @@ Seb, after the commander-marker survey of 2026-12-22 (no round running; code of 
     tags, permanently, in the wingman colour. Built 2026-12-21 as 0.14.5, in-game test open.
 24. Commander markers for mission targets only, in a look of their own (plan above, Seb 2026-12-22): no objective and
     request markers; commander marks above player marks; one marker per unit, the commander's wins; cleared at the
-    official round end; lemon yellow `#F2FF00`, "CMD PRIO TGT" / "RECON"; housekeeping.
+    official round end; lemon yellow `#F2FF00`, "CMD PRIO TGT" / "RECON"; housekeeping. NO-Pings' part built
+    2026-12-22 as 0.15.0, in-game test open; NO-Commander's part is its session's.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -2189,3 +2226,7 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 147 | Hold to clear | The Controls action "Unping last" also clears all own pings when held to the press delay; its short press acts on release, as the game's unlock key (Seb, 2026-12-21; 0.14.4) |
 | 148 | Wingman map info | Only in our copies: the text in the wingman icon's colour, the player's name once (a second line the first holds goes), no range circles (`circle1`, `circle2`), the line to the locked target kept; the game's hover tooltip unchanged (Seb, 2026-12-21; 0.14.5) |
 | 149 | Wingman name tags | "WINGMAN NAMES ON HUD" shows copies of the game's ally tag (`AllyInfo` / `PhysicalAllyInfo.hoveredAllyInfo`) for every wingman in view, all the time: the game's text, size and placement; hidden while locked, jammed, off screen and for the ally the game tags itself; the wingman colour (teal while pinged), the game's own hover tag on a wingman too (Seb, 2026-12-21; 0.14.5) |
+| 150 | Commander sources | Clients show only player pings and the commander's mission targets; objective and accepted-request markers never (the server half and PingApi v1 accept them unchanged); WING: PLAYER / COMMANDER (Seb, 2026-12-22; 0.15.0) |
+| 151 | Commander on top | Commander marks rank above player marks in the map's 80-unit masking and the HUD's label spreading; within a rank the newest wins (Seb, 2026-12-22; 0.15.0) |
+| 152 | One marker per unit | No player ping on a commander target (the pick counts it as taken, a press on it adds nothing, the book supersedes it); a commander target takes over a unit's player pings on every client (Seb, 2026-12-22; 0.15.0) |
+| 153 | Commander look | Slot "Commander target" lemon `#F2FF00` (file version 4 moves the old `#00FF00`); unit targets as pings in lemon with "CMD PRIO TGT" (kept while locked); recon "RECON"; PNG sender "CMD Strike" / "CMD SEAD" / "CMD Hunt" / "CMD Recon", timer blank (Seb, 2026-12-22; 0.15.0) |

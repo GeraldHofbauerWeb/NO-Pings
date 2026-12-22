@@ -5,11 +5,11 @@ summary: "One look per ping for this viewer, shared by the PNG list, the map and
 anchors:
   - path: src/Game/PingMarks.cs
     symbol: PingMarks
-    lines: [28, 68]
-    hash: sha256:b9a69ef289edef5f
+    lines: [30, 77]
+    hash: sha256:3002896273feada6
     quote: internal static class PingMarks
 tags: [client, phase-11]
-updated: 2026-12-21T01:10:27Z
+updated: 2026-12-22T15:31:51Z
 author: claude
 ---
 
@@ -18,3 +18,6 @@ The unit from `PingPositions.UnitOf`; friend or foe from `Unit.NetworkHQ` agains
 
 ## 0.9.0
 The label colour is `Wingmen.ColourOf(Ping)`: a commander marker's by its kind.
+
+## 0.15.0 (phase 24)
+Phase 24: `PingMark.Commander`; a commander target on a unit takes the commander colour as its frame and label colour; `SenderName` gives "RECON" for a recon point.

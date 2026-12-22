@@ -178,11 +178,14 @@ public class PingBookTests
 public class DisplaySettingsTests
 {
     [Fact]
-    public void AllTypes_AreOnByDefault()
+    public void ThePlayersAndTheCommandersTargets_AreOnByDefault()
     {
         var s = new DisplaySettings();
-        foreach (PingSource source in new[] { PingSource.Player, PingSource.MissionTarget, PingSource.AcceptedRequest, PingSource.Objective })
+        foreach (PingSource source in new[] { PingSource.Player, PingSource.MissionTarget })
             Assert.True(s.Shows(source, own: false));
+        // Phase 24: requests and objectives are never shown.
+        foreach (PingSource source in new[] { PingSource.AcceptedRequest, PingSource.Objective })
+            Assert.False(s.Shows(source, own: false));
     }
 
     [Fact]
@@ -198,7 +201,8 @@ public class DisplaySettingsTests
     {
         var s = new DisplaySettings { MissionTargets = false, Objectives = false };
         Assert.False(s.Shows(PingSource.MissionTarget, own: false));
-        Assert.True(s.Shows(PingSource.AcceptedRequest, own: false));
+        Assert.False(s.Shows(PingSource.AcceptedRequest, own: false));
         Assert.False(s.Shows(PingSource.Objective, own: false));
+        Assert.True(new DisplaySettings().Shows(PingSource.MissionTarget, own: false));
     }
 }

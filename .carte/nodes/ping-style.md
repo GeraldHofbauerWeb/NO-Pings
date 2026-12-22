@@ -14,7 +14,7 @@ anchors:
     hash: sha256:9d4fda87fb2b94a0
     quote: public sealed class PingVisibility
 tags: [core, phase-11]
-updated: 2026-12-21T03:39:32Z
+updated: 2026-12-22T15:31:51Z
 author: claude
 ---
 
@@ -33,3 +33,5 @@ author: claude
 ## 0.11.1
 `EnemyFrame` `#FFA726`, `FriendlyFrame` `#00F5C4` (Seb's brightest pair); `RetiredEnemyFrame`, `RetiredFriendlyFrame2`.
 
+## 0.15.0 (phase 24)
+Phase 24: the commander colour lives in `PingColours.CommanderDefault`.

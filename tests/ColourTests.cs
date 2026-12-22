@@ -14,7 +14,7 @@ public class ColourSlotTests
         Assert.Equal(new[]
         {
             "player1", "player2", "player3", "player4", "player5", "player6", "player7", "player8", "wingman", "outdated", "enemyFrame",
-            "friendlyFrame", "commanderMission", "commanderRequest", "commanderObjective",
+            "friendlyFrame", "commanderMission",
         }, ids);
         Assert.Equal(ids.Length, ids.Distinct().Count());
     }
@@ -41,22 +41,24 @@ public class ColourSlotTests
         // Phase 15: the brightest pair (Seb).
         Assert.Equal("#FFA726", set.EnemyFrame);
         Assert.Equal("#00F5C4", set.FriendlyFrame);
-        Assert.Equal("#00FF00", set.Commander(PingSource.MissionTarget));
-        Assert.Equal("#00FF00", set.Commander(PingSource.AcceptedRequest));
-        Assert.Equal("#00FF00", set.Commander(PingSource.Objective));
+        // Phase 24: one commander slot, lemon.
+        Assert.Equal("#F2FF00", set.Commander(PingSource.MissionTarget));
+        Assert.Equal("#F2FF00", set.Commander(PingSource.AcceptedRequest));
+        Assert.Equal("#F2FF00", set.Commander(PingSource.Objective));
         Assert.Null(set.OutdatedOverride);
         Assert.Empty(set.Stored);
     }
 
     [Fact]
-    public void TheCommanderSlots_GoByTheMarkersSource()
+    public void OneCommanderSlot_ForEverySource()
     {
         var set = new PingColourSet();
-        set.Set(ColourSlots.CommanderRequest, "#FFAA00");
-        Assert.Equal("#FFAA00", set.Commander(PingSource.AcceptedRequest));
-        Assert.Equal("#00FF00", set.Commander(PingSource.Objective));
-        Assert.Equal(ColourSlots.CommanderObjective, ColourSlots.CommanderOf(PingSource.Objective));
+        set.Set(ColourSlots.CommanderMission, "#FFAA00");
+        Assert.Equal("#FFAA00", set.Commander(PingSource.MissionTarget));
+        Assert.Equal("#FFAA00", set.Commander(PingSource.Objective));
+        Assert.Equal(ColourSlots.CommanderMission, ColourSlots.CommanderOf(PingSource.AcceptedRequest));
         Assert.Null(ColourSlots.CommanderOf(PingSource.Player));
+        Assert.Equal("NO-Pings Commander Target", ColourSlots.Get(ColourSlots.CommanderMission).Name);
     }
 
     [Fact]
@@ -125,7 +127,7 @@ public class ColourFileTests
     public void AnEmptySet_WritesAnEmptyFile()
     {
         string json = new PingColourSet().ToJson();
-        Assert.Contains("\"version\": 3", json);
+        Assert.Contains("\"version\": 4", json);
         Assert.Equal(0, new PingColourSet().Load(json, out _));
     }
 

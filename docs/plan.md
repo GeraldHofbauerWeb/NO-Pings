@@ -1986,6 +1986,9 @@ NO-Pings' part; NO-Commander's (no objective / request markers, the round-end cl
   `PingRow.KindLabel` is used (above). The server views' `ServerColour` for the web map stays `#00FF00` (PingApi v1
   unchanged).
 
+- **Seb, 2026-12-22 (before release):** the PNG sender column of a commander target is not built from its label: every
+  mission against a unit reads "CMD PRIO TGT", recon "RECON"; no other texts or styles (`CommanderLabels.Sender`).
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).

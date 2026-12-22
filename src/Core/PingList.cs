@@ -53,7 +53,7 @@ namespace NOPings.Core
                     Ping = p,
                     Own = p.Sender == self,
                     KindLabel = KindLabelOf(p),
-                    // Phase 24: a commander marker's sender column reads "CMD Strike", "CMD Recon" (its KindLabel).
+                    // Phase 24 (Seb): a commander marker's sender column reads "CMD PRIO TGT" on a unit, "RECON" for recon.
                     Sender = p.Sender == self ? "You" : p.IsServer ? KindLabelOf(p) : nameOf(p.Sender),
                     DistanceLabel = distance,
                     RemainingSeconds = left,
@@ -65,12 +65,13 @@ namespace NOPings.Core
         }
 
         /// <summary>
-        /// "Ground", "Target"; for a commander mission target "CMD " and the first word of its label (phase 24, Seb:
-        /// "Strike", "SEAD", "Hunt", "Recon I9" read "CMD Strike" ... "CMD Recon"), "CMD Target" without a label.
+        /// "Ground", "Target"; for a commander mission target "CMD PRIO TGT" on a unit and "RECON" for recon, whatever the
+        /// mission (Seb, 2026-12-22: "any mission tasked against an enemy unit can simply be CMD PRIO TGT; apart from recon
+        /// no other styles or texts").
         /// </summary>
         public static string KindLabelOf(Ping p)
         {
-            if (p.Source == PingSource.MissionTarget) return CommanderLabels.Sender(p.Label);
+            if (p.Source == PingSource.MissionTarget) return CommanderLabels.Sender(p);
             if (p.Source == PingSource.AcceptedRequest) return "Request";
             if (p.Source == PingSource.Objective) return "Objective";
             return p.Kind == PingKind.Target ? "Target" : "Ground";
@@ -90,14 +91,11 @@ namespace NOPings.Core
     /// <summary>The commander's markers as the views name them (phase 24, Seb 2026-12-22).</summary>
     public static class CommanderLabels
     {
-        /// <summary>"CMD " and the label's first word ("Recon I9" reads "CMD Recon"); "CMD Target" without a label.</summary>
-        public static string Sender(string label)
-        {
-            string t = (label ?? "").Trim();
-            if (t.Length == 0) return "CMD Target";
-            int space = t.IndexOfAny(new[] { ' ', '\t' });
-            return "CMD " + (space > 0 ? t.Substring(0, space) : t);
-        }
+        /// <summary>
+        /// The PNG sender column of a commander mission target: "CMD PRIO TGT" on a unit (strike, SEAD, hunt alike), "RECON"
+        /// on a ground point; the commander's own label ("Strike", "SEAD", "Recon I9") is not shown (Seb, 2026-12-22).
+        /// </summary>
+        public static string Sender(Ping p) => p != null && p.Kind == PingKind.Target ? PingLines.Commander : PingLines.Recon;
 
         /// <summary>A commander mission target on a ground point (recon): the ring with "RECON".</summary>
         public static bool IsRecon(Ping p) => p != null && p.IsServer && p.Source == PingSource.MissionTarget && p.Kind != PingKind.Target;

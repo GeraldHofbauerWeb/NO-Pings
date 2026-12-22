@@ -131,13 +131,17 @@ public class CommanderLookTests
     }
 
     [Theory]
-    [InlineData("Strike", "CMD Strike")]
-    [InlineData("SEAD", "CMD SEAD")]
-    [InlineData("Hunt", "CMD Hunt")]
-    [InlineData("Recon I9", "CMD Recon")]
-    [InlineData("", "CMD Target")]
-    [InlineData(null, "CMD Target")]
-    public void TheSenderColumn(string label, string expected) => Assert.Equal(expected, CommanderLabels.Sender(label));
+    [InlineData("Strike")]
+    [InlineData("SEAD")]
+    [InlineData("Hunt")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void TheSenderColumn_ForAUnitTarget_IsCmdPrioTgt_WhateverTheMission(string label) =>
+        Assert.Equal("CMD PRIO TGT", CommanderLabels.Sender(Server(PingKind.Target, 77, label)));
+
+    [Fact]
+    public void TheSenderColumn_ForRecon_IsRecon() =>
+        Assert.Equal("RECON", CommanderLabels.Sender(Server(PingKind.Ground, 0, "Recon I9")));
 
     [Fact]
     public void ThePngRow_ReadsLikeTheCommandersTarget()
@@ -146,8 +150,8 @@ public class CommanderLookTests
         book.Add(Server(PingKind.Target, 77, "SEAD"), 0);
         List<PingRow> rows = PingList.Rows(book, 30, 1, p => (p.X, p.Z), id => "?", null);
         PingRow row = rows.Single();
-        Assert.Equal("CMD SEAD", row.Sender);
-        Assert.Equal("CMD SEAD", row.KindLabel);
+        Assert.Equal("CMD PRIO TGT", row.Sender);
+        Assert.Equal("CMD PRIO TGT", row.KindLabel);
         // TTL 0: kept until the commander removes it, the timer blank.
         Assert.Equal("", row.RemainingLabel);
     }

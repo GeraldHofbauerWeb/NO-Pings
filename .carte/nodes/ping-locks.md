@@ -5,11 +5,11 @@ summary: "Phase 12: a pinged unit on both HUDs in the game's own lock look, in i
 anchors:
   - path: src/Game/PingLocks.cs
     symbol: PingLocks
-    lines: [38, 573]
-    hash: sha256:07cb721ec8bbfe6d
+    lines: [38, 577]
+    hash: sha256:9b7b8128eb67de88
     quote: internal static class PingLocks
 tags: [client, phase-12]
-updated: 2026-12-21T17:28:16Z
+updated: 2026-12-22T15:31:51Z
 author: claude
 ---
 
@@ -32,3 +32,6 @@ Pinged units stay visible: `ForceVisible` (postfix on `HUDUnitMarker.UpdateHidde
 
 ## 0.14.2-0.14.4
 The physical pilot test swap matches `brtrue` and `brtrue.s`, in both loops (0.14.2, the coordinator).
+
+## 0.15.0 (phase 24)
+Phase 24: `ColourOf(ping, friendly)`: the commander's lemon for its targets on both HUDs.

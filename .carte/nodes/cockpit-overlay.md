@@ -5,11 +5,11 @@ summary: Shows the active pings in the 3D view on an own screen-space canvas, pi
 anchors:
   - path: src/Game/CockpitOverlay.cs
     symbol: CockpitOverlay
-    lines: [33, 586]
-    hash: sha256:a673b254d29c5913
+    lines: [33, 588]
+    hash: sha256:721c66143006eb9c
     quote: internal static class CockpitOverlay
 tags: [client]
-updated: 2026-12-21T15:26:30Z
+updated: 2026-12-22T15:31:52Z
 author: claude
 ---
 
@@ -57,3 +57,6 @@ A locked pinged unit: our marker off, but `PingLines.LockedHudText` through `Hud
 
 ## 0.14.1 (phase 19)
 A known unit's label goes with the game's marker; where the game draws none on screen, our own icon of the unit (in the ping colour) shows.
+
+## 0.15.0 (phase 24)
+Phase 24: commander targets in lemon with "CMD PRIO TGT" (also while locked), ranked above player labels in `HudLabels`.

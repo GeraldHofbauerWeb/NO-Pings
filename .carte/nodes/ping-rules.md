@@ -10,11 +10,11 @@ anchors:
     quote: public static class PingRules
   - path: src/Core/PingKind.cs
     symbol: DisplaySettings
-    lines: [89, 111]
-    hash: sha256:d7fe0bcf6c76c412
+    lines: [89, 117]
+    hash: sha256:fa28ae2cb46fda7f
     quote: public sealed class DisplaySettings
 tags: [core]
-updated: 2026-12-21T00:54:44Z
+updated: 2026-12-22T15:31:59Z
 author: claude
 ---
 
@@ -43,3 +43,6 @@ Seb's spec (2026-12-19) puts all four actions on one key. The rule is Unity-free
 
 ## 0.8.0 (phase 11)
 `KindFor`: an enemy, a friendly player and friendly AI all give `Target` (a unit ping); no hover gives `Wingman` any more.
+
+## 0.15.0 (phase 24)
+`DisplaySettings.Shows` never shows AcceptedRequest or Objective markers on a client; `ShownOnClients`. The switches for them stay for old configs.

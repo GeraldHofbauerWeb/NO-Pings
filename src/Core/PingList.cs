@@ -53,7 +53,8 @@ namespace NOPings.Core
                     Ping = p,
                     Own = p.Sender == self,
                     KindLabel = KindLabelOf(p),
-                    Sender = p.Sender == self ? "You" : p.IsServer ? ServerName(p) : nameOf(p.Sender),
+                    // Phase 24: a commander marker's sender column reads "CMD Strike", "CMD Recon" (its KindLabel).
+                    Sender = p.Sender == self ? "You" : p.IsServer ? KindLabelOf(p) : nameOf(p.Sender),
                     DistanceLabel = distance,
                     RemainingSeconds = left,
                     // A server ping without a TTL stays until the commander removes it.
@@ -63,10 +64,13 @@ namespace NOPings.Core
             return rows;
         }
 
-        /// <summary>"Ground", "Target"; for server pings the toggle they belong to.</summary>
+        /// <summary>
+        /// "Ground", "Target"; for a commander mission target "CMD " and the first word of its label (phase 24, Seb:
+        /// "Strike", "SEAD", "Hunt", "Recon I9" read "CMD Strike" ... "CMD Recon"), "CMD Target" without a label.
+        /// </summary>
         public static string KindLabelOf(Ping p)
         {
-            if (p.Source == PingSource.MissionTarget) return "Mission target";
+            if (p.Source == PingSource.MissionTarget) return CommanderLabels.Sender(p.Label);
             if (p.Source == PingSource.AcceptedRequest) return "Request";
             if (p.Source == PingSource.Objective) return "Objective";
             return p.Kind == PingKind.Target ? "Target" : "Ground";
@@ -81,5 +85,27 @@ namespace NOPings.Core
             int s = (int)Math.Ceiling(Math.Max(0, seconds));
             return (s / 60).ToString(CultureInfo.InvariantCulture) + ":" + (s % 60).ToString("00", CultureInfo.InvariantCulture);
         }
+    }
+
+    /// <summary>The commander's markers as the views name them (phase 24, Seb 2026-12-22).</summary>
+    public static class CommanderLabels
+    {
+        /// <summary>"CMD " and the label's first word ("Recon I9" reads "CMD Recon"); "CMD Target" without a label.</summary>
+        public static string Sender(string label)
+        {
+            string t = (label ?? "").Trim();
+            if (t.Length == 0) return "CMD Target";
+            int space = t.IndexOfAny(new[] { ' ', '\t' });
+            return "CMD " + (space > 0 ? t.Substring(0, space) : t);
+        }
+
+        /// <summary>A commander mission target on a ground point (recon): the ring with "RECON".</summary>
+        public static bool IsRecon(Ping p) => p != null && p.IsServer && p.Source == PingSource.MissionTarget && p.Kind != PingKind.Target;
+
+        /// <summary>A commander mark of any kind on a client (a mission target, on a unit or the ground).</summary>
+        public static bool IsCommander(Ping p) => p != null && p.IsServer && p.Source == PingSource.MissionTarget;
+
+        /// <summary>Phase 24 (Seb): a press that lands on a commander target adds no player ping.</summary>
+        public static bool AllowsPlayerPing(bool commanderOnUnit) => !commanderOnUnit;
     }
 }

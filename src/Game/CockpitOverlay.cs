@@ -56,6 +56,8 @@ namespace NOPings.Game
             public string PlayerName;
             /// <summary>The pinged unit is on the viewer's side (teal), else orange (phase 14).</summary>
             public bool Friendly;
+            /// <summary>Phase 24: the commander's mission target ("CMD PRIO TGT" / "RECON", lemon, ranked above player marks).</summary>
+            public bool Commander;
             public float NextLook;
             /// <summary>The range text of the game-text label, rewritten in 100 m steps.</summary>
             public int RangeBucket = int.MinValue;
@@ -180,7 +182,7 @@ namespace NOPings.Game
                         {
                             double lockLife = PingService.Book.Limits.LifetimeOf(p);
                             float lockFade = Mathf.Clamp01((float)((lockLife - p.Age(now)) / PingLook.FadeOutSeconds));
-                            HudLabels.Add(lockAt, locked, new Color(m.Colour.r, m.Colour.g, m.Colour.b, lockFade), p.Created);
+                            HudLabels.Add(lockAt, locked, new Color(m.Colour.r, m.Colour.g, m.Colour.b, lockFade), p.Created, m.Commander ? 1 : 0);
                         }
                         continue;
                     }
@@ -244,7 +246,7 @@ namespace NOPings.Game
                     if (m.Top != null && m.Top.enabled) m.Top.enabled = false;
                     string range = RangeText(m);
                     HudLabels.Add(LabelAnchor(m, offScreen, labelSize), GameLabel(m, waypointMarker, offScreen, range),
-                        new Color(labelColour.r, labelColour.g, labelColour.b, labelAlpha), p.Created);
+                        new Color(labelColour.r, labelColour.g, labelColour.b, labelAlpha), p.Created, m.Commander ? 1 : 0);
                     continue;
                 }
                 if (!m.Label.enabled) m.Label.enabled = true;
@@ -345,7 +347,7 @@ namespace NOPings.Game
         }
 
         /// <summary>A unit ping's top line: "TGT" on an enemy, "PNG" on a friendly (phase 18: also while locked).</summary>
-        private static string TopLine(Marker m) => m.LockLabel ? PingLines.TopLine(m.Kind) : null;
+        private static string TopLine(Marker m) => m.LockLabel ? PingLines.TopLine(m.Kind, m.Commander) : null;
 
         /// <summary>Where the game-text label goes, in screen pixels: the game's marker, our icon, or the arrow's tail.</summary>
         private static Vector2 LabelAnchor(Marker m, bool offScreen, float size)
@@ -523,7 +525,7 @@ namespace NOPings.Game
             {
                 // Phase 14: the label in the ping colour with the unit's marker (orange enemy, teal friendly), or the
                 // sender's per Core.PingLock.HudLabelInSenderColour.
-                color = PingLock.HudLabelInSenderColour ? Wingmen.ColourOf(p) : PingLocks.PingColour(mark.Friendly);
+                color = PingLock.HudLabelInSenderColour ? Wingmen.ColourOf(p) : PingLocks.ColourOf(p, mark.Friendly);
                 if (mark.Unit is Aircraft a && a.Player != null) playerName = GameContext.NameOf(a.Player.SteamID);
             }
             Image shape = Ui.Image(go.transform, "Shape", shapeSprite, new Vector2(iconSize, iconSize));
@@ -579,7 +581,7 @@ namespace NOPings.Game
             {
                 Ping = p, Go = go, Rect = rect, Shape = shape, Arrow = arrow, Label = label, Group = group, Name = name,
                 Vanilla = vanilla != null, Tail = tail, Colour = color, Top = top, Frame = frame, IconHalf = iconHalf,
-                LockLabel = lockLabel, PlayerName = playerName, Friendly = mark.Friendly,
+                LockLabel = lockLabel, PlayerName = playerName, Friendly = mark.Friendly, Commander = !waypoint && mark.Commander,
                 IconColour = iconColour, FrameColour = mark.Frame ?? Color.clear, Kind = waypoint ? PingLookKind.Ground : mark.Layout.Kind,
             };
         }

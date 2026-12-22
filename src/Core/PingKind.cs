@@ -97,16 +97,22 @@ namespace NOPings.Core
         /// Own pings always show: switching player pings off hides the teammates' ones, and the player still sees
         /// what he placed (and can remove it).
         /// </summary>
+        /// <remarks>
+        /// Phase 24 (Seb, 2026-12-22: commander pings are for mission targets): a client never shows the sources
+        /// AcceptedRequest and Objective, whoever sends them (an older NO-Commander still may); the server half keeps
+        /// accepting them for PingApi v1. Their switches are kept for old configs and no longer used.
+        /// </remarks>
         public bool Shows(PingSource source, bool own)
         {
             switch (source)
             {
                 case PingSource.Player: return own || PlayerPings;
                 case PingSource.MissionTarget: return MissionTargets;
-                case PingSource.AcceptedRequest: return AcceptedRequests;
-                case PingSource.Objective: return Objectives;
                 default: return false;
             }
         }
+
+        /// <summary>The sources a client shows at all (phase 24): the players' and the commander's mission targets.</summary>
+        public static bool ShownOnClients(PingSource source) => source == PingSource.Player || source == PingSource.MissionTarget;
     }
 }

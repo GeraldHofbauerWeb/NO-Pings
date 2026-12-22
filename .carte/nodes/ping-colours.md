@@ -5,16 +5,16 @@ summary: "Phase 5: the 15 NO-Pings colour slots, a theme's colour set (stored ov
 anchors:
   - path: src/Core/PingColours.cs
     symbol: PingColourSet
-    lines: [113, 198]
+    lines: [104, 189]
     hash: sha256:a12a39a35b90e0ba
     quote: public sealed class PingColourSet
   - path: src/Core/PingColours.cs
     symbol: PingColours
-    lines: [201, 295]
-    hash: sha256:5afddf8eed521da8
+    lines: [192, 293]
+    hash: sha256:63d62ec338cc660a
     quote: public static class PingColours
 tags: [core, phase-5]
-updated: 2026-12-21T03:39:32Z
+updated: 2026-12-22T15:31:51Z
 author: claude
 ---
 
@@ -32,3 +32,5 @@ The two frame slots are for the map frame only (tooltips "on the map").
 ## 0.11.1 (phase 15)
 Version 3; `ColourSlot.Retired` holds (colour, version that retired it): enemy `#FF7A00` (3), friendly `#2F5BFF` (2) and `#00AE9A` (3). Defaults `#FFA726` / `#00F5C4`.
 
+## 0.15.0 (phase 24)
+Phase 24: one commander slot (`commanderMission`, "NO-Pings Commander Target") lemon `#F2FF00`; version 4 moves the retired `#00FF00`; the request and objective slots are gone.

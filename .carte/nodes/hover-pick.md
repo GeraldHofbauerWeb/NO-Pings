@@ -5,11 +5,11 @@ summary: What is under the cursor on the map, found the way the game's own map c
 anchors:
   - path: src/Game/HoverPick.cs
     symbol: HoverPick
-    lines: [20, 82]
-    hash: sha256:b1ee0b8039a43af5
+    lines: [20, 84]
+    hash: sha256:d8a6b1218782b1b3
     quote: internal static class HoverPick
 tags: [client]
-updated: 2026-12-21T17:28:15Z
+updated: 2026-12-22T15:31:52Z
 author: claude
 ---
 
@@ -23,3 +23,6 @@ Copies `DynamicMap.SelectFromMap` (0.35 IL): of the private `iconLookup` it take
 
 ## 0.14.2-0.14.4
 Picks through `MapPickRules.Choose` (re-ping like the map lock, 0.14.4, the coordinator).
+
+## 0.15.0 (phase 24)
+Phase 24: commander targets count as taken (`PingBook.CommanderUnits`).

@@ -161,7 +161,7 @@ public class FriendlySlotMigrationTests
         var set = new PingColourSet();
         set.Set(ColourSlots.FriendlyFrame, PingStyle.RetiredFriendlyFrame);
         string json = set.ToJson();
-        Assert.Contains("\"version\": 3", json);
+        Assert.Contains("\"version\": 4", json);
         var again = new PingColourSet();
         again.Load(json, out _);
         Assert.Equal(PingStyle.RetiredFriendlyFrame, again.FriendlyFrame);

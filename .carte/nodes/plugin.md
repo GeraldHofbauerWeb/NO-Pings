@@ -6,7 +6,7 @@ anchors:
   - path: src/Plugin.cs
     symbol: Plugin
     lines: [16, 281]
-    hash: sha256:e1627d6f88bf4edc
+    hash: sha256:4a78775142aa2b74
     quote: "public class Plugin : BaseUnityPlugin"
   - path: src/Game/Drivers.cs
     symbol: EarlyDriver
@@ -14,7 +14,7 @@ anchors:
     hash: sha256:f6c95a50b2aa1786
     quote: "internal sealed class EarlyDriver : MonoBehaviour"
 tags: [entry]
-updated: 2026-12-21T01:10:27Z
+updated: 2026-12-22T15:31:59Z
 author: claude
 ---
 
@@ -63,3 +63,6 @@ ConfigVersion 6: the arrival radius moves onto 1, 3, 5, 8 nm. The config's chang
 
 ## 0.9.0
 `Display.WingmanColour` is read once, moved by `ColourStore.MigrateWingman` and removed.
+
+## 0.15.0 (phase 24)
+The config keys `Display.AcceptedRequests` / `Display.Objectives` are kept but unused; `Display.MissionTargets` is the COMMANDER switch.

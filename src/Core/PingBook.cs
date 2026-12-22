@@ -91,6 +91,8 @@ namespace NOPings.Core
             // order they arrive in; no wire message is needed.
             if (OnePerUnit(ping))
             {
+                // Phase 24 (Seb, 2026-12-22): no player ping on a commander target; the commander's marker stays.
+                if (CommanderOn(ping.UnitId, now)) return AddResult.Superseded;
                 var same = new List<Ping>();
                 foreach (List<Ping> l in bySender.Values)
                     foreach (Ping p in l)
@@ -102,6 +104,17 @@ namespace NOPings.Core
                     bySender[p.Sender].Remove(p);
                     LastMerged.Add(p);
                 }
+            }
+            else if (CommanderTarget(ping))
+            {
+                // Phase 24 (Seb): the commander takes over a unit: the player pings on it leave the book (on every
+                // client alike, so no wire message is needed); server markers are never removed by player pings.
+                foreach (List<Ping> l in bySender.Values)
+                    foreach (Ping p in l.Where(p => OnePerUnit(p) && p.UnitId == ping.UnitId).ToList())
+                    {
+                        l.Remove(p);
+                        LastMerged.Add(p);
+                    }
             }
             if (!bySender.TryGetValue(ping.Sender, out List<Ping> list))
                 bySender[ping.Sender] = list = new List<Ping>();
@@ -136,6 +149,24 @@ namespace NOPings.Core
 
         /// <summary>A player's ping on a unit (not a server marker): one per unit (phase 21).</summary>
         public static bool OnePerUnit(Ping p) => p != null && p.Kind == PingKind.Target && !p.IsServer && p.UnitId != 0;
+
+        /// <summary>The commander's mission target on a unit (phase 24): it ranks above player pings on that unit.</summary>
+        public static bool CommanderTarget(Ping p) =>
+            p != null && p.IsServer && p.Source == PingSource.MissionTarget && p.Kind == PingKind.Target && p.UnitId != 0;
+
+        /// <summary>Whether the commander has an active mission target on that unit.</summary>
+        public bool CommanderOn(uint unitId, double now) =>
+            unitId != 0 && bySender.Values.Any(l => l.Any(p => CommanderTarget(p) && p.UnitId == unitId && !IsExpired(p, now)));
+
+        /// <summary>The units with an active commander target (phase 24: the pick counts them as taken).</summary>
+        public HashSet<uint> CommanderUnits(double now)
+        {
+            var set = new HashSet<uint>();
+            foreach (List<Ping> list in bySender.Values)
+                foreach (Ping p in list)
+                    if (CommanderTarget(p) && !IsExpired(p, now)) set.Add(p.UnitId);
+            return set;
+        }
 
         /// <summary>The sender's active ping on that unit, or null (phase 21: a press on it refreshes it).</summary>
         public Ping OnUnit(ulong sender, uint unitId, double now) =>

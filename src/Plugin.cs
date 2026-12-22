@@ -159,9 +159,9 @@ namespace NOPings
                 "Active pings per player: 1, 3, 5 or 10; a new one removes that player's oldest. Other values snap to the nearest.");
 
             ShowPlayerPings = Config.Bind("Display", "PlayerPings", true, "Show other players' pings (your own always show).");
-            ShowMissionTargets = Config.Bind("Display", "MissionTargets", true, "Show mission targets from the server (needs a server with NO-Pings).");
-            ShowAcceptedRequests = Config.Bind("Display", "AcceptedRequests", true, "Show accepted requests from the server (needs a server with NO-Pings).");
-            ShowObjectives = Config.Bind("Display", "Objectives", true, "Show objectives from the server (needs a server with NO-Pings).");
+            ShowMissionTargets = Config.Bind("Display", "MissionTargets", true, "Show the commander's mission targets (CMD PRIO TGT, RECON; a server with NO-Pings).");
+            ShowAcceptedRequests = Config.Bind("Display", "AcceptedRequests", true, "Unused since 0.15.0: accepted-request markers are not shown.");
+            ShowObjectives = Config.Bind("Display", "Objectives", true, "Unused since 0.15.0: objective markers are not shown.");
             StaleContacts = Config.Bind("Display", "StaleContacts", true,
                 "Mark outdated enemies: an enemy contact on the map whose known position the game no longer calls accurate (not seen " +
                 "for 4 s and more than 20 m from where it was seen, the game's own test for outdated HUD targets) turns a light " +

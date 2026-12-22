@@ -68,6 +68,8 @@ namespace NOPings.Game
             public PingBoxes.Box Texts;
             public string Code;
             public bool LockBox, BoxMasked;
+            /// <summary>Phase 24: the commander's mission target (lemon, "CMD PRIO TGT" / "RECON", ranked above player marks).</summary>
+            public bool Commander;
             public CanvasGroup Group;
             public PingLookKind Kind;
             public int ShownMetres = -1;
@@ -197,7 +199,8 @@ namespace NOPings.Game
                     if (gameIcon) m.Rect.position = unitIcon.iconImage.rectTransform.position;
                     if (m.Shape.enabled == gameIcon) m.Shape.enabled = !gameIcon;
                     if (m.Shape.enabled) m.Shape.color = WithAlpha(m.Shape.color, alpha);
-                    string top = PingLines.TopLine(m.Kind) ?? "";
+                    // Phase 24: "CMD PRIO TGT" over a commander target's code, also while the player has it locked.
+                    string top = PingLines.TopLine(m.Kind, m.Commander) ?? "";
                     if (m.Box.Top.text != top) m.Box.Top.text = top;
                     if (m.LockBox)
                     {
@@ -305,7 +308,7 @@ namespace NOPings.Game
         }
 
         private static readonly List<(Marker m, Vector3 at)> boxed = new List<(Marker, Vector3)>();
-        private static readonly List<(double x, double y, double created)> marks = new List<(double, double, double)>();
+        private static readonly List<(double x, double y, double created, int rank)> marks = new List<(double, double, double, int)>();
         private static readonly List<(double x, double y)> lockBoxes = new List<(double, double)>();
 
         /// <summary>
@@ -317,7 +320,8 @@ namespace NOPings.Game
         private static void Mask()
         {
             marks.Clear();
-            foreach ((Marker m, Vector3 at) in boxed) marks.Add((at.x, at.y, m.Ping.Created));
+            // Phase 24 (Seb: commander markers always on top): commander marks rank above player marks.
+            foreach ((Marker m, Vector3 at) in boxed) marks.Add((at.x, at.y, m.Ping.Created, m.Commander ? 1 : 0));
             PingBoxes.LockBoxes(DynamicMap.i, lockBoxes);
             bool[] masked = MapBoxRules.Masked(marks, lockBoxes);
             for (int i = 0; i < boxed.Count; i++)
@@ -436,7 +440,7 @@ namespace NOPings.Game
             var m = new Marker
             {
                 Ping = p, Go = go, Rect = rect, Group = group, Colour = Wingmen.ColourOf(p), Kind = mark.Layout.Kind, LabelColour = colour,
-                PingColour = mark.Frame ?? colour, Friendly = mark.Friendly, Code = mark.Layout.Top,
+                PingColour = mark.Frame ?? colour, Friendly = mark.Friendly, Code = mark.Layout.Top, Commander = mark.Commander,
             };
             if (mark.Frame.HasValue)
             {

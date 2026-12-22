@@ -62,6 +62,8 @@ namespace NOPings.Game
             // the nearest unit WITHOUT an active ping; when every unit in range has one, the nearest of them (the press
             // refreshes it or takes it over). Locked units still count (decision 104).
             HashSet<uint> pinged = PingService.Book.PingedUnits(PingService.Now);
+            // Phase 24 (Seb): a commander target counts as taken too.
+            pinged.UnionWith(PingService.Book.CommanderUnits(PingService.Now));
             var units = new List<Unit>();
             var candidates = new List<(double, bool)>();
             foreach (UnitMapIcon icon in icons.Values)

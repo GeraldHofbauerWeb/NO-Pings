@@ -5,11 +5,11 @@ summary: "Pure rules of the PNG tab's ping list: rows newest first, kind, sender
 anchors:
   - path: src/Core/PingList.cs
     symbol: PingList
-    lines: [24, 84]
-    hash: sha256:6cf1932c17952ba0
+    lines: [24, 88]
+    hash: sha256:9448dff533b79253
     quote: public static class PingList
 tags: [core]
-updated: 2026-12-21T03:39:54Z
+updated: 2026-12-22T15:31:51Z
 author: claude
 ---
 
@@ -30,3 +30,6 @@ The arrow `Stepper` is gone with the arrows; the panels' value sets are [PanelCh
 
 ## 0.11.1
 `Rows(..., rangeOf)`: the game's range replaces the horizontal one when given.
+
+## 0.15.0 (phase 24)
+Phase 24: a commander marker's sender column is its `KindLabel` (`CommanderLabels.Sender`: "CMD Strike" ... "CMD Recon"); `CommanderLabels` (`IsRecon`, `IsCommander`, `AllowsPlayerPing`).

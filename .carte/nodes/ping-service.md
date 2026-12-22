@@ -5,11 +5,11 @@ summary: "The client's pings: the book, own ping ids, placing and removing own p
 anchors:
   - path: src/Game/PingService.cs
     symbol: PingService
-    lines: [11, 252]
-    hash: sha256:312b24ee56baee21
+    lines: [11, 258]
+    hash: sha256:6fcaf415cfa8adb9
     quote: internal static class PingService
 tags: [client]
-updated: 2026-12-21T17:28:16Z
+updated: 2026-12-22T15:31:52Z
 author: claude
 ---
 
@@ -45,3 +45,6 @@ author: claude
 
 ## 0.14.2-0.14.4
 `PlaceOwn` refreshes the views after placing (0.14.4, the coordinator).
+
+## 0.15.0 (phase 24)
+Phase 24: `PlaceOwn` adds no player ping on a commander target.

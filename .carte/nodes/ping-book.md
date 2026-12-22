@@ -5,8 +5,8 @@ summary: "The active pings of all players: one list per sender, a cap that drops
 anchors:
   - path: src/Core/PingBook.cs
     symbol: PingBook
-    lines: [31, 240]
-    hash: sha256:52262b69541f3610
+    lines: [31, 271]
+    hash: sha256:02bdcef33f3ab049
     quote: public sealed class PingBook
   - path: src/Core/Ping.cs
     symbol: Ping
@@ -14,7 +14,7 @@ anchors:
     hash: sha256:c656c429205af903
     quote: public sealed class Ping
 tags: [core]
-updated: 2026-12-21T17:28:15Z
+updated: 2026-12-22T15:31:51Z
 author: claude
 ---
 
@@ -40,3 +40,6 @@ The follow kind is not carried (rejected) and has no cap group. A replacement wi
 
 ## 0.14.2-0.14.4
 One ping per unit: `Superseded`, `LastMerged`, `OnUnit`, `PingedUnits` (0.14.4, the coordinator).
+
+## 0.15.0 (phase 24)
+Phase 24: no player ping on a unit with an active commander target (`Superseded`); a commander target takes over a unit's player pings (`LastMerged`); `CommanderTarget`, `CommanderOn`, `CommanderUnits`.

@@ -9,7 +9,7 @@ anchors:
     hash: sha256:6f6169bf7f476b0d
     quote: internal static class PingsTab
 tags: [client]
-updated: 2026-12-21T17:28:16Z
+updated: 2026-12-22T15:31:52Z
 author: claude
 ---
 
@@ -63,3 +63,6 @@ A unit ping of another side whose position fails the 100 m test shows "?" in the
 
 ## 0.14.2-0.14.4
 Rows like the TGT rows: the label right behind the icon, sender | timer | grid | range, outdated "? | range" (0.14.3, the coordinator).
+
+## 0.15.0 (phase 24)
+Phase 24: commander rows: icon and code in lemon, sender "CMD ...", timer blank.

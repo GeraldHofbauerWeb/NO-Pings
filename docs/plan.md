@@ -1914,7 +1914,7 @@ Seb, after the commander-marker survey of 2026-12-22 (no round running; code of 
    (`PingApi.ClearServerPings` for MissionTarget, the so far unused `NOP1|E` line), so none is left standing; the next
    mission clears as now.
 5. **Look of a commander marker:**
-   - **colour:** one new slot "Commander target", suggested default `#FFF59D` (a pale yellow): CIEDE2000 12 from the
+   - **colour:** one new slot "Commander target", default lemon `#F2FF00` (Seb; first suggested `#FFF59D`, a pale yellow): CIEDE2000 12 from the
      game's map lock yellow `#FFEB04`, 25 from the ping orange, 20 from the Primeva orange, 25 / 22 from the HUD and
      panel greens, 22.5 from white. Saturated yellows (`#FFFF00` 5.5, `#FFF700` 3.4 from the lock yellow) would read as
      a locked unit on the map. Alternative: lemon `#F2FF00` (7.4 from the lock yellow, 21 from the HUD green);
@@ -1939,6 +1939,16 @@ Seb, after the commander-marker survey of 2026-12-22 (no round running; code of 
    commander markers (both arrival orders), the pick counting commander markers as taken, the top lines, the colour
    distances, the PNG row text.
 8. Version: NO-Pings 0.15.0; NO-Commander's part as its own version by its session.
+
+### Seb's answers (2026-12-22)
+
+1. **Colour: lemon `#F2FF00`** for the slot "Commander target" (CIEDE2000 7.4 from the game's map lock yellow
+   `#FFEB04`, 21 from the HUD green, 31 from the ping orange); not the pale yellow.
+2. **Conflict 1:** commander markers always on top; a player's mark near one dims and loses its range instead.
+3. **Conflict 2:** no player ping on a commander target: the pick prefers other units, a press that still lands on one
+   adds nothing.
+4. **Conflict 2b:** the commander takes over a unit that has a player ping: the player ping leaves on every client.
+5. **Conflict 4:** NO-Commander clears its mission markers at the official round end (its session).
 
 ## Phases
 
@@ -2008,7 +2018,7 @@ Seb, after the commander-marker survey of 2026-12-22 (no round running; code of 
     tags, permanently, in the wingman colour. Built 2026-12-21 as 0.14.5, in-game test open.
 24. Commander markers for mission targets only, in a look of their own (plan above, Seb 2026-12-22): no objective and
     request markers; commander marks above player marks; one marker per unit, the commander's wins; cleared at the
-    official round end; pale yellow, "CMD PRIO TGT" / "RECON"; housekeeping.
+    official round end; lemon yellow `#F2FF00`, "CMD PRIO TGT" / "RECON"; housekeeping.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under

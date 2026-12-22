@@ -1865,6 +1865,80 @@ permanently instead of only while the player looks at the wingman.
     the game's own hover tag on a wingman the same colour.
 - **Not touched:** the tab row text sizing (`RowLine` / `RowColumns`).
 
+## Phase 24 (plan, Seb 2026-12-22): commander markers for mission targets only, in a look of their own
+
+Seb, after the commander-marker survey of 2026-12-22 (no round running; code of NO-Commander 0.20.3/0.20.4 and NO-Pings
+0.14.5):
+1. Objective and accepted-request markers are not needed: remove them. Commander pings are for mission targets.
+2. Suggest fixes for the conflicts 1 (newer player pings mask commander markers), 2 (two markers on one unit) and 4
+   (markers left after the official round end).
+3. Levers: suggest a unique yellow; the top line of a commander target "CMD PRIO TGT" instead of "TGT"; a recon marker
+   simply "RECON".
+4. Plan fixes for the housekeeping points.
+
+### The survey's facts this rests on
+
+- **Sources** (NO-Commander `MapPings`, `PingMarkers`):
+  - MissionTarget: strike / hunt = the target unit; SEAD = up to 3 radar SAMs; recon = a ground point at the 10 km
+    square's centre; labels "Strike", "SEAD", "Hunt", "Recon I9"; TTL 0, kept until success / cancel / `/unable`.
+  - Objective: "Objective" / "Supporting objective" ground points after every end_turn (`mark_objectives`).
+  - AcceptedRequest: "CAP for Gerry" etc. for orders with `forPlayer`, 600 / 900 s.
+- **Look today:** a commander marker on a unit looks exactly like an enemy player ping (the orange lock-box copy, "TGT"
+  over the code, the HUD marker orange); its label shows only in the PNG sender column. Ground markers: a ring in the
+  commander colour; all three commander colour slots default to `#00FF00` (the game's HUD objective green).
+- **Conflicts:** (1) newest wins on the map (80-unit masking) and the HUD (`LabelSpread`), and commander markers keep
+  their first creation time, so a newer player ping masks them; (2) phase 21's one ping per unit excludes server
+  markers, so a player ping on a commander target gives two boxes, labels and rows; (3) forced visibility for the whole
+  mission (not asked to change); (4) after the official round end mission markers stay until the next mission.
+
+### Plan (suggestions for Seb to confirm)
+
+1. **Only mission targets** (Seb):
+   - NO-Commander (its session, on Seb's go): no more objective markers (the hidden `mark_objectives` after end_turn,
+     `MapPings` objective sync) and no accepted-request markers (`LiveApi` forPlayer → `MapPings.Accepted`); the
+     orders themselves stay as they are.
+   - NO-Pings: clients no longer show the sources Objective and AcceptedRequest (also from an older NO-Commander); the
+     server half keeps accepting them unchanged for PingApi v1, so nothing on the commander side breaks before its
+     change. The WING switches REQUESTS* and OBJECTIVES* and their colour slots go; TARGETS* becomes COMMANDER.
+2. **Conflict 1, priority:** commander markers are never masked by player marks. On the map's 80-unit masking and the
+   HUD's label spreading, commander marks rank above player marks (the player's mark near a commander target is the one
+   that dims and loses its range text); among commander marks, and among player marks, the newest still wins.
+3. **Conflict 2, one marker per unit, the commander's wins:**
+   - a press on the map prefers units without a player ping AND without a commander marker (`MapPickRules.Choose`
+     counts both as taken); a press that still lands on a commander-marked unit adds no player ping (the unit is
+     already marked for the whole side); the cockpit press likewise;
+   - when the commander marks a unit that already has a player ping, that player ping leaves the book on every client
+     (`PingBook`: a server marker on a unit supersedes player pings on it; the PNG row, HUD and map then show the
+     commander's).
+4. **Conflict 4, round end:** NO-Commander (its session) removes its mission markers at the official round end
+   (`PingApi.ClearServerPings` for MissionTarget, the so far unused `NOP1|E` line), so none is left standing; the next
+   mission clears as now.
+5. **Look of a commander marker:**
+   - **colour:** one new slot "Commander target", suggested default `#FFF59D` (a pale yellow): CIEDE2000 12 from the
+     game's map lock yellow `#FFEB04`, 25 from the ping orange, 20 from the Primeva orange, 25 / 22 from the HUD and
+     panel greens, 22.5 from white. Saturated yellows (`#FFFF00` 5.5, `#FFF700` 3.4 from the lock yellow) would read as
+     a locked unit on the map. Alternative: lemon `#F2FF00` (7.4 from the lock yellow, 21 from the HUD green);
+   - **a target on a unit:** the same lock-box copy and HUD treatment as a ping, in the commander yellow, with the top
+     line "CMD PRIO TGT" instead of "TGT" (HUD and map), the code and the range below; while the player locks it, the
+     game's lock look shows with "CMD PRIO TGT" kept above the code (as phase 18 keeps TGT);
+   - **recon (a ground point):** the ring in the commander yellow, the top text "RECON" (instead of "Recon I9"), the
+     range below;
+   - **PNG row:** the icon in yellow, the code (none for recon), then "CMD Strike" / "CMD SEAD" / "CMD Hunt" / "CMD
+     Recon" in the sender column (the survey's unused `PingRow.KindLabel`), timer blank, grid, range.
+6. **Housekeeping:**
+   - NO-Pings: the WING note "* needs a server with NO-Pings (later)" and the asterisks go (point 1);
+     docs/plan.md lines that still say player pings reach the commander (89-90, 140) corrected to decisions 6b / 136;
+     `PingRow.KindLabel` used (point 5) instead of computed and unused.
+   - NO-Commander (its session, already passed to Seb): `rules/players-and-comms.md:27` (says mission targets are no
+     longer marked) and the comment at `plugin/src/LiveMissions.cs:42`; the phase 4 "rules text" item: the commanders'
+     rules say that their mission targets show to players with NO-Pings as "CMD PRIO TGT".
+   - Moot with point 1: the request-marker robustness notes and the ASCII / 48-character label limits (the shown texts
+     are now fixed).
+7. **Tests:** Core: the source filter, the priority in masking and label spreading, the one-per-unit rule with
+   commander markers (both arrival orders), the pick counting commander markers as taken, the top lines, the colour
+   distances, the PNG row text.
+8. Version: NO-Pings 0.15.0; NO-Commander's part as its own version by its session.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -1931,6 +2005,9 @@ permanently instead of only while the player looks at the wingman.
 23. The wingman map info (plan above, Seb 2026-12-21, first MP test): the text in the icon's colour, the name once, no
     range circles; only in our wingman info, the game's hover tooltip unchanged. "Wingman names on HUD" as the game's own name
     tags, permanently, in the wingman colour. Built 2026-12-21 as 0.14.5, in-game test open.
+24. Commander markers for mission targets only, in a look of their own (plan above, Seb 2026-12-22): no objective and
+    request markers; commander marks above player marks; one marker per unit, the commander's wins; cleared at the
+    official round end; pale yellow, "CMD PRIO TGT" / "RECON"; housekeeping.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under

@@ -1930,7 +1930,8 @@ Seb, after the commander-marker survey of 2026-12-22 (no round running; code of 
      docs/plan.md lines that still say player pings reach the commander (89-90, 140) corrected to decisions 6b / 136;
      `PingRow.KindLabel` used (point 5) instead of computed and unused.
    - NO-Commander (its session, already passed to Seb): `rules/players-and-comms.md:27` (says mission targets are no
-     longer marked) and the comment at `plugin/src/LiveMissions.cs:42`; the phase 4 "rules text" item: the commanders'
+     longer marked); the comment at `plugin/src/LiveMissions.cs:42` (fixed in NO-Commander 0.20.5, 2026-12-22); the
+     phase 4 "rules text" item: the commanders'
      rules say that their mission targets show to players with NO-Pings as "CMD PRIO TGT".
    - Moot with point 1: the request-marker robustness notes and the ASCII / 48-character label limits (the shown texts
      are now fixed).

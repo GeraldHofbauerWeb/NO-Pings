@@ -39,6 +39,8 @@ namespace NOPings.Game
         internal const string ClearAll = "NOPingsClearAll";
         /// <summary>Seb (2026-12-20): a waypoint without a modifier, for HOTAS and extra mouse buttons; unbound.</summary>
         internal const string PlaceWaypoint = "NOPingsWaypoint";
+        /// <summary>Gerry (2026-12-23): the pinged units become targets (phase 25); unbound.</summary>
+        internal const string LockPings = "NOPingsLockPings";
         private const string CategoryName = "NOPings";
         private const int CategoryId = 4096;
 
@@ -53,6 +55,7 @@ namespace NOPings.Game
             (4101, Core.ClickActions.MapPing, "Map ping (click)"),
             (4102, Core.ClickActions.Waypoint, "Place waypoint (click)"),
             (4103, PlaceWaypoint, "Place waypoint"),
+            (4104, LockPings, "Lock pings"),
         };
 
         /// <summary>The mouse buttons the click actions get by default, by Rewired's element names (phase 0 dump).</summary>

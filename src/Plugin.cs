@@ -204,7 +204,7 @@ namespace NOPings
             MigrateChoices();
 
             InGameControls = Config.Bind("Controls", "InGameControls", true,
-                "Adds the NO-Pings keys (Ping modifier, Ping, Unping last, Clear all pings) to the game's own controls settings. " +
+                "Adds the NO-Pings keys (Ping modifier, Ping, Unping last, Clear all pings, Lock pings and the waypoint keys) to the game's own controls settings. " +
                 "Set to false if the game's controls ever misbehave with them; the bindings below then work as they are.");
             DefaultClicksApplied = Config.Bind("Controls", "DefaultClicksApplied", false,
                 "Set by the mod once it has given \"Map ping (click)\" and \"Place waypoint (click)\" their default mouse buttons.");

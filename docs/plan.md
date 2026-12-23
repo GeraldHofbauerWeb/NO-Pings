@@ -1989,6 +1989,25 @@ NO-Pings' part; NO-Commander's (no objective / request markers, the round-end cl
 - **Seb, 2026-12-22 (before release):** the PNG sender column of a commander target is not built from its label: every
   mission against a unit reads "CMD PRIO TGT", recon "RECON"; no other texts or styles (`CommanderLabels.Sender`).
 
+## Phase 25 (Gerry, 2026-12-23): LOCK PINGS, the pinged units become targets
+
+Gerry's idea: a button that takes the pings over as targets. Gerry's answers (2026-12-23): all visible pings (own,
+teammates', the commander's CMD PRIO TGT); added to the current targets, none is dropped; a button and a key.
+
+### Built (NO-Pings 0.16.0, 2026-12-23)
+
+- **Button** "LOCK PINGS" beside CLEAR PINGS on the PNG tab, green while there is something to lock, else grey.
+- **Key** "Lock pings" in Controls > NO-Pings (Rewired id 4104), unbound by default; in the cockpit and with the cursor on
+  the map.
+- **Which units** (`Core.LockPings`): alive enemy units the game has a HUD marker or map icon for. Left out: ground pings,
+  own-side and sideless units, pings unticked in the PNG list or switched off, units already locked (the game's
+  `AddTargetList` does not check for duplicates), and units the TGT tab's filters exclude (the game's own select skips
+  those as well). An outdated contact is locked like in the game.
+- **Order:** the farthest is added first; the game inserts at the top, so the nearest pinged unit tops the list, above
+  the targets locked before. At most 128 targets in all (the game's limit), the nearest first.
+- **How** (`Game.TargetPings`): the steps of `CombatHUD.SelectUnit`, with the select sound once for the whole press.
+- The pings stay. Client only: no wire message, server half or PingApi change.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -2059,6 +2078,8 @@ NO-Pings' part; NO-Commander's (no objective / request markers, the round-end cl
     request markers; commander marks above player marks; one marker per unit, the commander's wins; cleared at the
     official round end; lemon yellow `#F2FF00`, "CMD PRIO TGT" / "RECON"; housekeeping. NO-Pings' part built
     2026-12-22 as 0.15.0, in-game test open; NO-Commander's part is its session's.
+25. LOCK PINGS (above, Gerry 2026-12-23): a button and a key that add the pinged enemy units to the target list. Built
+    2026-12-23 as 0.16.0, in-game test open.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -2233,3 +2254,4 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 151 | Commander on top | Commander marks rank above player marks in the map's 80-unit masking and the HUD's label spreading; within a rank the newest wins (Seb, 2026-12-22; 0.15.0) |
 | 152 | One marker per unit | No player ping on a commander target (the pick counts it as taken, a press on it adds nothing, the book supersedes it); a commander target takes over a unit's player pings on every client (Seb, 2026-12-22; 0.15.0) |
 | 153 | Commander look | Slot "Commander target" lemon `#F2FF00` (file version 4 moves the old `#00FF00`); unit targets as pings in lemon with "CMD PRIO TGT" (kept while locked); recon "RECON"; PNG sender "CMD Strike" / "CMD SEAD" / "CMD Hunt" / "CMD Recon", timer blank (Seb, 2026-12-22; 0.15.0) |
+| 154 | Lock pings | A button on the PNG tab and an unbound key add all visible pinged enemy units to the current targets, the nearest on top; TGT filters respected, pings stay (Gerry, 2026-12-23; 0.16.0) |

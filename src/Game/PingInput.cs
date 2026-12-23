@@ -48,6 +48,7 @@ namespace NOPings.Game
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.ClearAll, Binding.Direct(RewiredActions.UnpingLast, hold: true)));
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.ClearAll, Binding.Direct(RewiredActions.ClearAll)));
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.PlaceWaypoint, Binding.Direct(RewiredActions.PlaceWaypoint)));
+                bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.LockPings, Binding.Direct(RewiredActions.LockPings)));
             }
             var warnings = new List<string>();
             groups = BindingSet.Build(bindings, warnings);
@@ -181,6 +182,9 @@ namespace NOPings.Game
                     break;
                 case PingAction.ClearAll:
                     if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
+                    break;
+                case PingAction.LockPings:
+                    if (TargetPings.LockAll() > 0) Sounds.PlayLock();
                     break;
                 case PingAction.PlaceWaypoint:
                     // The click actions are map-only (WorksIn); the direct "Place waypoint" action (Seb, 2026-12-20) and

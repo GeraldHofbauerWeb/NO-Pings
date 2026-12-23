@@ -107,7 +107,7 @@ namespace NOPings.Core
     /// <summary>The full-name buttons of the tabs (phase 18, Seb): no caption column, upper case like the game's buttons.</summary>
     public static class PanelLabels
     {
-        public const string PingEntireTeam = "PING ENTIRE TEAM", PingSounds = "PING SOUNDS";
+        public const string PingEntireTeam = "PING ENTIRE TEAM", PingSounds = "PING SOUNDS", LockPings = "LOCK PINGS";
         public const string HighlightOutdated = "HIGHLIGHT OUTDATED CONTACTS", WingmanNamesOnHud = "WINGMAN NAMES ON HUD";
     }
 

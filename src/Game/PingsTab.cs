@@ -36,6 +36,7 @@ namespace NOPings.Game
         private static TextMeshProUGUI statusText, emptyText;
         private static TabUi.ScrollList pingList;
         private static GameLook.LookButton clearButton;
+        private static GameLook.LookButton lockButton;
         private static bool wasActive;
         private static bool themeChanged;
         private static int listedRevision = -1, listedHidden = -1;
@@ -111,6 +112,8 @@ namespace NOPings.Game
             statusText.text = PingRows.ShareLine(Plugin.ShareWithTeam.Value, Wingmen.Online().Count(e => e.Selected));
             // The game's clear button: red while there is something to clear, grey without.
             clearButton.Paint(own > 0 ? GameLook.Alert : GameLook.Idle);
+            // Phase 25: green while there is a pinged unit to lock.
+            lockButton.Paint(TargetPings.Count() > 0 ? GameLook.On : GameLook.Idle);
         }
 
         /// <summary>A setting changed (phase 17: the ping settings live here now): applied at once, shown now.</summary>
@@ -220,6 +223,12 @@ namespace NOPings.Game
             {
                 if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
                 listedRevision = -1;
+                Refresh();
+            }, m != null ? m.ClearSize : (Vector2?)null);
+            // Phase 25 (Gerry, 2026-12-23): the pinged enemy units become targets, added to the current ones.
+            lockButton = GameLook.ClearStyle(clearRow.transform, PingRows.TwoLines(PanelLabels.LockPings), clearHeight, () =>
+            {
+                if (TargetPings.LockAll() > 0) Sounds.PlayLock();
                 Refresh();
             }, m != null ? m.ClearSize : (Vector2?)null);
             statusText = Ui.Text(clearRow.transform, "Sharing", 13, TextAlignmentOptions.MidlineLeft, outline: false);

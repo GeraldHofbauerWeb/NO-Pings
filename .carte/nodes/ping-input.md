@@ -45,3 +45,6 @@ A friendly unit or player gives a unit ping (`Target`) like an enemy; the wingma
 
 ## 0.14.2-0.14.4
 The "Unping last" action has the game's press-and-hold: a hold clears all own pings (0.14.4, the coordinator).
+
+## 0.16.0 (phase 25)
+The direct action "Lock pings" (`NOPingsLockPings`, unbound) and the PNG tab's LOCK PINGS button call `TargetPings.LockAll` (`src/Game/TargetPings.cs`): the visible pinged enemy units join the target list, chosen and ordered by `Core.LockPings`. Gerry (2026-12-23): all visible pings, added to the current targets.

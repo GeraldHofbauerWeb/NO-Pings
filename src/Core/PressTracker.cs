@@ -11,6 +11,8 @@ namespace NOPings.Core
         ClearAll,
         /// <summary>Places a waypoint at the cursor (map only).</summary>
         PlaceWaypoint,
+        /// <summary>Adds the pinged enemy units to the target list (phase 25).</summary>
+        LockPings,
     }
 
     public enum PressEvent

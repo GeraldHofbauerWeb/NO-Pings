@@ -20,6 +20,14 @@ namespace NOPings.Game
         private static readonly AccessTools.FieldRef<CombatHUD, AudioClip> deselect = AccessTools.FieldRefAccess<CombatHUD, AudioClip>("deselectSound");
         private static readonly AccessTools.FieldRef<CombatHUD, AudioClip> deselectAll = AccessTools.FieldRefAccess<CombatHUD, AudioClip>("deselectAllSound");
 
+        /// <summary>The game's select sound for units locked by LOCK PINGS: a lock, so the PING SOUNDS switch does not mute it.</summary>
+        internal static void PlayLock()
+        {
+            CombatHUD hud = CombatHUD.i;
+            AudioClip clip = hud != null ? select(hud) : null;
+            if (clip != null) SoundManager.PlayInterfaceOneShot(clip);
+        }
+
         internal static void Play(PingSound sound)
         {
             if (!Plugin.PingSounds.Value) return;

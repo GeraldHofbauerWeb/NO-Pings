@@ -48,3 +48,6 @@ author: claude
 
 ## 0.15.0 (phase 24)
 Phase 24: `PlaceOwn` adds no player ping on a commander target.
+
+## 0.17.0 (phase 26)
+`DropDestroyed` every half second takes out pings on destroyed units, drawn or not. `SendOwnTo` gives a new or newly selected wingman the pings already placed as well as the waypoints; `SendOwnToTeam` does so when team sharing goes on.

@@ -10,17 +10,15 @@ namespace NOPings.Game
     // Waypoints (phase 2, Gerry 2026-12-20): Mod + right click on the map places WP1, WP2 ... at the height chosen in
     // the WP tab. They go only to the selected wingmen, live in the same book as the pings (category Waypoint) and stay
     // until deleted or the mission ends. The follow waypoint on the own aircraft is retired (phase 9, 0.7.0).
-    // Routes are local (Core.RouteState): one current waypoint per owner, completed when the own aircraft comes within
-    // the waypoint's arrival radius (horizontal), the next becomes current. This holds for the own route and, on this
-    // client, for a wingman's shared route as well: the receiver's aircraft drives completion on his side.
-    // Phase 8 (Seb, 2026-12-21): a waypoint selected in the WP list can be changed: its height (the waypoint again with
+    // Routes are local (Core.RouteState). Phase 26 (Seb, 2026-12-24): one active waypoint across all routes, own or a
+    // wingman's, picked by clicking its row; it completes when the own aircraft comes within its arrival radius (horizontal)
+    // or with DONE, and the next in line becomes active. The other routes wait.
+    // Phase 8 (Seb, 2026-12-21): the active waypoint, when it is an own one, can be changed on the WP tab: its height (the waypoint again with
     // the same id, which replaces it everywhere) and its own arrival radius (set at placing from "radius for new
     // waypoints", sent in a `D` line after the waypoint's, so wingmen complete it at the owner's radius).
     internal static class Waypoints
     {
         internal static readonly RouteState Route = new RouteState();
-        /// <summary>The WP list's selected waypoint (phase 8).</summary>
-        internal static readonly WaypointSelection Selection = new WaypointSelection();
         private static double nextTick;
         private static int prunedRevision = -1;
         private static bool followChecked;
@@ -39,12 +37,8 @@ namespace NOPings.Game
                 .ToList();
         }
 
-        /// <summary>What the map and the HUD draw: the listed ones without the deselected.</summary>
-        internal static List<Ping> Drawn() => Listed().Where(p => !Route.IsHidden(p)).ToList();
-
-        internal static IEnumerable<ulong> Owners(List<Ping> list) => list.Where(p => p.Kind == PingKind.Waypoint).Select(p => p.Sender).Distinct();
-
-        internal static Ping CurrentOf(ulong owner, List<Ping> list) => Route.Current(list, owner);
+        /// <summary>The one active waypoint across all routes, own or a wingman's (phase 26); null without an open one.</summary>
+        internal static Ping Active(List<Ping> listed) => Route.Active(listed, PingService.Self);
 
         /// <summary>Places an own waypoint at the cursor's map position with the chosen height.</summary>
         internal static bool PlaceAt(GlobalPosition at)
@@ -58,7 +52,6 @@ namespace NOPings.Game
             int number = WaypointNumbers.Next(own, lastNumber, out Ping replaced);
             if (replaced != null)
             {
-                if (Selection.IsSelected(replaced)) Selection.Clear();
                 PingService.RemoveOwn(replaced.Id);
                 Plugin.Debug("waypoint " + replaced.Name + " makes room (all " + WaypointNumbers.Max + " taken)");
             }
@@ -70,8 +63,6 @@ namespace NOPings.Game
             if (!ok) return false;
             lastNumber = number;
             SendRadius(wp);
-            // Seb (2026-12-21): after placing, the WP tab's rows show the values for new waypoints again.
-            Selection.Clear();
             Plugin.Debug("waypoint placed: " + wp.Name + " " + WaypointHeights.ShortLabel(altitude, TabUi.Imperial) + ", radius " + NewRadius.ToString("0") + " m");
             return true;
         }
@@ -83,6 +74,8 @@ namespace NOPings.Game
         internal static bool SetHeight(Ping p, int index)
         {
             if (!WaypointEdit.CanEdit(p, PingService.Self)) return false;
+            // Phase 26 (Seb, option B): new waypoints copy the last placed one, later edits to it included.
+            if (WaypointEdit.IsLastPlaced(p, OwnRoute())) Plugin.WaypointHeight.Value = index;
             double? altitude = WaypointHeights.Metres(index, TabUi.Imperial);
             if (altitude.HasValue == p.Altitude.HasValue && (!altitude.HasValue || System.Math.Abs(altitude.Value - p.Altitude.Value) < 0.5)) return false;
             Ping changed = WaypointEdit.WithAltitude(p, altitude);
@@ -95,25 +88,26 @@ namespace NOPings.Game
         internal static bool SetRadius(Ping p, double metres)
         {
             if (!WaypointEdit.CanEdit(p, PingService.Self)) return false;
+            if (WaypointEdit.IsLastPlaced(p, OwnRoute())) Plugin.ArrivalRadius.Value = (float)metres;
             Route.SetRadius(p, metres);
             SendRadius(p);
             Plugin.Debug("waypoint radius: " + p.Name + " " + metres.ToString("0") + " m");
             return true;
         }
 
-        /// <summary>SET CURRENT (phase 8): the waypoint becomes its route's current one (routes are local, so a wingman's too).</summary>
-        internal static void MakeCurrent(Ping p)
+        /// <summary>A row click (phase 26): the waypoint becomes the active one, own or a wingman's (routes are local).</summary>
+        internal static void MakeActive(Ping p)
         {
             if (p == null || p.Kind != PingKind.Waypoint) return;
             Route.MakeCurrent(p);
         }
 
-        /// <summary>NEXT (0.8.0): the owner's current waypoint done, the next one in order current; null when there is none.</summary>
-        internal static Ping Next(ulong owner)
+        /// <summary>DONE (phase 26): completes the active waypoint, the next in line becomes active; null when there was none.</summary>
+        internal static Ping Done()
         {
-            Ping next = Route.Next(Listed(), owner);
-            if (next != null) Plugin.Debug("next waypoint: " + next.Name + (owner == PingService.Self ? "" : " (" + GameContext.NameOf(owner) + ")"));
-            return next;
+            Ping done = Route.Complete(Listed(), PingService.Self);
+            if (done != null) Plugin.Debug("waypoint done: " + Title(done));
+            return done;
         }
 
         /// <summary>An own waypoint's radius line (it has one from placing), or null.</summary>
@@ -181,20 +175,6 @@ namespace NOPings.Game
             return n;
         }
 
-        /// <summary>A wingman was selected or became a wingman: he gets the own waypoints, each with its radius line.</summary>
-        internal static void SendOwnTo(ulong id)
-        {
-            if (!Wingmen.IsSelectedOnline(id)) return;
-            ulong self = PingService.Self;
-            double now = PingService.Now;
-            foreach (Ping p in PingService.Book.Of(self).Where(p => p.Kind == PingKind.Waypoint))
-            {
-                SteamTransport.SendTo(id, PingWire.Encode(p, now));
-                string radius = RadiusLine(p);
-                if (radius != null) SteamTransport.SendTo(id, radius);
-            }
-        }
-
         /// <summary>
         /// Phase 9: once per game start, an own follow waypoint left in the book goes, and its removal goes out. The book
         /// is not kept across game starts and takes no follow waypoint since 0.7.0, so this is a guard only.
@@ -224,21 +204,16 @@ namespace NOPings.Game
             GlobalPosition at = own.GlobalPosition();
             // Each waypoint at its own radius (the owner's); one without at the radius for new waypoints (phase 8).
             double fallback = NewRadius;
-            foreach (ulong owner in Owners(list).ToList())
-            {
-                Ping reached = Route.Advance(list, owner, at.x, at.z, fallback);
-                if (reached == null) continue;
-                Ping next = Route.Current(list, owner);
-                string whose = owner == PingService.Self ? "" : " (" + GameContext.NameOf(owner) + ")";
-                Plugin.Debug("waypoint reached: " + reached.Name + whose + ", next " + (next?.Name ?? "none"));
-                Sounds.Play(PingSound.Ping);
-            }
+            Ping reached = Route.Advance(list, PingService.Self, at.x, at.z, fallback);
+            if (reached == null) return;
+            Ping next = Active(list);
+            Plugin.Debug("waypoint reached: " + Title(reached) + ", next " + (next != null ? Title(next) : "none"));
+            Sounds.Play(PingSound.Ping);
         }
 
         internal static void Clear()
         {
             Route.Clear();
-            Selection.Clear();
             lastNumber = 0;
         }
 

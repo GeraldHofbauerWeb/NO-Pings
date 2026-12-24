@@ -12,15 +12,13 @@ namespace NOPings.Game
     // The "WP" tab on the map's right side panel, button 4 (phase 10, Seb 2026-12-21), built like the target tab next to
     // it (a copy of MFD_SelectOptions' frame, see MfdTabs; the game's own pieces, GameLook). The route only; the wingmen
     // are on WING since 0.8.0. Laid out like the TGT tab (Seb, 2026-12-21): under the title one green box with everything
-    // that acts (the values caption, the HEIGHT and REACHED WITHIN rows, SET CURRENT, NEXT, CLEAR, ROUTE LINES), then the
-    // list box filling the rest.
-    //  - HEIGHT (GRD | 10k ... 50k ft, or 3k ... 15k m) and REACHED WITHIN (1, 3, 5, 8 nm) show and set the values for
-    //    new waypoints or, while one is selected, that waypoint's (phase 8: an own one changes, a wingman's shows read only).
-    //  - The rows ("[x] <icon> WP1   30k ft | 12.4km"): a click selects and centres the map, a second click clears the
-    //    selection; unticking deletes an own waypoint for everyone and hides a wingman's here (0.8.0, the PNG rule); the
-    //    current one bold with a tinted icon, the selected one outlined, done ones grey.
-    //  - SET CURRENT: the selected one becomes current. NEXT (was DELETE, Seb 2026-12-21): the current one is done and
-    //    the next one in order current, on the selected waypoint's route or the own one. CLEAR: done ones, or all own.
+    // that acts (the values caption, the HEIGHT and REACHED WITHIN rows, CLEAR, DONE, ROUTE LINES), then the list box.
+    // Phase 26 (Seb, 2026-12-24): one marked row, the active waypoint; selected and active are the same thing.
+    //  - HEIGHT (GRD | 10k ... 50k ft, or 3k ... 15k m) and REACHED WITHIN (1, 3, 5, 8 nm) change the active waypoint (a
+    //    wingman's shows read only). A new waypoint copies the last placed one; without an active one they set that value.
+    //  - The rows ("[x] <icon> WP1   30k ft | 12.4km"): a click makes the waypoint active and centres the map; unticking
+    //    deletes an own waypoint for everyone and hides a wingman's here (0.8.0, the PNG rule); done ones grey.
+    //  - DONE completes the active waypoint, the next in line becomes active. CLEAR: done ones, or all own.
     internal static class WaypointTab
     {
         private const string ShortName = "WP";
@@ -35,16 +33,13 @@ namespace NOPings.Game
         private static bool wasActive;
         private static bool themeChanged;
         private static readonly List<Action> refreshers = new List<Action>();
-        private static GameLook.LookButton clearButton, setCurrentButton, nextButton;
+        private static GameLook.LookButton clearButton, doneButton;
         private static TextMeshProUGUI routeEmpty, editCaption;
         private static TabUi.ScrollList routeList;
         private static float rowHeight;
         /// <summary>The current waypoint the route list last scrolled into view.</summary>
         private static (ulong sender, uint id) revealed;
-        /// <summary>What SET CURRENT sets, whose route NEXT steps and what it makes current.</summary>
-        private static Ping setCurrentTarget, nextTarget;
-        private static ulong nextOwner;
-        /// <summary>What the height and radius rows show and change (phase 8): the selected waypoint or the new ones.</summary>
+        /// <summary>What the height and radius rows show and change (phase 8): the active waypoint or the next one.</summary>
         private static WaypointEditView edit = new WaypointEditView { Editable = true, Caption = "New waypoints" };
         private static readonly List<WaypointRowUi> waypointRows = new List<WaypointRowUi>();
         private static readonly ClearButton clear = new ClearButton();
@@ -93,8 +88,6 @@ namespace NOPings.Game
                 nextRefresh = 0;
             }
             if (active && !wasActive) nextRefresh = 0;
-            // Seb (2026-12-21): leaving the WP tab clears the selection.
-            if (!active && wasActive) Waypoints.Selection.Clear();
             wasActive = active;
             if (active && Time.unscaledTime >= nextRefresh)
             {
@@ -118,11 +111,11 @@ namespace NOPings.Game
             RefreshRoute();
         }
 
-        /// <summary>The selected waypoint's values, or those for new waypoints (Core.WaypointEdit).</summary>
+        /// <summary>The active waypoint's values, or those for the next one (Core.WaypointEdit).</summary>
         private static WaypointEditView EditView()
         {
-            Ping selected = Waypoints.Selection.Resolve(Waypoints.Listed());
-            return WaypointEdit.View(selected, PingService.Self, GameContext.NameOf, TabUi.Imperial, Plugin.WaypointHeight.Value,
+            Ping active = Waypoints.Active(Waypoints.Listed());
+            return WaypointEdit.View(active, PingService.Self, GameContext.NameOf, TabUi.Imperial, Plugin.WaypointHeight.Value,
                 Waypoints.NewRadius, Waypoints.Route);
         }
 
@@ -146,7 +139,7 @@ namespace NOPings.Game
                 editCaption.text = edit.Caption.ToUpperInvariant();
                 editCaption.color = edit.Editable ? GameLook.On : TabUi.OffColor;
             });
-            // Phase 8 (Seb, 2026-12-21): the rows show and change the selected waypoint, else the values for new ones.
+            // Phase 8 (Seb, 2026-12-21): the rows show and change the active waypoint, without one the values for the next.
             GameLook.Choice(box.transform, "Height", WaypointHeights.Count, i => WaypointHeights.Label(i, TabUi.Imperial).ToUpperInvariant(),
                 () => edit.HeightIndex, ChooseHeight, refreshers, Changed, editable: () => edit.Editable);
             GameLook.Choice(box.transform, "Reached within", PanelChoices.ArrivalRadii.Length, i => PanelChoices.ArrivalRadiusLabel(i, TabUi.Imperial),
@@ -156,12 +149,10 @@ namespace NOPings.Game
             GameLook.Switches(box.transform, "Map", new[] { ("ROUTE LINES", Plugin.RouteLines) }, refreshers, Changed);
             float buttonHeight = m != null && m.ClearSize.y > 10 ? m.ClearSize.y : 34;
             GameObject buttons = GameLook.HRow(box.transform, "Buttons", buttonHeight);
-            // CLEAR in the TGT clear button's place and size, two lines (0.10.0), then SET CURRENT and NEXT.
+            // CLEAR in the TGT clear button's place and size, two lines (0.10.0), then DONE (phase 26).
             clearButton = GameLook.ClearStyle(buttons.transform, PingRows.TwoLines("CLEAR WAYPOINTS"), buttonHeight, ClearClicked,
                 m != null ? m.ClearSize : (Vector2?)null);
-            setCurrentButton = GameLook.Button(buttons.transform, "SET CURRENT", buttonHeight, SetCurrentClicked);
-            // Seb (2026-12-21): DELETE became NEXT; deleting is unticking a row or CLEAR.
-            nextButton = GameLook.Button(buttons.transform, "NEXT", buttonHeight, NextClicked);
+            doneButton = GameLook.Button(buttons.transform, "DONE", buttonHeight, DoneClicked);
             // Phase 17 (Seb): the grey hint is gone; the box hugs its controls.
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
 
@@ -176,8 +167,9 @@ namespace NOPings.Game
             r.Ui = GameLook.Row(parent, "Waypoint row " + index, withBox: true, () =>
             {
                 if (r.Waypoint == null) return;
-                // Seb (2026-12-21): a click selects (and centres the map); a click on the selected row clears it.
-                if (Waypoints.Selection.Click(r.Waypoint)) PingsTab.CentreMapOn(r.Waypoint);
+                // Phase 26 (Seb): a click makes the waypoint the active one, a done one again, and centres the map.
+                Waypoints.MakeActive(r.Waypoint);
+                PingsTab.CentreMapOn(r.Waypoint);
                 Changed();
             }, rowHeight);
             // Phase 20 (Seb): "WP1" right behind the icon (no room for the TGT row's lased / missile indicators).
@@ -191,7 +183,6 @@ namespace NOPings.Game
                 {
                     case PingCheck.RemoveOwn:
                         if (Waypoints.Delete(p)) Sounds.Play(PingSound.UnpingLast);
-                        if (Waypoints.Selection.IsSelected(p)) Waypoints.Selection.Clear();
                         break;
                     case PingCheck.Hide:
                         Waypoints.Route.SetVisible(p, false);
@@ -225,28 +216,21 @@ namespace NOPings.Game
             Changed();
         }
 
-        /// <summary>Seb (2026-12-21): SET CURRENT makes the selected waypoint its route's current one.</summary>
-        private static void SetCurrentClicked()
+        /// <summary>DONE (phase 26, Seb): the active waypoint is done, the next in line becomes active.</summary>
+        private static void DoneClicked()
         {
-            if (setCurrentTarget != null) Waypoints.MakeCurrent(setCurrentTarget);
+            if (Waypoints.Done() != null) Sounds.Play(PingSound.Ping);
             Changed();
         }
 
-        /// <summary>Seb (2026-12-21): NEXT marks the current waypoint done and makes the next one in order current.</summary>
-        private static void NextClicked()
-        {
-            if (nextTarget != null && Waypoints.Next(nextOwner) != null) Sounds.Play(PingSound.Ping);
-            Changed();
-        }
-
-        /// <summary>A height button: the selected own waypoint's height (sent again), else the height for new waypoints.</summary>
+        /// <summary>A height button: the active own waypoint's height (sent again), without an active one the next waypoint's.</summary>
         private static void ChooseHeight(int index)
         {
             if (edit.Target == null) Plugin.WaypointHeight.Value = index;
             else Waypoints.SetHeight(edit.Target, index);
         }
 
-        /// <summary>A radius button: the selected own waypoint's radius (its own line), else the radius for new waypoints.</summary>
+        /// <summary>A radius button: the active own waypoint's radius (its own line), without an active one the next waypoint's.</summary>
         private static void ChooseRadius(int index)
         {
             double metres = PanelChoices.ArrivalRadii[index];
@@ -262,8 +246,7 @@ namespace NOPings.Game
             clearButton.Text = PingRows.TwoLines(clear.Label(done, total, now).ToUpperInvariant());
             // The game's clear button: red with something to clear, grey without; the armed "clear all" in the warning yellow.
             clearButton.Paint(mode == ClearButtonMode.Disabled ? GameLook.Idle : mode == ClearButtonMode.ConfirmAll ? GameLook.Warning : GameLook.Alert);
-            setCurrentButton.Set(setCurrentTarget != null);
-            nextButton.Set(nextTarget != null);
+            doneButton.Set(Waypoints.Active(Waypoints.Listed()) != null);
         }
 
         private static void RefreshRoute()
@@ -304,13 +287,8 @@ namespace NOPings.Game
                 lines.Add(r.Ui.Line);
                 r.Ui.SetBox(!row.Hidden);
                 r.Ui.SetCurrent(row.Current);
-                r.Ui.SetSelected(Waypoints.Selection.IsSelected(row.Waypoint));
             }
             RowLine.Columns("WP", lines, ColumnSamples.Height(imperial), ColumnSamples.RangeOrDone(TabUi.DistanceText));
-            Ping selected = edit.Target;
-            setCurrentTarget = selected != null ? WaypointEdit.SetCurrentTarget(selected, Waypoints.Route.Current(listed, selected.Sender)) : null;
-            nextOwner = WaypointEdit.NextOwner(selected, PingService.Self);
-            nextTarget = nextOwner != 0 ? Waypoints.Route.NextOf(listed, nextOwner) : null;
             routeEmpty.gameObject.SetActive(rows.Count == 0);
             RefreshButtons();
             routeList.Fit(rows.Count);

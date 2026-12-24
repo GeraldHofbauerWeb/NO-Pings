@@ -210,41 +210,34 @@ public class NextWaypointTests
         new Ping(owner, id, PingKind.Waypoint, number * 10000, 0, 0, number, PingSource.Player, number, 9144);
 
     [Fact]
-    public void Next_MarksTheCurrentDone_AndMovesOn()
+    public void Done_CompletesTheActive_AndMovesOn()
     {
         var route = new RouteState();
         var list = new List<Ping> { Wp(Me, 1, 1), Wp(Me, 2, 2), Wp(Me, 3, 3) };
-        Assert.Equal(1u, route.Current(list, Me).Id);
-        Assert.Equal(2u, route.NextOf(list, Me).Id);
-        Assert.Equal(2u, route.Next(list, Me).Id);
+        Assert.Equal(1u, route.Active(list, Me).Id);
+        Assert.Equal(1u, route.Complete(list, Me).Id);
         Assert.True(route.IsDone(list[0]));
-        Assert.Equal(2u, route.Current(list, Me).Id);
+        Assert.Equal(2u, route.Active(list, Me).Id);
     }
 
     [Fact]
-    public void Next_AtTheEnd_DoesNothing()
+    public void Done_WorksOnTheLastOne()
     {
         var route = new RouteState();
-        var list = new List<Ping> { Wp(Me, 1, 1), Wp(Me, 2, 2) };
-        route.MakeCurrent(list[1]);
-        Assert.Null(route.NextOf(list, Me));
-        Assert.Null(route.Next(list, Me));
-        Assert.False(route.IsDone(list[1]));
-        Assert.Equal(2u, route.Current(list, Me).Id);
-        Assert.Null(new RouteState().NextOf(new List<Ping>(), Me));
+        var list = new List<Ping> { Wp(Me, 1, 1) };
+        Assert.Equal(1u, route.Complete(list, Me).Id);
+        Assert.Null(route.Active(list, Me));
+        Assert.Null(route.Complete(list, Me));
     }
 
     [Fact]
-    public void Next_SkipsDoneAndHidden()
+    public void Done_SkipsDoneAndHidden()
     {
         var route = new RouteState();
-        var list = new List<Ping> { Wp(Seb, 1, 1), Wp(Seb, 2, 2), Wp(Seb, 3, 3), Wp(Seb, 4, 4) };
+        var list = new List<Ping> { Wp(Seb, 1, 1), Wp(Seb, 2, 2), Wp(Seb, 3, 3) };
         route.SetVisible(list[1], false);
-        route.Advance(list, Seb, list[2].X, 0, 10);
-        // WP3 was never current, so it is not done; WP1 is current, WP2 hidden: next is WP3.
-        Assert.Equal(1u, route.Current(list, Seb).Id);
-        Assert.Equal(3u, route.Next(list, Seb).Id);
-        Assert.Equal(4u, route.NextOf(list, Seb).Id);
+        Assert.Equal(1u, route.Complete(list, Me).Id);
+        Assert.Equal(3u, route.Active(list, Me).Id);
     }
 }
 

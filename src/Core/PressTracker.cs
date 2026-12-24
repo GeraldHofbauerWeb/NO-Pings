@@ -13,6 +13,8 @@ namespace NOPings.Core
         PlaceWaypoint,
         /// <summary>Adds the pinged enemy units to the target list (phase 25).</summary>
         LockPings,
+        /// <summary>A ping on the ground under the cursor or in view, never on a unit (phase 26).</summary>
+        GroundPing,
     }
 
     public enum PressEvent
@@ -110,6 +112,12 @@ namespace NOPings.Core
         public PingAction? ShortAction { get; internal set; }
         public PingAction? HoldAction { get; internal set; }
         public ChordTracker Tracker { get; internal set; }
+
+        /// <summary>Where a press counts: <see cref="Binding.WorksIn"/>, and waypoints on the map only (phase 26, Seb).</summary>
+        public bool WorksIn(InputContext context) =>
+            Chord.WorksIn(context) && !(context == InputContext.Cockpit &&
+                                        (ShortAction ?? PingAction.PlaceWaypoint) == PingAction.PlaceWaypoint &&
+                                        (HoldAction ?? PingAction.PlaceWaypoint) == PingAction.PlaceWaypoint);
 
         public PingAction? ActionFor(PressEvent e) =>
             e == PressEvent.Short ? ShortAction : e == PressEvent.Hold ? HoldAction : null;

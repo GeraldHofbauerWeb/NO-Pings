@@ -48,3 +48,6 @@ The "Unping last" action has the game's press-and-hold: a hold clears all own pi
 
 ## 0.16.0 (phase 25)
 The direct action "Lock pings" (`NOPingsLockPings`, unbound) and the PNG tab's LOCK PINGS button call `TargetPings.LockAll` (`src/Game/TargetPings.cs`): the visible pinged enemy units join the target list, chosen and ordered by `Core.LockPings`. Gerry (2026-12-23): all visible pings, added to the current targets.
+
+## 0.17.0 (phase 26)
+`GroundPing`: the ground under the map cursor, or `CockpitPick.PickGround`, never a unit. Waypoints are placed on the map only: `BindingGroup.WorksIn` does not arm them in the cockpit, and the cockpit placement is gone. The click actions are plain `Mod+Mouse0` / `Mod+Mouse1` again.

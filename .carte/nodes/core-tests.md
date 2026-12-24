@@ -37,3 +37,6 @@ Run with `scripts/build.sh` (through lowcpu). They need no game files, so CI can
 
 ## 0.10.0
 587 tests: `LockTests.cs` (lock wins, the targetInfo label, the HUD size rules, the side-colour default, the row tint, the sharing line, two-line labels, the map pick rule).
+
+## 0.17.0 (phase 26)
+`Phase26Tests.cs`: one active waypoint, map-only waypoints, default keys, old click bindings; the lifetime tests became never-expire tests.

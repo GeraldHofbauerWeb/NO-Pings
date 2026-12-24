@@ -48,6 +48,13 @@ namespace NOPings.Core
             return DefaultKeysDecision.Add;
         }
 
+        /// <summary>
+        /// Phase 26 (Seb): whether an action gets its default key (P for Set ping, O for Set waypoint): by the modifier's
+        /// rules, so once and only while it has no binding, and only when nothing else is on that key.
+        /// </summary>
+        public static bool GivesKey(bool bound, bool appliedBefore, bool restore, bool keyTaken) =>
+            !keyTaken && Decide(true, bound, appliedBefore, restore) == DefaultKeysDecision.Add;
+
         /// <summary>Whether "Mod" is held: the action itself, or in the fallback the Alt keys as well.</summary>
         public static bool ModHeld(ModifierState state, bool altHeld, bool actionHeld)
         {

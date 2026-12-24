@@ -9,7 +9,7 @@ namespace NOPings.Core
     // laid out from the row's right edge inward; a PNG row has the sender in front of the group. Widths come from the
     // game (measured text); the rules are here.
 
-    /// <summary>The text of a PNG row: the main label and the info at its end ("You | 0:41 | Hc76 | 4.7nm", phase 20).</summary>
+    /// <summary>The text of a PNG row: the main label and the info at its end ("You | Hc76 | 4.7nm", phase 20).</summary>
     public static class PingRowText
     {
         /// <summary>
@@ -37,7 +37,7 @@ namespace NOPings.Core
         /// <summary>The TGT row's threshold for "?" (TargetListSelector_UnitItem.ShouldShowGrid: IsTargetPositionAccurate(unit, 100)).</summary>
         public const float RowAccuracyMetres = 100f;
 
-        /// <summary>The values joined as the row reads them, empty ones left out: "You | 0:41 | Hc76 | 4.7nm" (phase 20).</summary>
+        /// <summary>The values joined as the row reads them, empty ones left out: "You | Hc76 | 4.7nm" (phase 20).</summary>
         public static string Line(params string[] values) => string.Join(" | ", values.Where(v => !string.IsNullOrEmpty(v)));
     }
 
@@ -53,9 +53,6 @@ namespace NOPings.Core
 
         /// <summary>The range column's samples in the player's unit system, read with the game's own format.</summary>
         public static IEnumerable<string> Range(Func<double, string> format) => RangeMetres.Select(format);
-
-        /// <summary>The time column's: the longest player ping lifetime (5 min, rounded up: "5:00") and the minute below.</summary>
-        public static IEnumerable<string> Time() => new[] { PingList.Clock(PanelChoices.Lifetimes.Max()), PingList.Clock(PanelChoices.Lifetimes.Max() - 1) };
 
         /// <summary>
         /// The grid column's: GridLabels.GetGridPosition is a capital (the 10 km column, from "A"), a small letter (the

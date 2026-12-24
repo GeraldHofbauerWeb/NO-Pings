@@ -37,7 +37,7 @@ namespace NOPings.Core
         public double? Altitude { get; }
         /// <summary>A server ping's label (the commander's text); null for player pings.</summary>
         public string Label { get; }
-        /// <summary>A server ping's lifetime in seconds, 0 = until removed; player pings use the lifetime of their kind.</summary>
+        /// <summary>A server ping's lifetime in seconds, 0 = until removed; player pings have none (phase 26).</summary>
         public double Ttl { get; }
 
         public Ping(ulong sender, uint id, PingKind kind, double x, double z, uint unitId, double created,
@@ -73,40 +73,24 @@ namespace NOPings.Core
     }
 
     /// <summary>
-    /// How long pings live and how many one player may have: at most 5 per player. Since 0.6.0 one lifetime for ground
-    /// and target pings, 30 s by default (Seb, 2026-12-20, PanelChoices); clients set it from their config. The server
-    /// half uses these defaults for its copies and for the remaining time it reports to NO-Commander's web map, aligned
-    /// with the players' default (decision 63, Seb 2026-12-21; was 90 s and 300 s).
+    /// How many pings and waypoints one player may have. Phase 26 (Seb, 2026-12-24): player pings have no timer, they stay
+    /// until removed (or their unit is destroyed, the player leaves or changes side, the mission ends); the only limit is 10
+    /// per player, fixed, the 11th drops the oldest as the waypoints do. Only a server ping can carry a TTL.
     /// </summary>
     public sealed class PingLimits
     {
-        public const double DefaultGroundLifetime = PanelChoices.DefaultLifetime;
-        public const double DefaultTargetLifetime = PanelChoices.DefaultLifetime;
-        public const int DefaultMaxPerSender = 5;
+        public const int DefaultMaxPerSender = 10;
         /// <summary>Phase 18 (Seb): waypoints WP1 to WP10; the server half keeps a wider cap of its own.</summary>
         public const int DefaultMaxWaypoints = 10;
 
-        public double GroundLifetime { get; }
-        public double TargetLifetime { get; }
         public int MaxPerSender { get; }
         /// <summary>Waypoints per player; an 11th drops his oldest (the placing side frees its number first, WaypointNumbers).</summary>
         public int MaxWaypoints { get; }
 
-        /// <summary>Out-of-range config values are clamped: lifetimes to 5 s to 1 h, the cap to 1 to 20.</summary>
-        public PingLimits(double groundLifetime = DefaultGroundLifetime, double targetLifetime = DefaultTargetLifetime,
-            int maxPerSender = DefaultMaxPerSender, int maxWaypoints = DefaultMaxWaypoints)
+        public PingLimits(int maxPerSender = DefaultMaxPerSender, int maxWaypoints = DefaultMaxWaypoints)
         {
-            GroundLifetime = ClampLifetime(groundLifetime);
-            TargetLifetime = ClampLifetime(targetLifetime);
             MaxPerSender = Math.Max(1, Math.Min(20, maxPerSender));
             MaxWaypoints = Math.Max(1, Math.Min(50, maxWaypoints));
-        }
-
-        /// <summary>Waypoints never expire: they stay until deleted or the mission ends.</summary>
-        public double LifetimeOf(PingKind kind)
-        {
-            if (PingRules.IsWaypoint(kind)) return double.PositiveInfinity;
-            return kind == PingKind.Target ? TargetLifetime : GroundLifetime;
         }
 
         /// <summary>How many of this kind one sender may have: pings and waypoints have their own caps.</summary>
@@ -115,14 +99,7 @@ namespace NOPings.Core
         /// <summary>The server's pings for one team: many more than a player's, still bounded.</summary>
         public const int MaxServerPings = 200;
 
-        /// <summary>A ping's own lifetime: a server ping's TTL (0 = until removed), else the lifetime of its kind.</summary>
-        public double LifetimeOf(Ping ping)
-        {
-            if (ping.IsServer) return ping.Ttl > 0 ? ping.Ttl : double.PositiveInfinity;
-            return LifetimeOf(ping.Kind);
-        }
-
-        private static double ClampLifetime(double seconds) =>
-            double.IsNaN(seconds) ? 5 : Math.Max(5, Math.Min(3600, seconds));
+        /// <summary>A ping's lifetime: a server ping's TTL (0 = until removed); a player's ping or waypoint never expires.</summary>
+        public double LifetimeOf(Ping ping) => ping.IsServer && ping.Ttl > 0 ? ping.Ttl : double.PositiveInfinity;
     }
 }

@@ -108,7 +108,7 @@ namespace NOPings.Game
                 case FriendOutcome.SendAccept:
                     SteamTransport.SendTo(id, PingWire.FriendAnswer(PingService.Self, true));
                     Message(name + " is your wingman now.");
-                    Waypoints.SendOwnTo(id);
+                    PingService.SendOwnTo(id);
                     return true;
                 default:
                     Message(name + " is already your wingman (WP tab on the map's right panel).");
@@ -121,7 +121,7 @@ namespace NOPings.Game
             if (Book.Accept(id) != FriendOutcome.SendAccept) return;
             SteamTransport.SendTo(id, PingWire.FriendAnswer(PingService.Self, true));
             Message(GameContext.NameOf(id) + " is your wingman now.");
-            Waypoints.SendOwnTo(id);
+            PingService.SendOwnTo(id);
         }
 
         internal static void Decline(ulong id)
@@ -136,13 +136,13 @@ namespace NOPings.Game
             PingService.Book.Clear(id, PingCategory.Waypoint);
         }
 
-        /// <summary>The sharing switch: on sends him the own waypoints, off takes them back from him.</summary>
+        /// <summary>The sharing switch: on sends him the own pings and waypoints, off takes the waypoints back from him.</summary>
         internal static void SetSelected(ulong id, bool selected)
         {
             if (Book.Get(id) == null) return;
             Book.SetSelected(id, selected);
             if (!SteamTransport.IsModded(id)) return;
-            if (selected) Waypoints.SendOwnTo(id);
+            if (selected) PingService.SendOwnTo(id);
             else SteamTransport.SendTo(id, PingWire.ClearWaypoints(PingService.Self));
         }
 
@@ -175,7 +175,7 @@ namespace NOPings.Game
                     {
                         SteamTransport.SendTo(from, PingWire.FriendAnswer(PingService.Self, true));
                         Message(name + " is your wingman now.");
-                        Waypoints.SendOwnTo(from);
+                        PingService.SendOwnTo(from);
                     }
                     break;
                 case WireType.FriendAnswer:
@@ -183,7 +183,7 @@ namespace NOPings.Game
                     if (outcome == FriendOutcome.BecameFriends)
                     {
                         Message(name + " accepted: your wingman now.");
-                        Waypoints.SendOwnTo(from);
+                        PingService.SendOwnTo(from);
                     }
                     else if (outcome == FriendOutcome.Declined) Message(name + " declined to be your wingman.");
                     break;

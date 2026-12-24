@@ -152,8 +152,6 @@ public class CommanderLookTests
         PingRow row = rows.Single();
         Assert.Equal("CMD PRIO TGT", row.Sender);
         Assert.Equal("CMD PRIO TGT", row.KindLabel);
-        // TTL 0: kept until the commander removes it, the timer blank.
-        Assert.Equal("", row.RemainingLabel);
     }
 }
 

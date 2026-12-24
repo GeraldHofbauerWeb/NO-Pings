@@ -4,10 +4,9 @@ using System.Globalization;
 namespace NOPings.Core
 {
     /// <summary>
-    /// The fixed value sets of the panels' segmented rows (phase 7, Seb 2026-12-20), and how older config values move onto
-    /// them: one lifetime for ground pings and target designations together (15 s, 30 s, 1 min, 5 min; 30 s by default),
-    /// pings per player (1, 3, 5, 10; 5 by default) and the waypoint arrival radius (1, 3, 5, 8 nm; 3 nm by default since
-    /// 0.8.0, Seb 2026-12-21; 0.5 to 3 nm and 2 nm in 0.6-0.7).
+    /// The fixed value set of the WP tab's radius row (phase 7, Seb 2026-12-20), and how older config values move onto it:
+    /// the waypoint arrival radius (1, 3, 5, 8 nm; 3 nm by default since 0.8.0, Seb 2026-12-21; 0.5 to 3 nm and 2 nm in
+    /// 0.6-0.7). Ping lifetimes and pings per player had sets here until phase 26 removed both settings.
     /// A value that is not in its set snaps to the nearest one; a value that is still the old default (never changed by
     /// the player) gets the new default instead.
     /// </summary>
@@ -15,23 +14,12 @@ namespace NOPings.Core
     {
         public const double NauticalMile = 1852;
 
-        /// <summary>Ping lifetimes in seconds, for ground pings and target designations alike.</summary>
-        public static readonly double[] Lifetimes = { 15, 30, 60, 300 };
-        public static readonly string[] LifetimeLabels = { "15S", "30S", "1M", "5M" };
-        public const double DefaultLifetime = 30;
-
-        public static readonly double[] PingsPerPlayer = { 1, 3, 5, 10 };
-        public static readonly string[] PingsPerPlayerLabels = { "1", "3", "5", "10" };
-        public const int DefaultPingsPerPlayer = 5;
-
         /// <summary>Arrival radii in nautical miles; <see cref="ArrivalRadii"/> holds them in metres.</summary>
         public static readonly double[] ArrivalRadiiNm = { 1, 3, 5, 8 };
         public static readonly double[] ArrivalRadii = { 1 * NauticalMile, 3 * NauticalMile, 5 * NauticalMile, 8 * NauticalMile };
         public const double DefaultArrivalRadius = 3 * NauticalMile;
 
-        /// <summary>The defaults before 0.6.0 (PingLimits and RouteState of 0.5.x): a config still holding them was never changed.</summary>
-        public const double OldGroundLifetime = 90;
-        public const double OldTargetLifetime = 300;
+        /// <summary>The defaults before 0.6.0 (RouteState of 0.5.x): a config still holding them was never changed.</summary>
         public const double OldArrivalRadius = 1500;
         /// <summary>The default of 0.6.0 and 0.7.0 (2 nm); halfway between 1 and 3 nm, so it is taken as untouched.</summary>
         public const double OldArrivalRadius2 = 2 * NauticalMile;
@@ -54,19 +42,6 @@ namespace NOPings.Core
         public static bool Offered(double[] values, double value) => Math.Abs(Snap(values, value) - value) < 1e-6;
 
         /// <summary>
-        /// The one lifetime of 0.6.0 from the two of 0.5.x: both untouched gives the new default; otherwise the one the player
-        /// changed (the ground ping's first, it is the common one), snapped.
-        /// </summary>
-        public static double MigrateLifetime(double ground, double target)
-        {
-            bool groundChanged = Math.Abs(ground - OldGroundLifetime) > 1e-6;
-            bool targetChanged = Math.Abs(target - OldTargetLifetime) > 1e-6;
-            if (groundChanged) return Snap(Lifetimes, ground);
-            if (targetChanged) return Snap(Lifetimes, target);
-            return DefaultLifetime;
-        }
-
-        /// <summary>
         /// The arrival radius from an older config: an old default (1.5 km before 0.6.0, 2 nm in 0.6-0.7) gives the new
         /// default, any other value snaps to the nearest offered one.
         /// </summary>
@@ -80,9 +55,6 @@ namespace NOPings.Core
                 if (Math.Abs(ArrivalRadii[i] - metres) < 1) return i;
             return -1;
         }
-
-        /// <summary>Pings per player from an older config: snapped onto 1, 3, 5, 10.</summary>
-        public static int MigratePingsPerPlayer(int count) => (int)Snap(PingsPerPlayer, count);
 
         /// <summary>"1NM" … "8NM"; under metric units the same radii in km, one decimal ("1.9KM" … "14.8KM").</summary>
         public static string ArrivalRadiusLabel(int index, bool imperial)

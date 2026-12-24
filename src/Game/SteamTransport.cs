@@ -25,7 +25,7 @@ namespace NOPings.Game
         private const int MaxMessagesPerFrame = 64;
 
         private static readonly PeerRoster roster = new PeerRoster();
-        private static readonly RateLimiter limiter = new RateLimiter(capacity: 40, perSecond: 5);
+        private static readonly RateLimiter limiter = new RateLimiter(capacity: 80, perSecond: 5);
         private static readonly IntPtr[] inbox = new IntPtr[16];
         private static readonly List<ulong> scratch = new List<ulong>();
         private static readonly List<ulong> left = new List<ulong>();

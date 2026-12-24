@@ -105,10 +105,10 @@ public class RouteByPlacementTests
         var r = new RouteState();
         List<Ping> all = Wrapped();
         Assert.Equal(2, r.Current(all, Me).Number);
-        // From WP10 NEXT goes to the new WP1, not back to the start.
+        // From WP10 DONE goes to the new WP1, not back to the start.
         r.MakeCurrent(all.First(p => p.Number == 10));
-        Assert.Equal(1, r.NextOf(all, Me).Number);
-        Assert.Equal(1, r.Next(all, Me).Number);
+        Assert.Equal(10, r.Complete(all, Me).Number);
+        Assert.Equal(1, r.Active(all, Me).Number);
     }
 
     [Fact]

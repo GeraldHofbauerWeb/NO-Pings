@@ -66,3 +66,6 @@ Rows like the TGT rows: the label right behind the icon, sender | timer | grid |
 
 ## 0.15.0 (phase 24)
 Phase 24: commander rows: icon and code in lemon, sender "CMD ...", timer blank.
+
+## 0.17.0 (phase 26)
+Lifetime and Per player are gone from the top box, the time column from the rows: sender | grid | range.

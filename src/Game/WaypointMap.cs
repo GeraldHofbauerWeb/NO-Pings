@@ -82,12 +82,7 @@ namespace NOPings.Game
                 root.transform.SetAsLastSibling();
             }
 
-            var currents = new HashSet<(ulong, uint)>();
-            foreach (ulong owner in Waypoints.Owners(listed))
-            {
-                Ping c = Waypoints.CurrentOf(owner, listed);
-                if (c != null) currents.Add((c.Sender, c.Id));
-            }
+            Ping active = Waypoints.Active(listed);
             var previous = new Dictionary<ulong, Vector3>();
             // Phase 18: the route lines follow placement (the numbers 1 to 10 wrap), as RouteState.Ordered.
             foreach (Ping p in listed.OrderBy(p => p.Sender).ThenBy(p => p.Kind).ThenBy(p => p.Created).ThenBy(p => p.Id))
@@ -111,7 +106,7 @@ namespace NOPings.Game
                 // Seb (2026-12-20): the lines can be switched off on the WP tab; the markers stay.
                 bool line = hasPrevious && Plugin.RouteLines.Value;
                 if (m.Line != null && m.Line.activeSelf != line) m.Line.SetActive(line);
-                Style(m, p, currents.Contains((p.Sender, p.Id)), Waypoints.Route.IsDone(p), maximized, at);
+                Style(m, p, active != null && active.Sender == p.Sender && active.Id == p.Id, Waypoints.Route.IsDone(p), maximized, at);
             }
         }
 

@@ -81,7 +81,7 @@ namespace NOPings.Game
         private static bool SkipClick(MapIcon.ClickSource source)
         {
             bool skip = PingInput.OwnsAction("Select") ||
-                        (source == MapIcon.ClickSource.Mouse && (PingInput.OwnsMouse(0) || PingInput.OwnsAction(ClickActions.MapPing)));
+                        (source == MapIcon.ClickSource.Mouse && PingInput.OwnsMouse(0));
             if (skip) Plugin.Debug("game's map click skipped (" + source + ", NO-Pings owns it)");
             return skip;
         }
@@ -105,7 +105,7 @@ namespace NOPings.Game
             bool down = Input.GetMouseButtonDown(button);
             if (!down || button != 1) return down;
             bool mod = (PingInput.HeldModifiers() & Modifiers.Mod) != 0;
-            if (!mod && !PingInput.OwnsMouse(1) && !PingInput.OwnsAction(ClickActions.Waypoint)) return true;
+            if (!mod && !PingInput.OwnsMouse(1)) return true;
             Plugin.Debug("game's map right click skipped (NO-Pings: Ping modifier held)");
             return false;
         }

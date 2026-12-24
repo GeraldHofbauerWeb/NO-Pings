@@ -23,6 +23,8 @@ namespace NOPings.Core
         private readonly HashSet<(ulong, uint)> hidden = new HashSet<(ulong, uint)>();
         /// <summary>Each owner's current waypoint: its id and its place in the route (phase 18: placement, not the number).</summary>
         private readonly Dictionary<ulong, (uint id, double created)> current = new Dictionary<ulong, (uint, double)>();
+        /// <summary>Whose route the player is on (phase 26); 0 before there is one.</summary>
+        private ulong activeOwner;
         private readonly Dictionary<(ulong, uint), double> radii = new Dictionary<(ulong, uint), double>();
 
         public bool IsDone(Ping p) => done.Contains((p.Sender, p.Id));
@@ -66,55 +68,60 @@ namespace NOPings.Core
             return first;
         }
 
-        /// <summary>Makes a waypoint current (a click in the list); a done one opens again.</summary>
+        /// <summary>
+        /// The one active waypoint across all routes (phase 26, Seb 2026-12-24): the current one of the route the player is on.
+        /// A click on a row picks the route (<see cref="MakeCurrent"/>); when that route has no open waypoint left, the own
+        /// route takes over, then a wingman's. A new waypoint does not change it. Null when nothing is open.
+        /// </summary>
+        public Ping Active(IEnumerable<Ping> waypoints, ulong self)
+        {
+            List<Ping> all = waypoints as List<Ping> ?? waypoints.ToList();
+            IEnumerable<ulong> others = all.Where(p => p.Kind == PingKind.Waypoint).Select(p => p.Sender).Distinct().OrderBy(o => o);
+            foreach (ulong owner in new[] { activeOwner, self }.Concat(others).Where(o => o != 0).Distinct())
+            {
+                Ping c = Current(all, owner);
+                if (c == null) continue;
+                activeOwner = owner;
+                return c;
+            }
+            activeOwner = 0;
+            return null;
+        }
+
+        /// <summary>Makes a waypoint the active one (a click in the list); a done one opens again.</summary>
         public void MakeCurrent(Ping p)
         {
             done.Remove((p.Sender, p.Id));
             hidden.Remove((p.Sender, p.Id));
             current[p.Sender] = (p.Id, p.Created);
+            activeOwner = p.Sender;
         }
 
         /// <summary>
-        /// Completes the owner's current waypoint when the aircraft is within its arrival radius horizontally (its own
+        /// Completes the active waypoint when the aircraft is within its arrival radius horizontally (its own
         /// radius, else <paramref name="fallbackRadius"/>); the next open one becomes current. Returns the completed
         /// waypoint, or null.
         /// </summary>
-        public Ping Advance(IEnumerable<Ping> waypoints, ulong owner, double x, double z, double fallbackRadius)
+        public Ping Advance(IEnumerable<Ping> waypoints, ulong self, double x, double z, double fallbackRadius)
         {
             List<Ping> all = waypoints as List<Ping> ?? waypoints.ToList();
-            Ping now = Current(all, owner);
+            Ping now = Active(all, self);
             if (now == null || Distance.Metres(x, z, now.X, now.Z) > RadiusOf(now, fallbackRadius)) return null;
-            done.Add((now.Sender, now.Id));
-            Current(all, owner);
-            return now;
+            return Complete(all, self);
         }
 
         /// <summary>
-        /// The waypoint NEXT would make current (0.8.0, Seb 2026-12-21): the first open one after the owner's current one
-        /// in route order; null without a current one or when it is the last open one.
+        /// DONE (phase 26): the active waypoint is done and the next open one in line becomes active, also from the last one.
+        /// Returns the completed waypoint, or null when there was none.
         /// </summary>
-        public Ping NextOf(IEnumerable<Ping> waypoints, ulong owner)
+        public Ping Complete(IEnumerable<Ping> waypoints, ulong self)
         {
             List<Ping> all = waypoints as List<Ping> ?? waypoints.ToList();
-            Ping now = Current(all, owner);
+            Ping now = Active(all, self);
             if (now == null) return null;
-            return Ordered(all, owner).FirstOrDefault(p => After(p, (now.Id, now.Created)) && Open(p));
-        }
-
-        /// <summary>
-        /// NEXT: the owner's current waypoint is done and the next open one in order becomes current (local route state,
-        /// so it works on a wingman's route as this client sees it). Returns the new current one, or null when there is no
-        /// next (nothing changes then).
-        /// </summary>
-        public Ping Next(IEnumerable<Ping> waypoints, ulong owner)
-        {
-            List<Ping> all = waypoints as List<Ping> ?? waypoints.ToList();
-            Ping now = Current(all, owner);
-            Ping next = NextOf(all, owner);
-            if (now == null || next == null) return null;
             done.Add((now.Sender, now.Id));
-            current[owner] = (next.Id, next.Created);
-            return next;
+            Active(all, self);
+            return now;
         }
 
         /// <summary>
@@ -160,6 +167,7 @@ namespace NOPings.Core
             done.Clear();
             hidden.Clear();
             current.Clear();
+            activeOwner = 0;
             radii.Clear();
         }
 
@@ -356,22 +364,6 @@ namespace NOPings.Core
             (Mix(hostile.r), Mix(hostile.g), Mix(hostile.b));
 
         private static double Mix(double c) => c * (1 - OutdatedMix) + LightGrey * OutdatedMix;
-    }
-
-    /// <summary>The names of the mod's click actions in the game's controls settings, which act on the map only.</summary>
-    public static class ClickActions
-    {
-        /// <summary>"Map ping (click)": with the Ping modifier, pings on the map (default left mouse button).</summary>
-        public const string MapPing = "NOPingsMapClick";
-        /// <summary>"Place waypoint (click)": with the Ping modifier, places a waypoint on the map (default right mouse button).</summary>
-        public const string Waypoint = "NOPingsWaypointClick";
-
-        public static bool IsMapOnly(string actionName) =>
-            string.Equals(actionName, MapPing, StringComparison.OrdinalIgnoreCase) || string.Equals(actionName, Waypoint, StringComparison.OrdinalIgnoreCase);
-
-        /// <summary>The mouse button an action stands in for when the actions are not in the game's controls (fallback).</summary>
-        public static int FallbackMouseButton(string actionName) =>
-            string.Equals(actionName, MapPing, StringComparison.OrdinalIgnoreCase) ? 0 : string.Equals(actionName, Waypoint, StringComparison.OrdinalIgnoreCase) ? 1 : -1;
     }
 }
 

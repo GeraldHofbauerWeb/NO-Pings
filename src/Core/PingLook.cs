@@ -2,7 +2,7 @@ using System;
 
 namespace NOPings.Core
 {
-    /// <summary>How a ping looks over its life: a short pulse when it appears, then a slow fade.</summary>
+    /// <summary>How a ping looks over its life: a short pulse when it appears; one with a TTL (only the commander's, phase 26) fades slowly.</summary>
     public static class PingLook
     {
         /// <summary>Alpha at the end of the lifetime, before the last fade-out.</summary>

@@ -1,7 +1,7 @@
 ---
 kind: class
 title: PanelChoices
-summary: Phase 7 value sets of the segmented rows (lifetime, pings per player, arrival radius), snapping and the 0.6.0 config migration.
+summary: The arrival radii of the WP tab's segmented row, snapping and the migration of older values.
 anchors:
   - path: src/Core/PanelChoices.cs
     symbol: PanelChoices
@@ -25,3 +25,6 @@ author: claude
 
 ## 0.8.0
 Arrival radii 1, 3, 5, 8 nm (1852, 5556, 9260, 14816 m), default 3 nm; `MigrateArrivalRadius` gives the old defaults (1.5 km, 2 nm) the new default and snaps the rest (ConfigVersion 6).
+
+## 0.17.0 (phase 26)
+Only the arrival radii are left; the lifetime and pings-per-player sets and their migrations are gone.

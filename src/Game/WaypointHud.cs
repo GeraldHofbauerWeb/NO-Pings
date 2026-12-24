@@ -44,19 +44,15 @@ namespace NOPings.Game
         /// <summary>Whether the game's objective overlay took the waypoints in the last moment.</summary>
         internal static bool VanillaActive => Time.unscaledTime - lastVanilla < 1f;
 
-        /// <summary>What the HUD shows: each route's current waypoint (the wingmen's follow markers are retired in 0.7.0).</summary>
+        /// <summary>What the HUD shows: the one active waypoint, phase 26 (the wingmen's follow markers are retired in 0.7.0).</summary>
         internal static List<Ping> Targets()
         {
             if (targetsFrame == Time.frameCount) return targets;
             targetsFrame = Time.frameCount;
             targets.Clear();
             if (!GameContext.InMatch) return targets;
-            List<Ping> drawn = Waypoints.Drawn();
-            foreach (ulong owner in Waypoints.Owners(drawn))
-            {
-                Ping c = Waypoints.CurrentOf(owner, drawn);
-                if (c != null) targets.Add(c);
-            }
+            Ping active = Waypoints.Active(Waypoints.Listed());
+            if (active != null) targets.Add(active);
             return targets;
         }
 

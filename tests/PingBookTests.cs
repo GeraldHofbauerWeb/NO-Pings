@@ -9,27 +9,15 @@ public class PingBookTests
     private static Ping Ground(ulong sender, uint id, double created = 0) => new Ping(sender, id, PingKind.Ground, 100, 200, 0, created);
     private static Ping Target(ulong sender, uint id, double created = 0) => new Ping(sender, id, PingKind.Target, 100, 200, 42, created);
 
-    /// <summary>Different lifetimes per kind, for the per-kind tests (the defaults are one 30 s since 0.6.0).</summary>
-    private static readonly PingLimits PerKind = new PingLimits(90, 300);
-
     [Fact]
-    public void Defaults_AreTheAssumedOnes()
+    public void TheLimit_IsTenPings_AndTenWaypoints()
     {
-        // One lifetime for both kinds since 0.6.0, 30 s (Seb, 2026-12-20; the server aligned in 0.6.1, decision 63).
+        // Phase 26 (Seb, 2026-12-24): fixed, not a setting; no lifetime.
         var limits = new PingLimits();
-        Assert.Equal(30, limits.GroundLifetime);
-        Assert.Equal(30, limits.TargetLifetime);
-        Assert.Equal(5, limits.MaxPerSender);
-    }
-
-    [Fact]
-    public void Limits_AreClamped()
-    {
-        var limits = new PingLimits(0, 99999, 0);
-        Assert.Equal(5, limits.GroundLifetime);
-        Assert.Equal(3600, limits.TargetLifetime);
-        Assert.Equal(1, limits.MaxPerSender);
-        Assert.Equal(20, new PingLimits(maxPerSender: 100).MaxPerSender);
+        Assert.Equal(10, limits.MaxPerSender);
+        Assert.Equal(10, limits.MaxWaypoints);
+        Assert.Equal(1, new PingLimits(0).MaxPerSender);
+        Assert.Equal(20, new PingLimits(100).MaxPerSender);
     }
 
     [Fact]
@@ -45,13 +33,28 @@ public class PingBookTests
     }
 
     [Fact]
-    public void TheSixthPing_DropsTheOldest()
+    public void TheEleventhPing_DropsTheOldest_WhateverTheKind()
     {
         var book = new PingBook();
-        for (uint i = 1; i <= 5; i++) book.Add(Ground(Gerry, i, i), 10);
-        book.Add(Ground(Gerry, 6, 6), 10, out Ping dropped);
+        for (uint i = 1; i <= 10; i++)
+        {
+            book.Add(i % 2 == 0 ? Ground(Gerry, i, i) : new Ping(Gerry, i, PingKind.Target, 0, 0, 100 + i, i), 20, out Ping none);
+            Assert.Null(none);
+        }
+        book.Add(Ground(Gerry, 11, 11), 20, out Ping dropped);
         Assert.Equal(1u, dropped.Id);
-        Assert.Equal(new uint[] { 2, 3, 4, 5, 6 }, book.Of(Gerry).Select(p => p.Id));
+        Assert.Equal(10, book.Of(Gerry).Count);
+    }
+
+    [Fact]
+    public void ARefreshedPing_IsTheLastToMakeRoom()
+    {
+        var book = new PingBook();
+        for (uint i = 1; i <= 10; i++) book.Add(new Ping(Gerry, i, PingKind.Target, 0, 0, 100 + i, i), 20);
+        book.Add(new Ping(Gerry, 1, PingKind.Target, 5, 5, 101, 15), 20);
+        book.Add(Ground(Gerry, 11, 16), 20, out Ping dropped);
+        Assert.Equal(2u, dropped.Id);
+        Assert.NotNull(book.Get(Gerry, 1));
     }
 
     [Fact]
@@ -101,24 +104,14 @@ public class PingBookTests
     public void NoSender_IsRejected() => Assert.Equal(AddResult.Rejected, new PingBook().Add(Ground(0, 1), 0));
 
     [Fact]
-    public void AnOldPing_ArrivesExpired()
+    public void PlayerPings_NeverExpire_EvenWhenTheyArriveOld()
     {
-        var book = new PingBook(PerKind);
-        Assert.Equal(AddResult.Expired, book.Add(Ground(Gerry, 1, created: 0), 90));
-        Assert.Equal(AddResult.Added, book.Add(Target(Gerry, 2, created: 0), 90));
-    }
-
-    [Fact]
-    public void Sweep_RemovesByLifetimePerKind()
-    {
-        var book = new PingBook(PerKind);
-        book.Add(Ground(Gerry, 1, 0), 0);
-        book.Add(Target(Gerry, 2, 0), 0);
-        Assert.Empty(book.Sweep(89.9));
-        Assert.Equal(new uint[] { 1 }, book.Sweep(90).Select(p => p.Id));
-        Assert.Single(book.Of(Gerry));
-        Assert.Equal(new uint[] { 2 }, book.Sweep(300).Select(p => p.Id));
-        Assert.Equal(0, book.Count);
+        var book = new PingBook();
+        Assert.Equal(AddResult.Added, book.Add(Ground(Gerry, 1, 0), 36000));
+        Assert.Equal(AddResult.Added, book.Add(Target(Gerry, 2, 0), 36000));
+        Assert.Empty(book.Sweep(1e9));
+        Assert.Equal(2, book.Snapshot(1e9).Count);
+        Assert.Equal(1, PingLook.Alpha(1e6, book.Limits.LifetimeOf(book.Get(Gerry, 1))), 6);
     }
 
     [Fact]
@@ -150,12 +143,15 @@ public class PingBookTests
     [Fact]
     public void Snapshot_IsOldestFirstAndSkipsExpired()
     {
-        var book = new PingBook(PerKind);
+        var book = new PingBook();
         book.Add(Ground(Seb, 1, 5), 5);
         book.Add(Target(Gerry, 1, 1), 5);
         book.Add(Ground(Gerry, 2, 0), 5);
         Assert.Equal(new double[] { 0, 1, 5 }, book.Snapshot(5).Select(p => p.Created));
-        Assert.Equal(new double[] { 1, 5 }, book.Snapshot(91).Select(p => p.Created));
+        // Only a commander ping with a TTL expires (phase 26).
+        book.Add(new Ping(PingRules.ServerSender, 9, PingKind.Ground, 0, 0, 0, 6, PingSource.MissionTarget, ttl: 60), 6);
+        Assert.Equal(new double[] { 0, 1, 5, 6 }, book.Snapshot(65).Select(p => p.Created));
+        Assert.Equal(new double[] { 0, 1, 5 }, book.Snapshot(91).Select(p => p.Created));
     }
 
     [Fact]

@@ -72,6 +72,28 @@ namespace NOPings.Game
                 return hover;
             }
 
+            return GroundInView(cam, designator, out ground, ref how) ? HoverTarget.Ground : HoverTarget.Nothing;
+        }
+
+        /// <summary>Phase 26: the ground the pick would mark without looking for units; false without any in range.</summary>
+        internal static bool PickGround(out GlobalPosition ground, out string how)
+        {
+            ground = default;
+            CombatHUD hud = CombatHUD.i;
+            Camera cam = CameraStateManager.i != null ? CameraStateManager.i.mainCamera : Camera.main;
+            if (hud == null || cam == null)
+            {
+                how = "no HUD or camera";
+                return false;
+            }
+            Vector3 designator = DesignatorPoint(hud, out bool centre);
+            how = centre ? "screen centre" : "designator";
+            return GroundInView(cam, designator, out ground, ref how);
+        }
+
+        private static bool GroundInView(Camera cam, Vector3 designator, out GlobalPosition ground, ref string how)
+        {
+            ground = default;
             Ray ray = cam.ScreenPointToRay(designator);
             double? hit = Physics.Raycast(ray, out RaycastHit terrain, (float)CockpitPickRules.MaxGroundRange, PhysicsLayers.StaticsMask)
                 ? terrain.distance
@@ -79,12 +101,12 @@ namespace NOPings.Game
             double? distance = CockpitPickRules.GroundDistance(hit, ray.origin.y, ray.direction.y, Datum.LocalSeaY);
             if (!distance.HasValue)
             {
-                how += ", no unit and no ground within " + CockpitPickRules.MaxGroundRange / 1000 + " km";
-                return HoverTarget.Nothing;
+                how += ", no ground within " + CockpitPickRules.MaxGroundRange / 1000 + " km";
+                return false;
             }
             ground = ray.GetPoint((float)distance.Value).ToGlobalPosition();
             how += ", ground in view at " + (distance.Value / 1000).ToString("0.0") + " km" + (hit.HasValue && Math.Abs(hit.Value - distance.Value) < 0.5 ? "" : " (sea)");
-            return HoverTarget.Ground;
+            return true;
         }
 
         private static Vector3 DesignatorPoint(CombatHUD hud, out bool centre)

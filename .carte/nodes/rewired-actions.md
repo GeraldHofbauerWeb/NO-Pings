@@ -27,3 +27,6 @@ Gerry (2026-12-20): the keys belong in the game's controls settings, with the de
 **0.3.0:** two click actions, "Map ping (click)" (4101) and "Place waypoint (click)" (4102). Their left and right mouse buttons are added at run time to the player's mouse map of the menu's map category (`Controls.DefaultClicksApplied`, again after "Restore defaults" for the mouse); Rewired keeps the game's own actions on the same buttons. When that fails the click state is Fallback and the bindings are rebuilt with the mouse buttons. Saves of keyboard and mouse maps queue up.
 
 **0.3.7:** a direct "Place waypoint" action (4103, unbound, no modifier; Seb).
+
+## 0.17.0 (phase 26)
+Seven rows: Ping modifier, Set ping, Remove ping, Set ground ping (4105), Lock all pings, Set waypoint, Clear all pings. `EnsureActionKeys` gives P to Set ping and O to Set waypoint once, only while the action is unbound and the key is free (`Controls.DefaultActionKeysApplied`). The click actions 4101 and 4102 are `Retired`: known to Rewired so saved maps load, not assignable (hidden in the menu), their bindings deleted by `DropRetired`.

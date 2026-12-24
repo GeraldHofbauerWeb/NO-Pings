@@ -33,3 +33,6 @@ Waypoints never expire and are cleared with the mission; Unping last and Clear m
 
 ## 0.14.0 (phase 18)
 `PlaceAt` numbers by `WaypointNumbers` (remembers the last placed number, reset with the route); with all 10 taken the oldest is removed first (`PingService.RemoveOwn`, sent everywhere).
+
+## 0.17.0 (phase 26)
+`Active`, `MakeActive`, `Done` replace the current per owner, SET CURRENT and NEXT. An edit to the last placed waypoint also sets the values for new ones.

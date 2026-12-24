@@ -69,61 +69,13 @@ public class ModBindingTests
     }
 }
 
-public class LifetimeTests
-{
-    private const ulong Gerry = 1, Seb = 2;
-
-    [Fact]
-    public void OneLifetimePerKind_AppliesToOwnAndOtherPings()
-    {
-        var book = new PingBook(new PingLimits(groundLifetime: 60));
-        book.Add(new Ping(Gerry, 1, PingKind.Ground, 0, 0, 0, 0), 0);
-        book.Add(new Ping(Seb, 1, PingKind.Ground, 0, 0, 0, 0), 0);
-        Assert.Equal(book.ExpiresAt(book.Of(Gerry)[0]), book.ExpiresAt(book.Of(Seb)[0]));
-    }
-
-    [Fact]
-    public void AChangedLifetime_AppliesToExistingPings()
-    {
-        var book = new PingBook(new PingLimits(groundLifetime: 90));
-        book.Add(new Ping(Gerry, 1, PingKind.Ground, 0, 0, 0, 0), 0);
-        Assert.Empty(book.Sweep(60));
-        book.ApplyLimits(new PingLimits(groundLifetime: 45));
-        Assert.Single(book.Sweep(60));
-    }
-
-    [Fact]
-    public void ALongerLifetime_KeepsPingsLonger()
-    {
-        var book = new PingBook(new PingLimits(targetLifetime: 60));
-        book.Add(new Ping(Gerry, 1, PingKind.Target, 0, 0, 9, 0), 0);
-        book.ApplyLimits(new PingLimits(targetLifetime: 600));
-        Assert.Empty(book.Sweep(300));
-        Assert.Equal(600, book.ExpiresAt(book.Of(Gerry)[0]));
-    }
-
-    [Fact]
-    public void ALowerCap_DropsTheOldestAtOnce()
-    {
-        var book = new PingBook();
-        for (uint i = 1; i <= 5; i++) book.Add(new Ping(Gerry, i, PingKind.Ground, 0, 0, 0, i), 10);
-        book.Add(new Ping(Seb, 1, PingKind.Ground, 0, 0, 0, 1), 10);
-        int revision = book.Revision;
-        List<Ping> dropped = book.ApplyLimits(new PingLimits(maxPerSender: 2));
-        Assert.Equal(new uint[] { 1, 2, 3 }, dropped.Select(p => p.Id));
-        Assert.Equal(new uint[] { 4, 5 }, book.Of(Gerry).Select(p => p.Id));
-        Assert.Single(book.Of(Seb));
-        Assert.NotEqual(revision, book.Revision);
-    }
-}
-
 public class PingListTests
 {
     private const ulong Gerry = 1, Seb = 2;
 
     private static PingBook Book()
     {
-        var book = new PingBook(new PingLimits(groundLifetime: 90, targetLifetime: 300));
+        var book = new PingBook();
         book.Add(new Ping(Gerry, 1, PingKind.Ground, 3000, 4000, 0, 0), 0);
         book.Add(new Ping(Seb, 7, PingKind.Target, 0, 1852, 42, 10), 10);
         return book;
@@ -138,11 +90,9 @@ public class PingListTests
         Assert.Equal("Seb", rows[0].Sender);
         Assert.False(rows[0].Own);
         Assert.Equal("1.9 km / 1.0 nm", rows[0].DistanceLabel);
-        Assert.Equal("4:40", rows[0].RemainingLabel);
         Assert.Equal("You", rows[1].Sender);
         Assert.True(rows[1].Own);
         Assert.Equal("5.0 km / 2.7 nm", rows[1].DistanceLabel);
-        Assert.Equal("1:00", rows[1].RemainingLabel);
     }
 
     [Fact]
@@ -159,18 +109,6 @@ public class PingListTests
     [Fact]
     public void HiddenPings_AreLeftOut() =>
         Assert.Single(PingList.Rows(Book(), 30, Gerry, p => (p.X, p.Z), id => "Seb", null, p => p.Sender == Gerry));
-
-    [Fact]
-    public void ExpiredPings_AreNotListed() =>
-        Assert.Single(PingList.Rows(Book(), 95, Gerry, p => (p.X, p.Z), id => "Seb", null));
-
-    [Theory]
-    [InlineData(0, "0:00")]
-    [InlineData(0.2, "0:01")]
-    [InlineData(59.5, "1:00")]
-    [InlineData(61, "1:01")]
-    [InlineData(600, "10:00")]
-    public void Clock_IsMinutesAndSeconds(double seconds, string expected) => Assert.Equal(expected, PingList.Clock(seconds));
 }
 
 public class PanelChoicesTests
@@ -178,9 +116,6 @@ public class PanelChoicesTests
     [Fact]
     public void TheValueSets_AreSebs()
     {
-        Assert.Equal(new double[] { 15, 30, 60, 300 }, PanelChoices.Lifetimes);
-        Assert.Equal(new[] { "15S", "30S", "1M", "5M" }, PanelChoices.LifetimeLabels);
-        Assert.Equal(new double[] { 1, 3, 5, 10 }, PanelChoices.PingsPerPlayer);
         Assert.Equal(new double[] { 1, 3, 5, 8 }, PanelChoices.ArrivalRadiiNm);
         Assert.Equal(new[] { 1852.0, 5556.0, 9260.0, 14816.0 }, PanelChoices.ArrivalRadii);
     }
@@ -188,42 +123,20 @@ public class PanelChoicesTests
     [Fact]
     public void TheDefaults_AreInTheirSets()
     {
-        Assert.Equal(30, PanelChoices.DefaultLifetime);
-        Assert.Equal(5, PanelChoices.DefaultPingsPerPlayer);
         Assert.Equal(5556, PanelChoices.DefaultArrivalRadius, 6);
-        Assert.True(PanelChoices.Offered(PanelChoices.Lifetimes, PanelChoices.DefaultLifetime));
-        Assert.True(PanelChoices.Offered(PanelChoices.PingsPerPlayer, PanelChoices.DefaultPingsPerPlayer));
         Assert.True(PanelChoices.Offered(PanelChoices.ArrivalRadii, PanelChoices.DefaultArrivalRadius));
     }
 
     [Theory]
-    [InlineData(5, 15)]
-    [InlineData(15, 15)]
-    [InlineData(22, 15)]
-    [InlineData(22.5, 15)]
-    [InlineData(23, 30)]
-    [InlineData(45, 30)]
-    [InlineData(90, 60)]
-    [InlineData(180, 60)]
-    [InlineData(181, 300)]
-    [InlineData(600, 300)]
-    [InlineData(3600, 300)]
+    [InlineData(1, 1852)]
+    [InlineData(3704, 1852)]
+    [InlineData(3705, 5556)]
+    [InlineData(99999, 14816)]
     public void Snap_TakesTheNearestAndTheSmallerOnATie(double value, double expected) =>
-        Assert.Equal(expected, PanelChoices.Snap(PanelChoices.Lifetimes, value));
+        Assert.Equal(expected, PanelChoices.Snap(PanelChoices.ArrivalRadii, value));
 
     [Fact]
-    public void NearestIndex_CopesWithNaN() => Assert.Equal(0, PanelChoices.NearestIndex(PanelChoices.Lifetimes, double.NaN));
-
-    [Theory]
-    [InlineData(90, 300, 30)]
-    [InlineData(45, 300, 30)]
-    [InlineData(120, 300, 60)]
-    [InlineData(600, 300, 300)]
-    [InlineData(90, 60, 60)]
-    [InlineData(90, 600, 300)]
-    [InlineData(20, 600, 15)]
-    public void MigrateLifetime_KeepsWhatThePlayerChanged(double ground, double target, double expected) =>
-        Assert.Equal(expected, PanelChoices.MigrateLifetime(ground, target));
+    public void NearestIndex_CopesWithNaN() => Assert.Equal(0, PanelChoices.NearestIndex(PanelChoices.ArrivalRadii, double.NaN));
 
     [Theory]
     [InlineData(1500, 5556)]
@@ -240,15 +153,6 @@ public class PanelChoicesTests
     [InlineData(20000, 14816)]
     public void MigrateArrivalRadius_SnapsAndTheOldDefaultGetsTheNew(double metres, double expected) =>
         Assert.Equal(expected, PanelChoices.MigrateArrivalRadius(metres), 6);
-
-    [Theory]
-    [InlineData(1, 1)]
-    [InlineData(2, 1)]
-    [InlineData(4, 3)]
-    [InlineData(5, 5)]
-    [InlineData(8, 10)]
-    [InlineData(20, 10)]
-    public void MigratePingsPerPlayer_Snaps(int count, int expected) => Assert.Equal(expected, PanelChoices.MigratePingsPerPlayer(count));
 
     [Theory]
     [InlineData(0, true, "1NM")]

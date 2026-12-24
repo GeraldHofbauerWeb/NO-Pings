@@ -117,8 +117,7 @@ public class ServerWireTests
         Assert.Empty(book.Sweep(1e7));
         book.Add(new Ping(PingRules.ServerSender, 50, PingKind.Ground, 0, 0, 0, 0, PingSource.MissionTarget, ttl: 30), 0);
         Assert.Single(book.Sweep(31));
-        // A lower player cap leaves the server's markers alone.
-        book.ApplyLimits(new PingLimits(maxPerSender: 1));
+        // The player cap of 2 leaves the server's markers alone.
         Assert.Equal(10, book.Of(PingRules.ServerSender).Count);
     }
 }
@@ -330,11 +329,17 @@ public class ServerCopiesTests
     }
 
     [Fact]
-    public void ExpiredCopies_AreSwept()
+    public void Copies_Stay_UntilTheirUnitIsGone()
     {
+        // Phase 26: no timer; the clients drop a ping on a destroyed unit without a message, so the server does it itself.
         var c = new ServerCopies();
-        c.Apply(Gerry, Blue, "Gerry", M(PingLine(Gerry, 1)), 0);
-        Assert.Single(c.Sweep(PingLimits.DefaultGroundLifetime + 1));
+        c.Apply(Gerry, Blue, "Gerry", M(PingWire.Encode(new Ping(Gerry, 1, PingKind.Ground, 0, 0, 0, 0), 0)), 0);
+        c.Apply(Gerry, Blue, "Gerry", M(PingWire.Encode(new Ping(Gerry, 2, PingKind.Target, 0, 0, 77, 0), 0)), 0);
+        c.Apply(Gerry, Blue, "Gerry", M(PingWire.Encode(new Ping(Gerry, 3, PingKind.Target, 0, 0, 78, 0), 0)), 0);
+        Assert.Empty(c.Sweep(100000));
+        Assert.Equal(3, c.RelayFor(Blue, Seb, 100000).Count);
+        Assert.Equal(2u, Assert.Single(c.DropTargets(u => u == 77, 100000)).Id);
+        Assert.Equal(new uint[] { 1, 3 }, c.PingsOf(Blue, 100000).Select(p => p.Id).OrderBy(i => i));
     }
 
     [Fact]
@@ -490,7 +495,8 @@ public class ServerViewTests
         Assert.Equal("target", v.Kind);
         Assert.Equal(99u, v.UnitId);
         Assert.Equal(30, v.AgeSeconds, 6);
-        Assert.Equal(PingLimits.DefaultTargetLifetime - 30, v.RemainingSeconds, 6);
+        // -1: until removed, as the API says for a server ping without a TTL (phase 26).
+        Assert.Equal(-1, v.RemainingSeconds);
         Assert.Equal(PlayerColours.Palette[PlayerColours.DefaultIndex(Gerry)], v.Colour);
         Assert.Equal(Gerry, v.SenderSteamId);
     }

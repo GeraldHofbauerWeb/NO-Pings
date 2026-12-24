@@ -66,13 +66,12 @@ namespace NOPings.Core
 
         public int MouseButton => Kind == TriggerKind.Mouse ? int.Parse(Trigger.Substring(5)) : -1;
 
-        /// <summary>The same binding on a mouse button: the config fallback of a click action that is not in the game's
-        /// controls (Mod+NOPingsMapClick becomes Mod+Mouse0).</summary>
-        public Binding OnMouse(int button)
-        {
-            if (button < 0 || button > 6) throw new ArgumentOutOfRangeException(nameof(button));
-            return new Binding(Modifiers, TriggerKind.Mouse, "Mouse" + button, Hold);
-        }
+        /// <summary>
+        /// A config text of 0.3 to 0.16 without the click actions ("Map ping (click)", "Place waypoint (click)"), which left the
+        /// controls menu in phase 26: their mouse buttons, left and right, are fixed now.
+        /// </summary>
+        public static string WithoutClickActions(string text) =>
+            text?.Replace("NOPingsMapClick", "Mouse0").Replace("NOPingsWaypointClick", "Mouse1");
 
         /// <summary>
         /// Parses "Alt+Select". <paramref name="isKeyName"/> tells keyboard keys apart from game actions (in the
@@ -145,7 +144,6 @@ namespace NOPings.Core
         {
             if (context == InputContext.None) return false;
             if (context == InputContext.Map) return true;
-            if (Kind == TriggerKind.GameAction && ClickActions.IsMapOnly(Trigger)) return false;
             return !(Kind == TriggerKind.Mouse && (MouseButton == 0 || MouseButton == 1));
         }
 

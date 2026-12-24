@@ -2048,6 +2048,10 @@ timer without telling anyone, so everyone and the server need 0.17.0.
   stay visible. The button is red while there is either.
 - **Hints** in the empty PNG and WP lists name the player's real keys (`RewiredActions.KeyOf`, `ControlHints`): the first
   binding, keyboard before mouse before stick, or that there is none. Bindings typed into the config file are not named.
+- **WP:** CLEAR WAYPOINTS, SHOW ROUTE LINES and DONE in one row, equal widths, the TGT buttons' height and text size; the "Map"
+  row is gone.
+- **PNG:** CLEAR PINGS and LOCK PINGS take the TGT buttons' text settings too (fixed size, no margin). The frames had their
+  60x40 already; the text shrank to fit (panel dump of 0.16.0).
 
 ## Phases
 

@@ -62,3 +62,4 @@ One marked row, the active waypoint: a row click makes it active and centres the
 
 ## 0.17.1 (phase 27)
 The empty list's hint comes from `ControlHints.Waypoints` with the player's real keys.
+One row of three equal buttons: CLEAR WAYPOINTS, SHOW ROUTE LINES, DONE (`GameLook.EqualButton`); the "Map" row is gone.

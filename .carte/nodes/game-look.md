@@ -58,3 +58,6 @@ Read from the theme when painted: on `AllClear`, off `colorIsOff` (#808080), red
 
 ## 0.14.2-0.14.4
 `ScreenScale(t)`: a text's scale on screen; `DrawnTgtRowSizes` reports drawn sizes times it (0.14.2, the coordinator).
+
+## 0.17.1 (phase 27)
+`TgtButtonText` gives a button the TGT clear button's text settings (fixed size as drawn, no shrinking): used by `ClearStyle` (PNG) and `EqualButton` (WP).

@@ -565,7 +565,12 @@ namespace NOPings.Game
         {
             ButtonTemplate t = Safe(FindClearTemplate, "clear buttons");
             LookButton b;
-            if (t != null) b = FromTemplate(parent, text, height, onClick, t, "clear buttons", true);
+            if (t != null)
+            {
+                b = FromTemplate(parent, text, height, onClick, t, "clear buttons", true);
+                // Phase 27 (Seb: exactly like RESET FILTER and CLEAR TARGETS): the frame had their size, the text shrank to fit.
+                TgtButtonText(b, t);
+            }
             else
             {
                 Logged("clear buttons", "the TGT tab's clear button was not found, outlined buttons in red");
@@ -577,9 +582,32 @@ namespace NOPings.Game
                 le.minWidth = le.preferredWidth = size.Value.x;
                 le.flexibleWidth = 0;
                 le.minHeight = le.preferredHeight = size.Value.y;
-                b.Label.textWrappingMode = TextWrappingModes.Normal;
+                if (!b.Game) b.Label.textWrappingMode = TextWrappingModes.Normal;
             }
             return b;
+        }
+
+        /// <summary>
+        /// Equal buttons side by side (phase 27, the WP tab): the outlined button's frame, which is made for any width, a share
+        /// of the row each, with the TGT clear button's text.
+        /// </summary>
+        internal static LookButton EqualButton(Transform parent, string text, float height, Action onClick)
+        {
+            LookButton b = Button(parent, text, height, onClick);
+            TgtButtonText(b, Safe(FindClearTemplate, "clear buttons"));
+            return b;
+        }
+
+        /// <summary>The TGT clear button's text settings: its fixed size as drawn (no shrinking), over the whole button, not cut.</summary>
+        private static void TgtButtonText(LookButton b, ButtonTemplate t)
+        {
+            if (!b.Game || t == null) return;
+            float scale = b.Label.transform.localScale.y;
+            b.Label.enableAutoSizing = false;
+            b.Label.fontSize = scale > 0.01f ? t.Label.fontSize * t.Label.transform.localScale.y / scale : t.Label.fontSize;
+            b.Label.textWrappingMode = t.Label.textWrappingMode;
+            b.Label.overflowMode = t.Label.overflowMode;
+            if (b.Label.transform != b.Go.transform) StretchLike(b.Label.rectTransform, (RectTransform)b.Go.transform, 0);
         }
 
         private static LookButton FromTemplate(Transform parent, string text, float height, Action onClick, ButtonTemplate t, string element, bool keepWrap)

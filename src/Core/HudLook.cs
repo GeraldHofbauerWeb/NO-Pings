@@ -108,6 +108,8 @@ namespace NOPings.Core
     public static class PanelLabels
     {
         public const string PingEntireTeam = "PING ENTIRE TEAM", PingSounds = "PING SOUNDS", LockPings = "LOCK PINGS";
+        /// <summary>The WP tab's switch, on two lines like its neighbours CLEAR WAYPOINTS and DONE (phase 27).</summary>
+        public const string ShowRouteLines = "SHOW\nROUTE LINES";
         public const string HighlightOutdated = "HIGHLIGHT OUTDATED CONTACTS", WingmanNamesOnHud = "WINGMAN NAMES ON HUD";
     }
 

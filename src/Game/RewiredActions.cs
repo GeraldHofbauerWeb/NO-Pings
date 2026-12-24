@@ -17,7 +17,7 @@ namespace NOPings.Game
     //   unpings the last or clears all; with the left mouse button on the map it pings. Rewired's mouse maps carry no
     //   modifier keys, so "Alt + mouse 5" cannot be one Rewired binding; a modifier action plus the game's own action is.
     // - "Set ping" (P) and "Set waypoint" (O, on the map only), "Remove ping" (held: all of them), "Set ground ping",
-    //   "Lock all pings", "Clear all pings": keys of their own, the latter four unbound by default (phase 26).
+    //   "Lock all pings": keys of their own, the latter three unbound by default (phase 26).
     // How (0.35 IL): MainMenuResourceLoader.CreateRewiredInstance reads the Rewired prefab's InputManager userData and
     // only then instantiates it, which is when Rewired initialises; BepInEx has loaded the mod long before (Player.log:
     // chainloader done, then "Rewired Windows input source"). A prefix adds the category and the actions to that
@@ -37,7 +37,6 @@ namespace NOPings.Game
         internal const string Modifier = "NOPingsModifier";
         internal const string Ping = "NOPingsPing";
         internal const string UnpingLast = "NOPingsUnpingLast";
-        internal const string ClearAll = "NOPingsClearAll";
         /// <summary>Seb (2026-12-20): a waypoint without a modifier, for HOTAS and extra mouse buttons; unbound.</summary>
         internal const string PlaceWaypoint = "NOPingsWaypoint";
         /// <summary>Gerry (2026-12-23): the pinged units become targets (phase 25); unbound.</summary>
@@ -47,7 +46,7 @@ namespace NOPings.Game
         private const string CategoryName = "NOPings";
         private const int CategoryId = 4096;
 
-        // Phase 26 (Seb, 2026-12-24): these seven rows, in this order; short labels, the menu wraps long ones.
+        // Phase 26 (Seb, 2026-12-24): these six rows, in this order; short labels, the menu wraps long ones.
         private static readonly (int id, string name, string label)[] Shown =
         {
             (4097, Modifier, "Ping modifier"),
@@ -56,17 +55,18 @@ namespace NOPings.Game
             (4105, GroundPing, "Set ground ping"),
             (4104, LockPings, "Lock all pings"),
             (4103, PlaceWaypoint, "Set waypoint"),
-            (4100, ClearAll, "Clear all pings"),
         };
 
         /// <summary>
-        /// "Map ping (click)" and "Place waypoint (click)" of 0.3 to 0.16: still known to Rewired, so saved controls that name
+        /// "Map ping (click)", "Place waypoint (click)" and "Clear all pings" (Seb: the button and holding Remove ping do it)
+        /// of the versions to 0.16: still known to Rewired, so saved controls that name
         /// them load cleanly, but not assignable, which keeps them out of the menu; their bindings are deleted at the start.
         /// </summary>
         private static readonly (int id, string name, string label)[] Retired =
         {
             (4101, "NOPingsMapClick", "Map ping (click)"),
             (4102, "NOPingsWaypointClick", "Place waypoint (click)"),
+            (4100, "NOPingsClearAll", "Clear all pings"),
         };
 
         /// <summary>The keys the actions get by default (Seb, phase 26); everything else is unbound.</summary>
@@ -266,7 +266,7 @@ namespace NOPings.Game
             }
         }
 
-        /// <summary>Deletes the saved bindings of the retired click actions.</summary>
+        /// <summary>Deletes the saved bindings of the retired actions.</summary>
         private static void DropRetired()
         {
             try
@@ -280,12 +280,12 @@ namespace NOPings.Game
                         if (map.ContainsAction(id)) changed |= map.DeleteElementMapsWithAction(id);
                     if (!changed) continue;
                     pendingSaves.Add((player.id, map, Time.frameCount));
-                    Plugin.Log.LogInfo("Controls: old click bindings removed from the " + map.controllerType + " map.");
+                    Plugin.Log.LogInfo("Controls: bindings of removed actions deleted from the " + map.controllerType + " map.");
                 }
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("Controls: could not remove the old click bindings: " + e.Message);
+                Plugin.Log.LogWarning("Controls: could not delete the bindings of removed actions: " + e.Message);
             }
         }
 

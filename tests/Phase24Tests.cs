@@ -4,26 +4,6 @@ using NOPings.Core;
 using Xunit;
 
 // Phase 24 (Seb, 2026-12-22): commander markers for mission targets only, on top, one per unit, in a look of their own.
-public class CommanderSourceTests
-{
-    [Fact]
-    public void ObjectivesAndRequests_AreNeverShown()
-    {
-        var d = new DisplaySettings { MissionTargets = true, AcceptedRequests = true, Objectives = true };
-        Assert.True(d.Shows(PingSource.MissionTarget, own: false));
-        Assert.False(d.Shows(PingSource.AcceptedRequest, own: false));
-        Assert.False(d.Shows(PingSource.Objective, own: false));
-        Assert.True(DisplaySettings.ShownOnClients(PingSource.Player));
-        Assert.True(DisplaySettings.ShownOnClients(PingSource.MissionTarget));
-        Assert.False(DisplaySettings.ShownOnClients(PingSource.Objective));
-        Assert.False(DisplaySettings.ShownOnClients(PingSource.AcceptedRequest));
-    }
-
-    [Fact]
-    public void TheCommanderSwitch_StillHidesItsTargets() =>
-        Assert.False(new DisplaySettings { MissionTargets = false }.Shows(PingSource.MissionTarget, own: false));
-}
-
 public class CommanderPriorityTests
 {
     private static readonly List<(double x, double y)> NoLocks = new List<(double x, double y)>();

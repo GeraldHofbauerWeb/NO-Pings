@@ -22,10 +22,6 @@ namespace NOPings
         internal static ConfigEntry<string> PingBinding;
         internal static ConfigEntry<string> UnpingLastBinding;
         internal static ConfigEntry<string> ClearAllBinding;
-        internal static ConfigEntry<bool> ShowPlayerPings;
-        internal static ConfigEntry<bool> ShowMissionTargets;
-        internal static ConfigEntry<bool> ShowAcceptedRequests;
-        internal static ConfigEntry<bool> ShowObjectives;
         internal static ConfigEntry<bool> PingSounds;
         internal static ConfigEntry<bool> InGameControls;
         internal static ConfigEntry<bool> DefaultKeysApplied;
@@ -53,8 +49,8 @@ namespace NOPings
         internal static ConfigEntry<bool> PanelDump;
 
         /// <summary>
-        /// Older config files: an untouched old arrival radius gets the new default (0.6.0, 0.8.0) and the settings phase 26
-        /// removed go (0.17.0). At every start a radius outside its set (the file allows any) snaps to the nearest offered one.
+        /// Older config files: an untouched old arrival radius gets the new default (0.6.0, 0.8.0) and the settings phases
+        /// 26 and 27 removed go (0.17.0, 0.17.1). At every start a radius outside its set (the file allows any) snaps to the nearest offered one.
         /// </summary>
         private void MigrateChoices()
         {
@@ -69,6 +65,12 @@ namespace NOPings
                 ConfigVersion.Value = 7;
                 Log.LogInfo("Config 0.17.0: pings stay until removed, at most 10 per player; the lifetime and per-player settings are gone.");
             }
+            if (ConfigVersion.Value < 8)
+            {
+                // 0.17.1 (phase 27): every ping shows; a switch somebody had off must not keep hiding them.
+                foreach (string key in new[] { "PlayerPings", "MissionTargets", "AcceptedRequests", "Objectives" }) Forget("Display", key, true);
+                ConfigVersion.Value = 8;
+            }
             ArrivalRadius.Value = (float)Core.PanelChoices.Snap(Core.PanelChoices.ArrivalRadii, ArrivalRadius.Value);
         }
 
@@ -80,7 +82,6 @@ namespace NOPings
             Log = Logger;
             Headless = Application.isBatchMode;
             BindConfig();
-            Game.PingService.ApplyConfig();
             if (!Headless)
             {
                 Game.Wingmen.Load();
@@ -140,10 +141,6 @@ namespace NOPings
                 }
             }
 
-            ShowPlayerPings = Config.Bind("Display", "PlayerPings", true, "Show other players' pings (your own always show).");
-            ShowMissionTargets = Config.Bind("Display", "MissionTargets", true, "Show the commander's mission targets (CMD PRIO TGT, RECON; a server with NO-Pings).");
-            ShowAcceptedRequests = Config.Bind("Display", "AcceptedRequests", true, "Unused since 0.15.0: accepted-request markers are not shown.");
-            ShowObjectives = Config.Bind("Display", "Objectives", true, "Unused since 0.15.0: objective markers are not shown.");
             StaleContacts = Config.Bind("Display", "StaleContacts", true,
                 "Mark outdated enemies: an enemy contact on the map whose known position the game no longer calls accurate (not seen " +
                 "for 4 s and more than 20 m from where it was seen, the game's own test for outdated HUD targets) turns a light " +
@@ -215,16 +212,8 @@ namespace NOPings
                     Game.PingsTab.Refresh();
                     Game.WingTab.Refresh();
                 };
-            EventHandler apply = (_, __) =>
-            {
-                Game.PingService.ApplyConfig();
-                Game.PingsTab.Refresh();
-                Game.WingTab.Refresh();
-            };
             // Pings stay now, so whoever joins the receivers gets the ones already placed (phase 26).
             ShareWithTeam.SettingChanged += (_, __) => { if (ShareWithTeam.Value) Game.PingService.SendOwnToTeam(); };
-            foreach (ConfigEntry<bool> d in new[] { ShowPlayerPings, ShowMissionTargets, ShowAcceptedRequests, ShowObjectives })
-                d.SettingChanged += apply;
             StaleContacts.SettingChanged += (_, __) => Game.StaleColours.RepaintAll();
         }
 

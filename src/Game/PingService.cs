@@ -12,7 +12,6 @@ namespace NOPings.Game
     internal static class PingService
     {
         internal static readonly PingBook Book = new PingBook();
-        internal static readonly DisplaySettings Display = new DisplaySettings();
         /// <summary>Pings unticked in the PNG list (phase 11): not drawn here, still listed.</summary>
         internal static readonly PingVisibility Hidden = new PingVisibility();
         private static int hiddenPrunedRevision = -1;
@@ -26,14 +25,6 @@ namespace NOPings.Game
         internal static double Now => Time.realtimeSinceStartupAsDouble;
 
         internal static ulong Self => GameContext.LocalSteamId;
-
-        internal static void ApplyConfig()
-        {
-            Display.PlayerPings = Plugin.ShowPlayerPings.Value;
-            Display.MissionTargets = Plugin.ShowMissionTargets.Value;
-            Display.AcceptedRequests = Plugin.ShowAcceptedRequests.Value;
-            Display.Objectives = Plugin.ShowObjectives.Value;
-        }
 
         /// <summary>Once per frame: notices a mission or side change and sweeps expired pings.</summary>
         internal static void Tick()
@@ -169,6 +160,18 @@ namespace NOPings.Game
             return n;
         }
 
+        /// <summary>
+        /// CLEAR PINGS, holding Remove ping, the modifier with the held unlock key (phase 27, Seb): the own pings go for
+        /// everyone, the other players' are hidden on this client until their row is ticked. Returns how many of both.
+        /// </summary>
+        internal static int ClearAll()
+        {
+            int own = ClearOwn();
+            int hidden = Hidden.HideOthers(Book.Snapshot(Now, PingCategory.Ping), Self);
+            Plugin.Debug("clear pings: " + own + " own removed, " + hidden + " of others hidden");
+            return own + hidden;
+        }
+
         /// <summary>The own active pings, encoded for a teammate who just turned out to be modded (if he gets pings).</summary>
         internal static List<string> OwnPingsFor(ulong teammate)
         {
@@ -263,7 +266,7 @@ namespace NOPings.Game
 
         internal static bool IsOwn(Ping ping) => ping.Sender == Self;
 
-        internal static bool Shows(Ping ping) => Display.Shows(ping.Source, IsOwn(ping));
+        internal static bool Shows(Ping ping) => DisplaySettings.ShownOnClients(ping.Source);
 
         /// <summary>What the map and the HUD draw: what the display switches show, without the pings unticked in the list.</summary>
         internal static bool Drawn(Ping ping) => Shows(ping) && !Hidden.IsHidden(ping);

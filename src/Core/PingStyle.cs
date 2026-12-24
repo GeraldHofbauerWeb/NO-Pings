@@ -149,6 +149,21 @@ namespace NOPings.Core
             if (p != null && hidden.Remove((p.Sender, p.Id))) Revision++;
         }
 
+        /// <summary>
+        /// What CLEAR PINGS hides besides removing the own pings (phase 27, Seb 2026-12-24): the other players' pings still
+        /// shown here. Not the commander's markers, and not waypoints.
+        /// </summary>
+        public List<Ping> OthersShown(IEnumerable<Ping> pings, ulong self) =>
+            pings.Where(p => p.Category == PingCategory.Ping && p.Source == PingSource.Player && !p.IsServer && p.Sender != self && !IsHidden(p)).ToList();
+
+        /// <summary>Hides those, as unticking each row does; returns how many.</summary>
+        public int HideOthers(IEnumerable<Ping> pings, ulong self)
+        {
+            List<Ping> others = OthersShown(pings, self);
+            foreach (Ping p in others) Hide(p);
+            return others.Count;
+        }
+
         /// <summary>Forgets pings that are gone (expired, removed).</summary>
         public void Prune(IEnumerable<Ping> alive)
         {

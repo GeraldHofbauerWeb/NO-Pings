@@ -35,3 +35,6 @@ author: claude
 
 ## 0.15.0 (phase 24)
 Phase 24: the commander colour lives in `PingColours.CommanderDefault`.
+
+## 0.17.1 (phase 27)
+`PingVisibility.OthersShown` / `HideOthers`: what CLEAR PINGS hides, player pings of others only.

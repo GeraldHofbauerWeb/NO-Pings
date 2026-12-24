@@ -59,3 +59,6 @@ WP1 right behind the icon (0.14.3, the coordinator).
 
 ## 0.17.0 (phase 26)
 One marked row, the active waypoint: a row click makes it active and centres the map. SET CURRENT, NEXT and the separate selection are gone; DONE completes the active one. HEIGHT and REACHED WITHIN change the active waypoint; a new one copies the last placed (Seb's option B, a try).
+
+## 0.17.1 (phase 27)
+The empty list's hint comes from `ControlHints.Waypoints` with the player's real keys.

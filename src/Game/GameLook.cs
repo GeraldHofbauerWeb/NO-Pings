@@ -974,7 +974,8 @@ namespace NOPings.Game
             rt.anchorMin = new Vector2(0, 1);
             rt.anchorMax = new Vector2(1, 1);
             rt.pivot = new Vector2(0.5f, 1);
-            rt.offsetMin = new Vector2(12, -44);
+            // Room for three lines: the hints of phase 27 name the player's keys.
+            rt.offsetMin = new Vector2(12, -64);
             rt.offsetMax = new Vector2(-12, -10);
             return note;
         }

@@ -309,6 +309,25 @@ namespace NOPings.Game
             return player != null && player.controllers.maps.GetAllMaps().Any(m => m != null && m.ContainsAction(ModifierId));
         }
 
+        /// <summary>The Ping modifier's key for the hints; in the fallback the Alt keys stand in for it (ModifierDefaults.ModHeld).</summary>
+        internal static string ModifierName() =>
+            KeyOf(Modifier) ?? (!Available || State == Core.ModifierState.Fallback ? "Alt" : null);
+
+        /// <summary>
+        /// The name of the first key, mouse button or stick button bound to an action, as the controls menu shows it (the
+        /// game reads its vote keys the same way, VoteKickUI.SetupInputs); null without one.
+        /// </summary>
+        internal static string KeyOf(string actionName)
+        {
+            if (!ReInput.isReady) return null;
+            Rewired.Player player = GameManager.playerInput ?? ReInput.players.GetPlayer(0);
+            if (player == null) return null;
+            foreach (ControllerType type in new[] { ControllerType.Keyboard, ControllerType.Mouse, ControllerType.Joystick, ControllerType.Custom })
+                foreach (ActionElementMap m in player.controllers.maps.ElementMapsWithAction(type, actionName, false))
+                    if (m != null && !string.IsNullOrWhiteSpace(m.elementIdentifierName)) return m.elementIdentifierName;
+            return null;
+        }
+
         private static void Inject(GameObject prefab)
         {
             if (prefab == null) throw new InvalidOperationException("no Rewired prefab");

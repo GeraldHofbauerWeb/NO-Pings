@@ -158,7 +158,7 @@ namespace NOPings.Game
 
             routeList = GameLook.List(root.transform, "Waypoint list", MinRows, rowHeight, 4, fill: true);
             revealed = default;
-            routeEmpty = GameLook.ListNote(routeList, "No waypoints. Hold the Ping modifier and right-click the map.");
+            routeEmpty = GameLook.ListNote(routeList, "");
         }
 
         private static WaypointRowUi WaypointRowFor(Transform parent, int index)
@@ -290,6 +290,7 @@ namespace NOPings.Game
             }
             RowLine.Columns("WP", lines, ColumnSamples.Height(imperial), ColumnSamples.RangeOrDone(TabUi.DistanceText));
             routeEmpty.gameObject.SetActive(rows.Count == 0);
+            if (rows.Count == 0) routeEmpty.text = ControlHints.Waypoints(RewiredActions.KeyOf(RewiredActions.PlaceWaypoint), RewiredActions.ModifierName());
             RefreshButtons();
             routeList.Fit(rows.Count);
             // A new current waypoint (reached, clicked, placed) scrolls into view; otherwise the list stays where it was.

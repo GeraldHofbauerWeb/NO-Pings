@@ -174,31 +174,12 @@ public class PingBookTests
 public class DisplaySettingsTests
 {
     [Fact]
-    public void ThePlayersAndTheCommandersTargets_AreOnByDefault()
+    public void PlayersAndMissionTargets_AlwaysShow_TheRestNever()
     {
-        var s = new DisplaySettings();
-        foreach (PingSource source in new[] { PingSource.Player, PingSource.MissionTarget })
-            Assert.True(s.Shows(source, own: false));
-        // Phase 24: requests and objectives are never shown.
-        foreach (PingSource source in new[] { PingSource.AcceptedRequest, PingSource.Objective })
-            Assert.False(s.Shows(source, own: false));
-    }
-
-    [Fact]
-    public void PlayerPingsOff_HidesTeammatesButNotOwn()
-    {
-        var s = new DisplaySettings { PlayerPings = false };
-        Assert.False(s.Shows(PingSource.Player, own: false));
-        Assert.True(s.Shows(PingSource.Player, own: true));
-    }
-
-    [Fact]
-    public void ServerTypes_FollowTheirSwitch()
-    {
-        var s = new DisplaySettings { MissionTargets = false, Objectives = false };
-        Assert.False(s.Shows(PingSource.MissionTarget, own: false));
-        Assert.False(s.Shows(PingSource.AcceptedRequest, own: false));
-        Assert.False(s.Shows(PingSource.Objective, own: false));
-        Assert.True(new DisplaySettings().Shows(PingSource.MissionTarget, own: false));
+        // Phase 27: no switches any more.
+        Assert.True(DisplaySettings.ShownOnClients(PingSource.Player));
+        Assert.True(DisplaySettings.ShownOnClients(PingSource.MissionTarget));
+        Assert.False(DisplaySettings.ShownOnClients(PingSource.AcceptedRequest));
+        Assert.False(DisplaySettings.ShownOnClients(PingSource.Objective));
     }
 }

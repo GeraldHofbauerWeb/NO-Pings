@@ -51,3 +51,6 @@ Phase 24: `PlaceOwn` adds no player ping on a commander target.
 
 ## 0.17.0 (phase 26)
 `DropDestroyed` every half second takes out pings on destroyed units, drawn or not. `SendOwnTo` gives a new or newly selected wingman the pings already placed as well as the waypoints; `SendOwnToTeam` does so when team sharing goes on.
+
+## 0.17.1 (phase 27)
+`ClearAll`: the own pings removed for everyone, the other players' hidden here (`PingVisibility.HideOthers`). `ApplyConfig` and the display switches are gone.

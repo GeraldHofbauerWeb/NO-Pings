@@ -38,3 +38,6 @@ Top box: HIGHLIGHT OUTDATED CONTACTS and WINGMAN NAMES ON HUD, full width, no ca
 
 ## 0.15.0 (phase 24)
 Phase 24: the Show row PLAYER / COMMANDER; the request and objective switches and the server note are gone.
+
+## 0.17.1 (phase 27)
+The Show switches are gone; two grey lines say where the keys and the colours are set (`ControlHints.KeysAt`, `ColoursAt`).

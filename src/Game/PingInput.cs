@@ -174,7 +174,7 @@ namespace NOPings.Game
                     if (PingService.UnpingLast()) Sounds.Play(PingSound.UnpingLast);
                     break;
                 case PingAction.ClearAll:
-                    if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
+                    if (PingService.ClearAll() > 0) Sounds.Play(PingSound.ClearAll);
                     break;
                 case PingAction.LockPings:
                     if (TargetPings.LockAll() > 0) Sounds.PlayLock();

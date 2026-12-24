@@ -12,7 +12,7 @@ namespace NOPings.Game
     // The "WP" tab on the map's right side panel, button 4 (phase 10, Seb 2026-12-21), built like the target tab next to
     // it (a copy of MFD_SelectOptions' frame, see MfdTabs; the game's own pieces, GameLook). The route only; the wingmen
     // are on WING since 0.8.0. Laid out like the TGT tab (Seb, 2026-12-21): under the title one green box with everything
-    // that acts (the values caption, the HEIGHT and REACHED WITHIN rows, CLEAR, DONE, ROUTE LINES), then the list box.
+    // that acts (the values caption, the HEIGHT and REACHED WITHIN rows, CLEAR, SHOW ROUTE LINES, DONE in one row), then the list box.
     // Phase 26 (Seb, 2026-12-24): one marked row, the active waypoint; selected and active are the same thing.
     //  - HEIGHT (GRD | 10k ... 50k ft, or 3k ... 15k m) and REACHED WITHIN (1, 3, 5, 8 nm) change the active waypoint (a
     //    wingman's shows read only). A new waypoint copies the last placed one; without an active one they set that value.
@@ -144,15 +144,18 @@ namespace NOPings.Game
                 () => edit.HeightIndex, ChooseHeight, refreshers, Changed, editable: () => edit.Editable);
             GameLook.Choice(box.transform, "Reached within", PanelChoices.ArrivalRadii.Length, i => PanelChoices.ArrivalRadiusLabel(i, TabUi.Imperial),
                 () => edit.RadiusIndex, ChooseRadius, refreshers, Changed, editable: () => edit.Editable);
-            // Seb (2026-12-20): the lines between waypoints can be switched off; the markers stay. Phase 17: right under
-            // "Reached within".
-            GameLook.Switches(box.transform, "Map", new[] { ("ROUTE LINES", Plugin.RouteLines) }, refreshers, Changed);
             float buttonHeight = m != null && m.ClearSize.y > 10 ? m.ClearSize.y : 34;
             GameObject buttons = GameLook.HRow(box.transform, "Buttons", buttonHeight);
-            // CLEAR in the TGT clear button's place and size, two lines (0.10.0), then DONE (phase 26).
-            clearButton = GameLook.ClearStyle(buttons.transform, PingRows.TwoLines("CLEAR WAYPOINTS"), buttonHeight, ClearClicked,
-                m != null ? m.ClearSize : (Vector2?)null);
-            doneButton = GameLook.Button(buttons.transform, "DONE", buttonHeight, DoneClicked);
+            // Phase 27 (Seb, 2026-12-24): three equal buttons, as high as the TGT tab's and with their text size.
+            clearButton = GameLook.EqualButton(buttons.transform, PingRows.TwoLines("CLEAR WAYPOINTS"), buttonHeight, ClearClicked);
+            // The lines between waypoints can be switched off, the markers stay (Seb, 2026-12-20).
+            GameLook.LookButton linesButton = GameLook.EqualButton(buttons.transform, PanelLabels.ShowRouteLines, buttonHeight, () =>
+            {
+                Plugin.RouteLines.Value = !Plugin.RouteLines.Value;
+                Changed();
+            });
+            refreshers.Add(() => linesButton.Set(Plugin.RouteLines.Value));
+            doneButton = GameLook.EqualButton(buttons.transform, "DONE", buttonHeight, DoneClicked);
             // Phase 17 (Seb): the grey hint is gone; the box hugs its controls.
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
 

@@ -16,7 +16,8 @@ namespace NOPings.Game
     // - "Ping modifier" (default Left Alt and Right Alt): held with the game's own Select or Cancel it pings,
     //   unpings the last or clears all; with the left mouse button on the map it pings. Rewired's mouse maps carry no
     //   modifier keys, so "Alt + mouse 5" cannot be one Rewired binding; a modifier action plus the game's own action is.
-    // - "Ping", "Unping last", "Clear all pings": unbound by default, for players who want a key of their own.
+    // - "Set ping" (P) and "Set waypoint" (O, on the map only), "Remove ping" (held: all of them), "Set ground ping",
+    //   "Lock all pings", "Clear all pings": keys of their own, the latter four unbound by default (phase 26).
     // How (0.35 IL): MainMenuResourceLoader.CreateRewiredInstance reads the Rewired prefab's InputManager userData and
     // only then instantiates it, which is when Rewired initialises; BepInEx has loaded the mod long before (Player.log:
     // chainloader done, then "Rewired Windows input source"). A prefix adds the category and the actions to that
@@ -41,28 +42,38 @@ namespace NOPings.Game
         internal const string PlaceWaypoint = "NOPingsWaypoint";
         /// <summary>Gerry (2026-12-23): the pinged units become targets (phase 25); unbound.</summary>
         internal const string LockPings = "NOPingsLockPings";
+        /// <summary>Seb (2026-12-24): pings the ground, never a unit (phase 26); unbound.</summary>
+        internal const string GroundPing = "NOPingsGroundPing";
         private const string CategoryName = "NOPings";
         private const int CategoryId = 4096;
 
-        private static readonly (int id, string name, string label)[] Definitions =
+        // Phase 26 (Seb, 2026-12-24): these seven rows, in this order; short labels, the menu wraps long ones.
+        private static readonly (int id, string name, string label)[] Shown =
         {
-            // Short, the menu wraps long labels; the PNG tab's settings page says how it combines.
             (4097, Modifier, "Ping modifier"),
-            (4098, Ping, "Ping"),
-            (4099, UnpingLast, "Unping last"),
+            (4098, Ping, "Set ping"),
+            (4099, UnpingLast, "Remove ping"),
+            (4105, GroundPing, "Set ground ping"),
+            (4104, LockPings, "Lock all pings"),
+            (4103, PlaceWaypoint, "Set waypoint"),
             (4100, ClearAll, "Clear all pings"),
-            // Gerry (2026-12-20): every click action rebindable. They act only with the Ping modifier held and on the map.
-            (4101, Core.ClickActions.MapPing, "Map ping (click)"),
-            (4102, Core.ClickActions.Waypoint, "Place waypoint (click)"),
-            (4103, PlaceWaypoint, "Place waypoint"),
-            (4104, LockPings, "Lock pings"),
         };
 
-        /// <summary>The mouse buttons the click actions get by default, by Rewired's element names (phase 0 dump).</summary>
-        private static readonly (int id, string element)[] ClickDefaults =
+        /// <summary>
+        /// "Map ping (click)" and "Place waypoint (click)" of 0.3 to 0.16: still known to Rewired, so saved controls that name
+        /// them load cleanly, but not assignable, which keeps them out of the menu; their bindings are deleted at the start.
+        /// </summary>
+        private static readonly (int id, string name, string label)[] Retired =
         {
-            (4101, "Left Mouse Button"),
-            (4102, "Right Mouse Button"),
+            (4101, "NOPingsMapClick", "Map ping (click)"),
+            (4102, "NOPingsWaypointClick", "Place waypoint (click)"),
+        };
+
+        /// <summary>The keys the actions get by default (Seb, phase 26); everything else is unbound.</summary>
+        private static readonly (int id, KeyCode key, string label)[] ActionKeys =
+        {
+            (4098, KeyCode.P, "Set ping"),
+            (4103, KeyCode.O, "Set waypoint"),
         };
 
         /// <summary>The prefix ran and added the actions to the Rewired data.</summary>
@@ -79,9 +90,6 @@ namespace NOPings.Game
 
         /// <summary>How "Mod" is held; decided once the saved bindings are loaded.</summary>
         internal static Core.ModifierState State { get; private set; } = Core.ModifierState.Unknown;
-
-        /// <summary>Whether the click actions have their mouse buttons (Fallback: the config's mouse buttons stand in).</summary>
-        internal static Core.ModifierState ClickState { get; private set; } = Core.ModifierState.Unknown;
 
         /// <summary>Rewired is up and knows the mod's actions.</summary>
         internal static bool Available
@@ -124,8 +132,7 @@ namespace NOPings.Game
             // Rewired has started and the game's data store has loaded the saved bindings by now.
             private static void Postfix()
             {
-                EnsureDefaultKeys(restore: false, why: "start");
-                EnsureDefaultClicks(restore: false, why: "start");
+                EnsureDefaults("start");
             }
         }
 
@@ -135,9 +142,18 @@ namespace NOPings.Game
         {
             private static void Postfix(ControllerType controllerType)
             {
-                if (controllerType == ControllerType.Keyboard) EnsureDefaultKeys(restore: true, why: "restore defaults");
-                if (controllerType == ControllerType.Mouse) EnsureDefaultClicks(restore: true, why: "restore defaults");
+                if (controllerType != ControllerType.Keyboard) return;
+                EnsureDefaultKeys(restore: true, why: "restore defaults");
+                EnsureActionKeys(restore: true, why: "restore defaults");
             }
+        }
+
+        private static void EnsureDefaults(string why)
+        {
+            if (!ReInput.isReady) return;
+            EnsureDefaultKeys(restore: false, why: why);
+            DropRetired();
+            EnsureActionKeys(restore: false, why: why);
         }
 
         /// <summary>Each frame: the deferred save, and the defaults if the postfix could not decide yet.</summary>
@@ -145,8 +161,7 @@ namespace NOPings.Game
         {
             if (!ensured && ReInput.isReady)
             {
-                EnsureDefaultKeys(restore: false, why: "first frame with Rewired");
-                EnsureDefaultClicks(restore: false, why: "first frame with Rewired");
+                EnsureDefaults("first frame with Rewired");
             }
             for (int i = pendingSaves.Count - 1; i >= 0; i--)
             {
@@ -220,65 +235,57 @@ namespace NOPings.Game
         }
 
         /// <summary>
-        /// Gives "Map ping (click)" the left and "Place waypoint (click)" the right mouse button, in the player's mouse map
-        /// of the controls menu's map category, unless they have bindings or the player removed them (Controls.
-        /// DefaultClicksApplied). Rewired allows several actions on one mouse button, so the game's own Fire and Free
-        /// Look stay as they are; the mod's actions only act with the Ping modifier held on the map.
+        /// Gives "Set ping" P and "Set waypoint" O, once, each only while it has no binding and nothing else is on the key
+        /// (Core.ModifierDefaults.GivesKey); "Restore defaults" offers them again.
         /// </summary>
-        internal static void EnsureDefaultClicks(bool restore, string why)
-        {
-            if (!ReInput.isReady) return;
-            Core.ModifierState before = ClickState;
-            EnsureDefaultClicksCore(restore, why);
-            // The bindings were built before this was known: in the fallback the click actions stand in for the mouse
-            // buttons themselves (PingInput.Add).
-            if (ClickState == Core.ModifierState.Fallback && before != Core.ModifierState.Fallback) PingInput.Rebuild();
-        }
-
-        private static void EnsureDefaultClicksCore(bool restore, string why)
+        private static void EnsureActionKeys(bool restore, string why)
         {
             try
             {
-                Rewired.Player player = ReInput.players.GetPlayer(0);
-                bool available = Available && player != null;
-                int added = 0, skipped = 0;
-                ControllerMap map = null;
-                foreach ((int id, string element) in ClickDefaults)
+                Rewired.Player player = Available ? ReInput.players.GetPlayer(0) : null;
+                if (player == null) return;
+                List<ControllerMap> all = player.controllers.maps.GetAllMaps().Where(m => m != null).ToList();
+                ControllerMap map = all.Where(m => m.controllerType == ControllerType.Keyboard && m.categoryId == mapCategoryId)
+                    .OrderBy(m => m.layoutId).FirstOrDefault();
+                if (map == null) throw new InvalidOperationException("the player has no keyboard map in map category " + mapCategoryId);
+                var given = new List<string>();
+                foreach ((int id, KeyCode key, string label) in ActionKeys)
                 {
-                    bool bound = available && player.controllers.maps.GetAllMaps().Any(m => m != null && m.ContainsAction(id));
-                    Core.DefaultKeysDecision decision = Core.ModifierDefaults.Decide(available, bound, Plugin.DefaultClicksApplied.Value, restore);
-                    if (decision == Core.DefaultKeysDecision.Fallback)
-                    {
-                        ClickState = Core.ModifierState.Fallback;
-                        Plugin.Log.LogInfo("Controls (" + why + "): click actions not in Rewired; the config's mouse buttons stand in.");
-                        return;
-                    }
-                    if (decision != Core.DefaultKeysDecision.Add)
-                    {
-                        skipped++;
-                        continue;
-                    }
-                    map = map ?? player.controllers.maps.GetAllMaps(ControllerType.Mouse)
-                        .Where(m => m != null && m.categoryId == mapCategoryId).OrderBy(m => m.layoutId).FirstOrDefault();
-                    if (map == null) throw new InvalidOperationException("the player has no mouse map in map category " + mapCategoryId);
-                    ControllerElementIdentifier button = ReInput.controllers.Mouse.ElementIdentifiers.FirstOrDefault(e => e != null && e.name == element);
-                    if (button == null) throw new InvalidOperationException("the mouse has no element \"" + element + "\"");
-                    if (map.CreateElementMap(id, Pole.Positive, button.id, ControllerElementType.Button, AxisRange.Positive, false)) added++;
+                    bool bound = all.Any(m => m.ContainsAction(id));
+                    bool taken = all.Any(m => m.controllerType == ControllerType.Keyboard && m.AllMaps.Any(e => e != null && e.keyCode == key));
+                    if (!Core.ModifierDefaults.GivesKey(bound, Plugin.DefaultActionKeysApplied.Value, restore, taken)) continue;
+                    if (map.CreateElementMap(id, Pole.Positive, key, ModifierKey.None, ModifierKey.None, ModifierKey.None)) given.Add(label + " = " + key);
                 }
-                if (added > 0)
-                {
-                    Plugin.DefaultClicksApplied.Value = true;
-                    pendingSaves.Add((player.id, map, Time.frameCount));
-                }
-                else if (skipped == ClickDefaults.Length && !Plugin.DefaultClicksApplied.Value) Plugin.DefaultClicksApplied.Value = true;
-                ClickState = added > 0 ? Core.ModifierState.Added : Core.ModifierState.Bound;
-                Plugin.Log.LogInfo("Controls (" + why + "): click actions " + (added > 0 ? "got their mouse buttons (left: map ping, right: waypoint)" : "already set, defaults skipped") + ".");
+                Plugin.DefaultActionKeysApplied.Value = true;
+                if (given.Count > 0) pendingSaves.Add((player.id, map, Time.frameCount));
+                Plugin.Log.LogInfo("Controls (" + why + "): default keys " + (given.Count > 0 ? "added: " + string.Join(", ", given) : "none needed") + ".");
             }
             catch (Exception e)
             {
-                ClickState = Core.ModifierState.Fallback;
-                Plugin.Log.LogWarning("Controls (" + why + "): could not give the click actions their mouse buttons (" + e.Message +
-                                      "); the config's mouse buttons stand in.");
+                Plugin.Log.LogWarning("Controls (" + why + "): could not add the default ping and waypoint keys (" + e.Message + "); bind them in the controls settings.");
+            }
+        }
+
+        /// <summary>Deletes the saved bindings of the retired click actions.</summary>
+        private static void DropRetired()
+        {
+            try
+            {
+                Rewired.Player player = Available ? ReInput.players.GetPlayer(0) : null;
+                if (player == null) return;
+                foreach (ControllerMap map in player.controllers.maps.GetAllMaps().Where(m => m != null).ToList())
+                {
+                    bool changed = false;
+                    foreach ((int id, string _, string _) in Retired)
+                        if (map.ContainsAction(id)) changed |= map.DeleteElementMapsWithAction(id);
+                    if (!changed) continue;
+                    pendingSaves.Add((player.id, map, Time.frameCount));
+                    Plugin.Log.LogInfo("Controls: old click bindings removed from the " + map.controllerType + " map.");
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Controls: could not remove the old click bindings: " + e.Message);
             }
         }
 
@@ -317,8 +324,8 @@ namespace NOPings.Game
                 Injected = true;
                 return;
             }
-            if (categories.Any(c => c != null && c.id == CategoryId) || actions.Any(a => a != null && Definitions.Any(d => d.id == a.id)))
-                throw new InvalidOperationException("the ids " + CategoryId + "-" + Definitions.Last().id + " are taken");
+            if (categories.Any(c => c != null && c.id == CategoryId) || actions.Any(a => a != null && Shown.Concat(Retired).Any(d => d.id == a.id)))
+                throw new InvalidOperationException("the ids " + CategoryId + "-" + Shown.Max(d => d.id) + " are taken");
 
             InputAction select = actions.FirstOrDefault(a => a != null && a.name == "Select");
             // The setters are internal; the serialized fields are what Rewired reads at its start.
@@ -329,14 +336,14 @@ namespace NOPings.Game
             Set(typeof(InputCategory), category, "_userAssignable", true);
             categories.Add(category);
             categoryMap.AddCategory(category.id);
-            foreach ((int id, string name, string label) in Definitions)
+            foreach ((int id, string name, string label) in Shown.Concat(Retired))
             {
                 var action = new InputAction();
                 Set(typeof(InputAction), action, "_id", id);
                 Set(typeof(InputAction), action, "_name", name);
                 Set(typeof(InputAction), action, "_descriptiveName", label);
                 Set(typeof(InputAction), action, "_type", InputActionType.Button);
-                Set(typeof(InputAction), action, "_userAssignable", true);
+                Set(typeof(InputAction), action, "_userAssignable", Shown.Any(d => d.id == id));
                 Set(typeof(InputAction), action, "_behaviorId", select != null ? select.behaviorId : 0);
                 Set(typeof(InputAction), action, "_categoryId", CategoryId);
                 actions.Add(action);
@@ -381,7 +388,7 @@ namespace NOPings.Game
             else
             {
                 int[] ids = (int[])c.Field("_actionIds").GetValue() ?? new int[0];
-                c.Field("_actionIds").SetValue(ids.Concat(Definitions.Select(d => d.id)).ToArray());
+                c.Field("_actionIds").SetValue(ids.Concat(Shown.Select(d => d.id)).ToArray());
             }
             shown = "shown with the game's controls in mapping set " + Array.IndexOf(sets, chosen);
             return mapCategory;

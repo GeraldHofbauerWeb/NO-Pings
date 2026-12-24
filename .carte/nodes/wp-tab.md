@@ -1,7 +1,7 @@
 ---
 kind: component
 title: WP tab
-summary: "The WP tab on the right button 4: the route only, laid out like the TGT tab (one control box, the list box filling the rest); select, untick to delete or hide, SET CURRENT, NEXT, CLEAR."
+summary: "The WP tab on the right button 4: the route only, laid out like the TGT tab (one control box, the list box filling the rest); click a row to make it active, untick to delete or hide, DONE, CLEAR."
 anchors:
   - path: src/Game/WaypointTab.cs
     symbol: WaypointTab
@@ -56,3 +56,6 @@ Row ranges from `GameRange.Text`; columns reported as "WP".
 
 ## 0.14.2-0.14.4
 WP1 right behind the icon (0.14.3, the coordinator).
+
+## 0.17.0 (phase 26)
+One marked row, the active waypoint: a row click makes it active and centres the map. SET CURRENT, NEXT and the separate selection are gone; DONE completes the active one. HEIGHT and REACHED WITHIN change the active waypoint; a new one copies the last placed (Seb's option B, a try).

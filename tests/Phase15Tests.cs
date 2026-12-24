@@ -130,7 +130,7 @@ public class GameDistanceTests
     [Fact]
     public void TheLists_TakeTheGamesRange()
     {
-        var book = new PingBook(new PingLimits(groundLifetime: 90, targetLifetime: 300));
+        var book = new PingBook();
         book.Add(new Ping(1, 1, PingKind.Ground, 3000, 4000, 0, 0), 0);
         List<PingRow> rows = PingList.Rows(book, 10, 1, p => (p.X, p.Z), id => "Seb", (0, 0), rangeOf: p => "2.7nm");
         Assert.Equal("2.7nm", rows[0].DistanceLabel);

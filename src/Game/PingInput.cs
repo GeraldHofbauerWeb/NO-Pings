@@ -7,7 +7,7 @@ using UnityEngine.EventSystems;
 
 namespace NOPings.Game
 {
-    // The bindings of the three actions (ping, unping last, clear all); each config text may list several, separated
+    // The bindings of the actions (Core.PingAction); each config text may list several, separated
     // by ','. A press counts in one of two contexts (Gerry, 2026-12-20: not map-only), decided at the press:
     // - Map: DynamicMap.mapMaximized, the cursor in the map (IsCursorInMapRectangle) and on the map rather than on a
     //   side panel above it. Ping marks what is under the cursor (HoverPick).
@@ -49,6 +49,7 @@ namespace NOPings.Game
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.ClearAll, Binding.Direct(RewiredActions.ClearAll)));
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.PlaceWaypoint, Binding.Direct(RewiredActions.PlaceWaypoint)));
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.LockPings, Binding.Direct(RewiredActions.LockPings)));
+                bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.GroundPing, Binding.Direct(RewiredActions.GroundPing)));
             }
             var warnings = new List<string>();
             groups = BindingSet.Build(bindings, warnings);
@@ -56,7 +57,7 @@ namespace NOPings.Game
             foreach (string w in warnings) Plugin.Log.LogWarning("Bindings: " + w);
             foreach (BindingGroup g in groups)
                 Plugin.Debug("binding " + g.Chord + " ->" + (g.ShortAction.HasValue ? " short " + g.ShortAction : "") +
-                             (g.HoldAction.HasValue ? " hold " + g.HoldAction : "") + (g.Chord.WorksIn(InputContext.Cockpit) ? "" : " (map only)"));
+                             (g.HoldAction.HasValue ? " hold " + g.HoldAction : "") + (g.WorksIn(InputContext.Cockpit) ? "" : " (map only)"));
         }
 
         private static void Add(List<KeyValuePair<PingAction, Binding>> into, PingAction action, string text)
@@ -64,18 +65,8 @@ namespace NOPings.Game
             var invalid = new List<string>();
             List<Binding> list = Binding.ParseList(text, IsKeyName, invalid);
             foreach (string bad in invalid) Plugin.Log.LogWarning($"Bindings: \"{bad}\" for {action} is not a valid binding; ignored.");
-            foreach (Binding listed in list)
+            foreach (Binding b in list)
             {
-                Binding b = listed;
-                // The click actions ("Map ping (click)", "Place waypoint (click)") stand in for the left and right mouse
-                // button; without them in the game's controls, or without their default buttons, the buttons themselves.
-                int fallback = b.Kind == TriggerKind.GameAction ? ClickActions.FallbackMouseButton(b.Trigger) : -1;
-                if (fallback >= 0 && (!RewiredActions.Available || RewiredActions.ClickState == ModifierState.Fallback ||
-                                      (Rewired.ReInput.isReady && Rewired.ReInput.mapping.GetAction(b.Trigger) == null)))
-                {
-                    b = b.OnMouse(fallback);
-                    Plugin.Log.LogInfo($"Bindings: \"{listed}\" for {action} uses Mouse{fallback} (the click action is not in the game's controls).");
-                }
                 if (b.Kind == TriggerKind.GameAction && Rewired.ReInput.isReady && Rewired.ReInput.mapping.GetAction(b.Trigger) == null)
                 {
                     Plugin.Log.LogWarning($"Bindings: the game has no action \"{b.Trigger}\" ({action}); \"{b}\" ignored.");
@@ -101,7 +92,7 @@ namespace NOPings.Game
                 {
                     if (context == null) context = CurrentContext(out block);
                     if (context == InputContext.None) Plugin.Debug("binding " + g.Chord + " pressed but not armed: " + block);
-                    else if (!WorksIn(g.Chord, context.Value)) Plugin.Debug("binding " + g.Chord + " pressed but not armed: left and right mouse bindings work on the map only");
+                    else if (!WorksIn(g, context.Value)) Plugin.Debug("binding " + g.Chord + " pressed but not armed: it works on the map only");
                     else
                     {
                         armed = true;
@@ -157,15 +148,15 @@ namespace NOPings.Game
         {
             if (g.Tracker.Owned) return true;
             if (g.Tracker.WasDown || !IsDown(g.Chord) || !g.Chord.ModifiersMatch(HeldModifiers())) return false;
-            return WorksIn(g.Chord, CurrentContext(out _));
+            return WorksIn(g, CurrentContext(out _));
         }
 
-        /// <summary>Binding.WorksIn, plus: a mod action bound in the controls settings to the left or right mouse button
+        /// <summary>BindingGroup.WorksIn, plus: a mod action bound in the controls settings to the left or right mouse button
         /// counts on the map only, like a Mouse0/Mouse1 binding in the config.</summary>
-        private static bool WorksIn(Binding b, InputContext context)
+        private static bool WorksIn(BindingGroup g, InputContext context)
         {
-            if (!b.WorksIn(context)) return false;
-            return !(b.AnyModifiers && context == InputContext.Cockpit && RewiredActions.FromLeftOrRightMouse(b.Trigger));
+            if (!g.WorksIn(context)) return false;
+            return !(g.Chord.AnyModifiers && context == InputContext.Cockpit && RewiredActions.FromLeftOrRightMouse(g.Chord.Trigger));
         }
 
         private static void Run(PingAction action, InputContext context)
@@ -177,6 +168,9 @@ namespace NOPings.Game
                 case PingAction.Ping:
                     if (context == InputContext.Cockpit ? PingInCockpit() : PingOnMap()) Sounds.Play(PingSound.Ping);
                     break;
+                case PingAction.GroundPing:
+                    if (context == InputContext.Cockpit ? GroundPingInCockpit() : GroundPingOnMap()) Sounds.Play(PingSound.Ping);
+                    break;
                 case PingAction.UnpingLast:
                     if (PingService.UnpingLast()) Sounds.Play(PingSound.UnpingLast);
                     break;
@@ -187,9 +181,8 @@ namespace NOPings.Game
                     if (TargetPings.LockAll() > 0) Sounds.PlayLock();
                     break;
                 case PingAction.PlaceWaypoint:
-                    // The click actions are map-only (WorksIn); the direct "Place waypoint" action (Seb, 2026-12-20) and
-                    // key bindings also work in the cockpit, at the point the cockpit ping would mark.
-                    if (context == InputContext.Map ? WaypointOnMap() : WaypointInCockpit()) Sounds.Play(PingSound.Ping);
+                    // Phase 26 (Seb): waypoints only on the map; BindingGroup.WorksIn does not arm them in the cockpit.
+                    if (context == InputContext.Map && WaypointOnMap()) Sounds.Play(PingSound.Ping);
                     break;
             }
         }
@@ -212,21 +205,21 @@ namespace NOPings.Game
             return Waypoints.PlaceAt(ground);
         }
 
-        /// <summary>A waypoint at the ground point the cockpit ping would use (where the view meets the ground), at the
-        /// WP tab's height.</summary>
-        private static bool WaypointInCockpit()
+        /// <summary>Phase 26 (Seb): a ground ping under the map cursor, whatever unit is there.</summary>
+        private static bool GroundPingOnMap()
         {
-            HoverTarget hover = CockpitPick.Pick(out Unit unit, out GlobalPosition ground, out string how);
-            Plugin.Debug("waypoint (cockpit, " + how + "): " + hover);
-            if (hover == HoverTarget.Nothing) return false;
-            // On a unit the point under it (an enemy's as the side knows it, like a target ping); else the ground in view.
-            GlobalPosition at = ground;
-            if (unit != null)
-            {
-                FactionHQ hq = GameContext.LocalHQ;
-                at = hq != null && hq.TryGetKnownPosition(unit, out GlobalPosition known) ? known : unit.GlobalPosition();
-            }
-            return Waypoints.PlaceAt(at);
+            DynamicMap map = DynamicMap.i;
+            if (map == null) return false;
+            HoverPick.Pick(map, out _, out GlobalPosition ground);
+            return PingService.PlaceOwn(PingKind.Ground, ground, 0);
+        }
+
+        /// <summary>Phase 26 (Seb): a ground ping where the view meets the ground, past any unit.</summary>
+        private static bool GroundPingInCockpit()
+        {
+            bool found = CockpitPick.PickGround(out GlobalPosition ground, out string how);
+            Plugin.Debug("ground ping (cockpit, " + how + ")");
+            return found && PingService.PlaceOwn(PingKind.Ground, ground, 0);
         }
 
         /// <summary>Pings what the game's target select would pick in the cockpit, else the ground in view.</summary>

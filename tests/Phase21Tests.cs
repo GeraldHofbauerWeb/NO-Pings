@@ -11,7 +11,7 @@ public class Phase21Tests
     private static Ping Unit(ulong sender, uint id, uint unit, double created) =>
         new Ping(sender, id, PingKind.Target, 10, 20, unit, created);
 
-    private static PingBook Book() => new PingBook(new PingLimits(groundLifetime: 90, targetLifetime: 300, maxPerSender: 10));
+    private static PingBook Book() => new PingBook();
 
     [Fact]
     public void TwoSenders_OneUnit_TheNewestStays()
@@ -77,7 +77,10 @@ public class Phase21Tests
         book.Add(Unit(Gerry, 1, 77, 100), 100);
         book.Add(Unit(Seb, 2, 78, 100), 100);
         Assert.Equal(new HashSet<uint> { 77, 78 }, book.PingedUnits(100));
-        Assert.Empty(book.PingedUnits(1000));
+        // Phase 26: still pinged however old; gone once removed.
+        Assert.Equal(2, book.PingedUnits(100000).Count);
+        book.Remove(Seb, 2);
+        Assert.Equal(new HashSet<uint> { 77 }, book.PingedUnits(100000));
     }
 
     [Fact]

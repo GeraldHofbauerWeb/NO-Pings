@@ -2008,6 +2008,35 @@ teammates', the commander's CMD PRIO TGT); added to the current targets, none is
 - **How** (`Game.TargetPings`): the steps of `CombatHUD.SelectUnit`, with the select sound once for the whole press.
 - The pings stay. Client only: no wire message, server half or PingApi change.
 
+## Phase 26 (Seb, 2026-12-24): permanent pings, one active waypoint, tidier keys
+
+Seb's four points after the multiplayer test; his answers to the open questions are in the decisions below (155 to 160).
+
+### Built (NO-Pings 0.17.0, 2026-12-24)
+
+- **Waypoints on the map only.** The waypoint key and any waypoint binding are not armed in the cockpit
+  (`BindingGroup.WorksIn`); the cockpit placement is gone.
+- **Pings stay until removed.** No lifetime, no fade, no time column on PNG; the config entries Lifetime and MaxPerPlayer
+  and their buttons are gone. 10 per player, fixed, ground and unit pings together; the 11th drops the oldest for everyone.
+  They still go with their unit, when the player leaves or changes side, and with the mission. A commander ping keeps its TTL.
+- **What the timer used to hide:** destroyed units are now checked twice a second whether drawn or not; the server half
+  drops its copies on destroyed units itself (`ServerCopies.DropTargets`); a new or newly selected wingman, and the whole
+  team when PING ENTIRE TEAM goes on, get the pings already placed. A wingman who is deselected keeps those he has until
+  they are removed.
+- **Keys** (Controls > NO-Pings): Ping modifier, Set ping, Remove ping, Set ground ping (new, id 4105, map and cockpit, never a
+  unit), Lock all pings, Set waypoint, Clear all pings. P and O are given to Set ping and Set waypoint once, only while the
+  action is unbound and the key is free. The "(click)" actions are hidden (not assignable) and their saved bindings deleted;
+  the left and right mouse button with the modifier are fixed.
+- **One active waypoint** across all routes (`RouteState.Active`): click a row to make it active; DONE (or flying within the
+  radius) completes it and the next in line follows. SET CURRENT, NEXT and the separate selection are gone. HUD and map mark
+  only the active one.
+- **HEIGHT and REACHED WITHIN** change the active waypoint; a new one copies the last placed one (Seb's option B, a try).
+
+**Mixed versions:** the server half before 0.17.0 drops its copies after 30 s, and older clients expire pings by their own
+timer without telling anyone, so everyone and the server need 0.17.0.
+
+**Open (Seb):** whether "Clear all pings" stays a key of its own; holding Remove ping and the CLEAR PINGS button do the same.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -2079,7 +2108,9 @@ teammates', the commander's CMD PRIO TGT); added to the current targets, none is
     official round end; lemon yellow `#F2FF00`, "CMD PRIO TGT" / "RECON"; housekeeping. NO-Pings' part built
     2026-12-22 as 0.15.0, in-game test open; NO-Commander's part is its session's.
 25. LOCK PINGS (above, Gerry 2026-12-23): a button and a key that add the pinged enemy units to the target list. Built
-    2026-12-23 as 0.16.0, in-game test open.
+    2026-12-23 as 0.16.0, tested by Gerry.
+26. Permanent pings, one active waypoint, tidier keys (above, Seb 2026-12-24). Built 2026-12-24 as 0.17.0, in-game and
+    server test open.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -2255,3 +2286,9 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 152 | One marker per unit | No player ping on a commander target (the pick counts it as taken, a press on it adds nothing, the book supersedes it); a commander target takes over a unit's player pings on every client (Seb, 2026-12-22; 0.15.0) |
 | 153 | Commander look | Slot "Commander target" lemon `#F2FF00` (file version 4 moves the old `#00FF00`); unit targets as pings in lemon with "CMD PRIO TGT" (kept while locked); recon "RECON"; PNG sender "CMD Strike" / "CMD SEAD" / "CMD Hunt" / "CMD Recon", timer blank (Seb, 2026-12-22; 0.15.0) |
 | 154 | Lock pings | A button on the PNG tab and an unbound key add all visible pinged enemy units to the current targets, the nearest on top; TGT filters respected, pings stay (Gerry, 2026-12-23; 0.16.0) |
+| 155 | Permanent pings | Player pings have no timer: they stay until removed; 10 per player, fixed, the 11th drops the oldest; supersedes the lifetime and per-player choices (Seb, 2026-12-24; 0.17.0) |
+| 156 | Waypoints on the map only | No waypoint from the cockpit view with any binding (Seb, 2026-12-24; 0.17.0) |
+| 157 | Keys | Seven rows; Set ground ping new; P = Set ping and O = Set waypoint once, only when unbound and free; the map clicks fixed (Seb, 2026-12-24; 0.17.0) |
+| 158 | One active waypoint | Across all routes; a row click selects it, a wingman's pauses the own route until it is finished; one DONE button (Seb, 2026-12-24; 0.17.0) |
+| 159 | Values for new waypoints | HEIGHT and REACHED WITHIN change the active waypoint only; a new one copies the last placed (option B, a try; Seb, 2026-12-24; 0.17.0) |
+| 160 | Server copies | The server half keeps player pings until removed and drops those on destroyed units itself (2026-12-24; 0.17.0) |

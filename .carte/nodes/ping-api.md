@@ -24,3 +24,6 @@ Gerry (2026-12-20): this session builds both halves; the NO-Commander agent code
 
 ## 0.7.0
 `WaypointInfo.Follow` stays in v1 and is always false (follow waypoints retired); no API change, NO-Commander needs none.
+
+## 0.17.0 (phase 26)
+Player pings have `RemainingSeconds` -1 (until removed). The server half drops its copies on destroyed units itself (`ServerCopies.DropTargets`), raising `PlayerPingRemoved`.

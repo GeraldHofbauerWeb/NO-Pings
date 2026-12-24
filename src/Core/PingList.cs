@@ -15,9 +15,6 @@ namespace NOPings.Core
         public string Sender { get; internal set; }
         /// <summary>"12.3 km / 6.7 nm", or empty without a position to measure from.</summary>
         public string DistanceLabel { get; internal set; }
-        /// <summary>"1:25" (minutes and seconds left).</summary>
-        public string RemainingLabel { get; internal set; }
-        public double RemainingSeconds { get; internal set; }
     }
 
     /// <summary>The list of active pings as the PNG tab shows it: newest first, with what is left of each.</summary>
@@ -40,7 +37,6 @@ namespace NOPings.Core
             foreach (Ping p in book.Snapshot(now, PingCategory.Ping).OrderByDescending(p => p.Created))
             {
                 if (shows != null && !shows(p)) continue;
-                double left = Math.Max(0, book.ExpiresAt(p) - now);
                 string distance = "";
                 if (rangeOf != null) distance = rangeOf(p) ?? "";
                 else if (viewer.HasValue)
@@ -56,9 +52,6 @@ namespace NOPings.Core
                     // Phase 24 (Seb): a commander marker's sender column reads "CMD PRIO TGT" on a unit, "RECON" for recon.
                     Sender = p.Sender == self ? "You" : p.IsServer ? KindLabelOf(p) : nameOf(p.Sender),
                     DistanceLabel = distance,
-                    RemainingSeconds = left,
-                    // A server ping without a TTL stays until the commander removes it.
-                    RemainingLabel = double.IsInfinity(left) ? "" : Clock(left),
                 });
             }
             return rows;
@@ -79,13 +72,6 @@ namespace NOPings.Core
 
         /// <summary>A server ping's name in lists and labels: its label, else "Commander".</summary>
         public static string ServerName(Ping p) => string.IsNullOrEmpty(p.Label) ? "Commander" : p.Label;
-
-        /// <summary>"m:ss", rounded up so a ping never shows 0:00 while it is still there.</summary>
-        public static string Clock(double seconds)
-        {
-            int s = (int)Math.Ceiling(Math.Max(0, seconds));
-            return (s / 60).ToString(CultureInfo.InvariantCulture) + ":" + (s % 60).ToString("00", CultureInfo.InvariantCulture);
-        }
     }
 
     /// <summary>The commander's markers as the views name them (phase 24, Seb 2026-12-22).</summary>

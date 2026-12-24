@@ -22,9 +22,6 @@ namespace NOPings
         internal static ConfigEntry<string> PingBinding;
         internal static ConfigEntry<string> UnpingLastBinding;
         internal static ConfigEntry<string> ClearAllBinding;
-        /// <summary>One lifetime for ground pings and target designations (phase 7, Seb 2026-12-20).</summary>
-        internal static ConfigEntry<float> Lifetime;
-        internal static ConfigEntry<int> MaxPerPlayer;
         internal static ConfigEntry<bool> ShowPlayerPings;
         internal static ConfigEntry<bool> ShowMissionTargets;
         internal static ConfigEntry<bool> ShowAcceptedRequests;
@@ -34,7 +31,7 @@ namespace NOPings
         internal static ConfigEntry<bool> DefaultKeysApplied;
         internal static ConfigEntry<int> ConfigVersion;
         internal static ConfigEntry<string> WaypointBinding;
-        internal static ConfigEntry<bool> DefaultClicksApplied;
+        internal static ConfigEntry<bool> DefaultActionKeysApplied;
         internal static ConfigEntry<bool> StaleContacts;
         internal static ConfigEntry<bool> RouteLines;
         internal static ConfigEntry<bool> WingmanNames;
@@ -45,10 +42,10 @@ namespace NOPings
         internal static ConfigEntry<int> WaypointHeight;
         internal static ConfigEntry<float> ArrivalRadius;
 
-        // The click triggers are the mod's own actions in the game's controls ("Map ping (click)", "Place waypoint
-        // (click)", defaults left and right mouse button), so they can be rebound there (Gerry, 2026-12-20).
-        private const string DefaultPing = "Mod+Select, Mod+" + Core.ClickActions.MapPing;
-        private const string DefaultWaypoint = "Mod+" + Core.ClickActions.Waypoint;
+        // Phase 26 (Seb, 2026-12-24): the map clicks are the fixed left and right mouse button again; their two "(click)"
+        // actions left the controls menu.
+        private const string DefaultPing = "Mod+Select, Mod+Mouse0";
+        private const string DefaultWaypoint = "Mod+Mouse1";
         private const string DefaultUnpingLast = "Mod+Cancel";
         private const string DefaultClearAll = "Mod+Cancel:hold";
         internal static ConfigEntry<bool> DebugOutput;
@@ -56,35 +53,27 @@ namespace NOPings
         internal static ConfigEntry<bool> PanelDump;
 
         /// <summary>
-        /// 0.6.0 (phase 7): the two lifetimes of 0.5.x become one, untouched old defaults get the new ones (30 s, 2 nm), and
-        /// at every start a value outside its set (the config file allows any) snaps to the nearest offered one.
+        /// Older config files: an untouched old arrival radius gets the new default (0.6.0, 0.8.0) and the settings phase 26
+        /// removed go (0.17.0). At every start a radius outside its set (the file allows any) snaps to the nearest offered one.
         /// </summary>
         private void MigrateChoices()
         {
-            if (ConfigVersion.Value < 5)
+            if (ConfigVersion.Value < 6) ArrivalRadius.Value = (float)Core.PanelChoices.MigrateArrivalRadius(ArrivalRadius.Value);
+            if (ConfigVersion.Value < 7)
             {
-                ConfigEntry<float> ground = Config.Bind("Pings", "GroundLifetime", (float)Core.PanelChoices.OldGroundLifetime, "Replaced by Lifetime.");
-                ConfigEntry<float> target = Config.Bind("Pings", "TargetLifetime", (float)Core.PanelChoices.OldTargetLifetime, "Replaced by Lifetime.");
-                Lifetime.Value = (float)Core.PanelChoices.MigrateLifetime(ground.Value, target.Value);
-                ArrivalRadius.Value = (float)Core.PanelChoices.MigrateArrivalRadius(ArrivalRadius.Value);
-                Config.Remove(ground.Definition);
-                Config.Remove(target.Definition);
-                ConfigVersion.Value = 5;
-                Log.LogInfo("Config 0.6.0: ping lifetime " + Lifetime.Value + " s (was ground " + ground.Value + " s, target " + target.Value +
-                            " s), arrival radius " + ArrivalRadius.Value + " m.");
+                Forget("Pings", "GroundLifetime", 0f);
+                Forget("Pings", "TargetLifetime", 0f);
+                Forget("Pings", "Lifetime", 0f);
+                Forget("Pings", "MaxPerPlayer", 0);
+                Forget("Controls", "DefaultClicksApplied", false);
+                ConfigVersion.Value = 7;
+                Log.LogInfo("Config 0.17.0: pings stay until removed, at most 10 per player; the lifetime and per-player settings are gone.");
             }
-            if (ConfigVersion.Value < 6)
-            {
-                // 0.8.0 (Seb, 2026-12-21): the radii are 1, 3, 5, 8 nm; the old default 2 nm becomes 3 nm, the rest snaps.
-                float was = ArrivalRadius.Value;
-                ArrivalRadius.Value = (float)Core.PanelChoices.MigrateArrivalRadius(was);
-                ConfigVersion.Value = 6;
-                Log.LogInfo("Config 0.8.0: arrival radius for new waypoints " + ArrivalRadius.Value + " m (was " + was + " m).");
-            }
-            Lifetime.Value = (float)Core.PanelChoices.Snap(Core.PanelChoices.Lifetimes, Lifetime.Value);
-            MaxPerPlayer.Value = Core.PanelChoices.MigratePingsPerPlayer(MaxPerPlayer.Value);
             ArrivalRadius.Value = (float)Core.PanelChoices.Snap(Core.PanelChoices.ArrivalRadii, ArrivalRadius.Value);
         }
+
+        /// <summary>Takes a setting that no longer exists out of the player's file.</summary>
+        private void Forget<T>(string section, string key, T any) => Config.Remove(Config.Bind(section, key, any, "Removed.").Definition);
 
         private void Awake()
         {
@@ -116,8 +105,7 @@ namespace NOPings
             // Gerry (2026-12-20): not map-only. Several bindings per action, separated by ','; Alt+Select also pings in the
             // cockpit, Alt+left click on the map; bindings on the left or right mouse button act on the map only.
             // Gerry (2026-12-20, later): the keys belong in the game's controls settings. "Mod" is the "Ping modifier" action
-            // there (category NO-Pings, default Left/Right Alt), next to direct "Ping", "Unping last" and "Clear all pings"
-            // actions; these texts only say how the modifier combines with the game's own Select and Cancel.
+            // there (category NO-Pings, default Left/Right Alt), next to actions of their own ("Set ping", "Remove ping" ...); these texts only say how the modifier combines with the game's own Select and Cancel.
             const string format = " Normally set in the game: Controls > Edit bindings > NO-Pings. Format here: modifiers and one trigger, " +
                 "joined by '+': \"Mod\" is the Ping modifier from the game's controls settings, or Alt, Ctrl, Shift for fixed keys; the " +
                 "trigger is a game action (\"Mod+Select\"), a key (\"Ctrl+P\") or a mouse button (\"Mod+Mouse2\"); \":hold\" at the end " +
@@ -131,8 +119,7 @@ namespace NOPings
             UnpingLastBinding = Config.Bind("Bindings", "UnpingLast", DefaultUnpingLast, "Removes your last ping." + format);
             ClearAllBinding = Config.Bind("Bindings", "ClearAll", DefaultClearAll, "Removes all your pings." + format);
             WaypointBinding = Config.Bind("Bindings", "Waypoint", DefaultWaypoint,
-                "Places a waypoint at the cursor, on the map only (default: the Ping modifier with the \"Place waypoint (click)\" action, " +
-                "a right click)." + format);
+                "Places a waypoint at the cursor, on the map only (default: the Ping modifier with a right click)." + format);
             ConfigVersion = Config.Bind("General", "ConfigVersion", 1, "Lets the mod update old defaults once; leave it alone.");
             if (ConfigVersion.Value < 3)
             {
@@ -143,20 +130,15 @@ namespace NOPings
                 if (ClearAllBinding.Value.Trim() == "Alt+Cancel:hold") ClearAllBinding.Value = DefaultClearAll;
                 ConfigVersion.Value = 3;
             }
-            if (ConfigVersion.Value < 4)
+            if (ConfigVersion.Value < 7)
             {
-                // 0.2.x: the map click was the fixed left mouse button; it is the rebindable "Map ping (click)" action now.
-                if (PingBinding.Value.Replace(" ", "") == "Mod+Select,Mod+Mouse0") PingBinding.Value = DefaultPing;
-                ConfigVersion.Value = 4;
+                // 0.17.0 (phase 26): the click actions of 0.3 to 0.16 become their mouse buttons, the rest of the text stays.
+                foreach (ConfigEntry<string> b in new[] { PingBinding, UnpingLastBinding, ClearAllBinding, WaypointBinding })
+                {
+                    string without = Core.Binding.WithoutClickActions(b.Value);
+                    if (without != b.Value) b.Value = without;
+                }
             }
-
-            // Phase 7 (Seb, 2026-12-20): fixed value sets, chosen with segmented buttons on the PNG tab's settings page.
-            Lifetime = Config.Bind("Pings", "Lifetime", (float)Core.PanelChoices.DefaultLifetime,
-                "Seconds a ping stays: 15, 30, 60 or 300, for ground pings and target designations alike (a designation goes " +
-                "earlier when removed or the target is destroyed). One lifetime for every ping you see, your own and other " +
-                "players' ones (Gerry, 2026-12-20); a change applies to the pings already there. Other values snap to the nearest.");
-            MaxPerPlayer = Config.Bind("Pings", "MaxPerPlayer", Core.PanelChoices.DefaultPingsPerPlayer,
-                "Active pings per player: 1, 3, 5 or 10; a new one removes that player's oldest. Other values snap to the nearest.");
 
             ShowPlayerPings = Config.Bind("Display", "PlayerPings", true, "Show other players' pings (your own always show).");
             ShowMissionTargets = Config.Bind("Display", "MissionTargets", true, "Show the commander's mission targets (CMD PRIO TGT, RECON; a server with NO-Pings).");
@@ -193,21 +175,23 @@ namespace NOPings
             if (!Headless) Game.ColourStore.MigrateWingman(oldWingman.Value);
             Config.Remove(oldWingman.Definition);
             WaypointHeight = Config.Bind("Waypoints", "Height", Core.WaypointHeights.DefaultIndex,
-                "The height new waypoints get: 0 ground, 1-5 = 10k-50k ft (imperial) or 3k-15k m (metric). Set in the WP tab.");
+                "The height the next waypoint gets, the last placed one's: 0 ground, 1-5 = 10k-50k ft (imperial) or 3k-15k m " +
+                "(metric). Set in the WP tab.");
             RouteLines = Config.Bind("Waypoints", "RouteLines", true, "Draws the lines between a route's waypoints on the map.");
             ArrivalRadius = Config.Bind("Waypoints", "ArrivalRadius", (float)Core.RouteState.DefaultArrivalRadius,
-                "The arrival radius for new waypoints, in metres (horizontal, height ignored): within it the current waypoint " +
+                "The arrival radius the next waypoint gets, the last placed one's, in metres (horizontal, height ignored): within it the active waypoint " +
                 "counts as reached and the next becomes current. 1852, 5556, 9260 or 14816 (1, 3, 5, 8 nm); other values snap " +
-                "to the nearest. Each waypoint keeps the radius it was placed with, changed on the WP tab while it is selected, " +
+                "to the nearest. Each waypoint keeps the radius it was placed with, changed on the WP tab while it is active, " +
                 "and its wingmen complete it at that radius (0.7.0).");
 
             MigrateChoices();
 
             InGameControls = Config.Bind("Controls", "InGameControls", true,
-                "Adds the NO-Pings keys (Ping modifier, Ping, Unping last, Clear all pings, Lock pings and the waypoint keys) to the game's own controls settings. " +
+                "Adds the NO-Pings keys (Ping modifier, Set ping, Remove ping, Set ground ping, Lock all pings, Set waypoint, Clear all pings) to the game's own controls settings. " +
                 "Set to false if the game's controls ever misbehave with them; the bindings below then work as they are.");
-            DefaultClicksApplied = Config.Bind("Controls", "DefaultClicksApplied", false,
-                "Set by the mod once it has given \"Map ping (click)\" and \"Place waypoint (click)\" their default mouse buttons.");
+            DefaultActionKeysApplied = Config.Bind("Controls", "DefaultActionKeysApplied", false,
+                "Set by the mod once it has offered \"Set ping\" (P) and \"Set waypoint\" (O) their default keys; an action that has a " +
+                "binding, or whose key is in use, keeps what it has. \"Restore defaults\" in the controls settings offers them again.");
             DefaultKeysApplied = Config.Bind("Controls", "DefaultKeysApplied", false,
                 "Set by the mod once it has given the Ping modifier its default keys (Left Alt, Right Alt), so a player who removes " +
                 "them in the controls settings does not get them back at every start. \"Restore defaults\" there adds them again.");
@@ -237,8 +221,8 @@ namespace NOPings
                 Game.PingsTab.Refresh();
                 Game.WingTab.Refresh();
             };
-            Lifetime.SettingChanged += apply;
-            MaxPerPlayer.SettingChanged += apply;
+            // Pings stay now, so whoever joins the receivers gets the ones already placed (phase 26).
+            ShareWithTeam.SettingChanged += (_, __) => { if (ShareWithTeam.Value) Game.PingService.SendOwnToTeam(); };
             foreach (ConfigEntry<bool> d in new[] { ShowPlayerPings, ShowMissionTargets, ShowAcceptedRequests, ShowObjectives })
                 d.SettingChanged += apply;
             StaleContacts.SettingChanged += (_, __) => Game.StaleColours.RepaintAll();

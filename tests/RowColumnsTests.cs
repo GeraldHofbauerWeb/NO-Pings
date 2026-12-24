@@ -33,7 +33,7 @@ public class PingRowTextTests
     [Fact]
     public void OwnPings_AreYou()
     {
-        var book = new PingBook(new PingLimits(groundLifetime: 90, targetLifetime: 300));
+        var book = new PingBook();
         book.Add(new Ping(1, 1, PingKind.Ground, 3000, 4000, 0, 0), 0);
         book.Add(new Ping(2, 7, PingKind.Ground, 0, 1852, 0, 10), 10);
         List<PingRow> rows = PingList.Rows(book, 30, 1, p => (p.X, p.Z), id => "Sebastian the Long", (0, 0));
@@ -65,10 +65,6 @@ public class ColumnSampleTests
         Assert.Equal(new[] { "914m", "10.0km", "28km", "150km" }, ColumnSamples.Range(m => Reading(m, false)));
         Assert.Equal(new[] { "1000yd", "5.4nm", "15.1nm", "81.0nm" }, ColumnSamples.Range(m => Reading(m, true)));
     }
-
-    [Fact]
-    public void TheTimeSamples_AreTheLongestLifetime() =>
-        Assert.Equal(new[] { "5:00", "4:59" }, ColumnSamples.Time());
 
     [Fact]
     public void GridLabels_HaveFourCharacters() =>

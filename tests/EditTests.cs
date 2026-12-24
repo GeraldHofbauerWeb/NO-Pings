@@ -4,78 +4,6 @@ using NOPings.Core;
 using Xunit;
 
 // Phase 8 (Seb, 2026-12-21): editing a waypoint from the WP list.
-public class WaypointSelectionTests
-{
-    private const ulong Me = 1, Seb = 2;
-
-    private static Ping Wp(ulong owner, uint id, int number = 1, double? alt = 9144) =>
-        new Ping(owner, id, PingKind.Waypoint, id * 1000, 0, 0, number, PingSource.Player, number, alt);
-
-    [Fact]
-    public void AClick_Selects_AndASecondClickClears()
-    {
-        var s = new WaypointSelection();
-        Ping wp = Wp(Me, 1);
-        Assert.False(s.Any);
-        Assert.True(s.Click(wp));
-        Assert.True(s.IsSelected(wp));
-        Assert.False(s.Click(wp));
-        Assert.False(s.Any);
-    }
-
-    [Fact]
-    public void AnotherRow_TakesTheSelection()
-    {
-        var s = new WaypointSelection();
-        s.Click(Wp(Me, 1));
-        Assert.True(s.Click(Wp(Seb, 2)));
-        Assert.False(s.IsSelected(Wp(Me, 1)));
-        Assert.True(s.IsSelected(Wp(Seb, 2)));
-    }
-
-    [Fact]
-    public void TheSelection_IsByOwnerAndId()
-    {
-        var s = new WaypointSelection();
-        s.Click(Wp(Me, 1));
-        Assert.False(s.IsSelected(Wp(Seb, 1)));
-        // The same waypoint with a new height is still the selected one.
-        Assert.True(s.IsSelected(WaypointEdit.WithAltitude(Wp(Me, 1), null)));
-    }
-
-    [Fact]
-    public void ADeletedOrClearedWaypoint_ClearsTheSelection()
-    {
-        var s = new WaypointSelection();
-        Ping a = Wp(Me, 1), b = Wp(Me, 2, 2);
-        s.Click(a);
-        Assert.Same(a, s.Resolve(new List<Ping> { a, b }));
-        Assert.Null(s.Resolve(new List<Ping> { b }));
-        Assert.False(s.Any);
-        // It does not come back with the waypoint.
-        Assert.Null(s.Resolve(new List<Ping> { a, b }));
-    }
-
-    [Fact]
-    public void ResolveGivesTheNewestCopy()
-    {
-        var s = new WaypointSelection();
-        s.Click(Wp(Me, 1));
-        Ping changed = WaypointEdit.WithAltitude(Wp(Me, 1), null);
-        Assert.Same(changed, s.Resolve(new List<Ping> { changed }));
-    }
-
-    [Fact]
-    public void OnlyWaypoints_AreSelected()
-    {
-        var s = new WaypointSelection();
-        Assert.False(s.Click(new Ping(Me, 1, PingKind.Ground, 0, 0, 0, 0)));
-        Assert.False(s.Click(new Ping(Me, 2, PingKind.Follow, 0, 0, 7, 0)));
-        Assert.False(s.Click(null));
-        Assert.False(s.Any);
-    }
-}
-
 public class WaypointEditTests
 {
     private const ulong Me = 1, Seb = 2;
@@ -176,31 +104,12 @@ public class WaypointEditTests
     }
 
     [Fact]
-    public void Next_StepsTheSelectedRoute_ElseTheOwn()
-    {
-        Assert.Equal(Seb, WaypointEdit.NextOwner(Wp(Seb, 3), Me));
-        Assert.Equal(Me, WaypointEdit.NextOwner(Wp(Me, 3), Me));
-        Assert.Equal(Me, WaypointEdit.NextOwner(null, Me));
-    }
-
-    [Fact]
     public void UntickingAWaypoint_DeletesAnOwn_AndHidesAWingmans()
     {
         // 0.8.0 (Seb, 2026-12-21): the PNG rule for the WP list's checkmark.
         Assert.Equal(PingCheck.RemoveOwn, WaypointEdit.Check(Wp(Me, 1), Me, hiddenNow: false));
         Assert.Equal(PingCheck.Hide, WaypointEdit.Check(Wp(Seb, 1), Me, hiddenNow: false));
         Assert.Equal(PingCheck.Show, WaypointEdit.Check(Wp(Seb, 1), Me, hiddenNow: true));
-    }
-
-    [Fact]
-    public void SetCurrent_TakesTheSelected_UnlessItIsCurrent()
-    {
-        Ping a = Wp(Me, 1), b = Wp(Me, 2, 2), his = Wp(Seb, 3);
-        Assert.Same(b, WaypointEdit.SetCurrentTarget(b, a));
-        Assert.Null(WaypointEdit.SetCurrentTarget(a, a));
-        Assert.Null(WaypointEdit.SetCurrentTarget(null, a));
-        // Routes are local: a wingman's waypoint can be made current on this side.
-        Assert.Same(his, WaypointEdit.SetCurrentTarget(his, null));
     }
 
     [Theory]

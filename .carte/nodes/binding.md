@@ -33,3 +33,6 @@ The defaults follow the player's own game bindings; a keyboard key or a mouse bu
 **Mod and direct actions (2026-12-20):** `Mod` is the NO-Pings modifier from the game's controls settings; a `Mod` binding needs it held plus the keys written with it, other keys do not matter (it is usually Left Alt itself). `Binding.Direct(action)` is one of the mod's own game actions and fires whatever modifiers are held, because Rewired already checks the player's modifier keys. Defaults: `Mod+Select, Mod+Mouse0`, `Mod+Cancel`, `Mod+Cancel:hold`.
 
 **0.3.0:** `OnMouse(button)` makes the config fallback of a click action (`Mod+NOPingsMapClick` becomes `Mod+Mouse0`); the click actions act on the map only.
+
+## 0.17.0 (phase 26)
+`OnMouse` is gone; `WithoutClickActions` turns the old click action names in a config text into `Mouse0` / `Mouse1`.

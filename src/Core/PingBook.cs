@@ -12,7 +12,7 @@ namespace NOPings.Core
         Replaced,
         /// <summary>Not a kind the book carries (only ground pings and target designations), or no sender.</summary>
         Rejected,
-        /// <summary>Its age already exceeds the lifetime of its kind.</summary>
+        /// <summary>A server ping whose TTL is over already.</summary>
         Expired,
         /// <summary>
         /// Phase 21 (Seb, 2026-12-21: one ping per unit): a newer player ping on the same unit is already there; this one
@@ -24,7 +24,7 @@ namespace NOPings.Core
     /// <summary>
     /// The active pings of all players, one list per sender in the order they were placed.
     /// - At most <see cref="PingLimits.MaxPerSender"/> per sender: a new one drops that sender's oldest.
-    /// - Each kind has a lifetime; <see cref="Sweep"/> removes the expired ones.
+    /// - Player pings stay until removed (phase 26); <see cref="Sweep"/> removes server pings whose TTL is over.
     /// - Remove-last and clear-all act on one sender.
     /// Every change bumps <see cref="Revision"/>, so views rebuild only when something changed.
     /// </summary>
@@ -37,37 +37,8 @@ namespace NOPings.Core
             Limits = limits ?? new PingLimits();
         }
 
-        /// <summary>
-        /// One lifetime per kind for every ping on this client, own ones included (Gerry, 2026-12-20). Expiry is worked
-        /// out from these limits each time, so a changed lifetime applies to the pings already there.
-        /// </summary>
-        public PingLimits Limits { get; private set; }
+        public PingLimits Limits { get; }
 
-        /// <summary>Sets new limits; a lower cap drops each sender's oldest at once. Returns the dropped ones.</summary>
-        public List<Ping> ApplyLimits(PingLimits limits)
-        {
-            Limits = limits ?? new PingLimits();
-            var dropped = new List<Ping>();
-            foreach (KeyValuePair<ulong, List<Ping>> kv in bySender)
-            {
-                // The server's markers have their own bound, not a player's cap.
-                if (kv.Key == PingRules.ServerSender) continue;
-                List<Ping> list = kv.Value;
-                foreach (PingKind representative in new[] { PingKind.Ground, PingKind.Waypoint })
-                {
-                    int group = CapGroup(representative);
-                    int cap = Limits.CapFor(representative);
-                    while (list.Count(p => CapGroup(p.Kind) == group) > cap)
-                    {
-                        int oldest = list.FindIndex(p => CapGroup(p.Kind) == group);
-                        dropped.Add(list[oldest]);
-                        list.RemoveAt(oldest);
-                    }
-                }
-            }
-            Revision++;
-            return dropped;
-        }
         public int Revision { get; private set; }
         public int Count
         {
@@ -235,7 +206,7 @@ namespace NOPings.Core
             Revision++;
         }
 
-        /// <summary>Removes the pings whose lifetime has run out and returns them.</summary>
+        /// <summary>Removes the server pings whose TTL has run out and returns them.</summary>
         public List<Ping> Sweep(double now)
         {
             var removed = new List<Ping>();

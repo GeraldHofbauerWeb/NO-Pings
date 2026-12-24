@@ -125,7 +125,9 @@ public class RouteStateTests
         List<Ping> route = Route();
         r.Advance(route, Me, 0, 0, 1500);
         Assert.Equal(1, r.Current(route, Seb).Number);
-        Assert.NotNull(r.Advance(route, Seb, 50000, 0, 1500));
+        // Each keeps its place; only the active one advances (phase 26, ActiveWaypointTests).
+        r.MakeCurrent(r.Current(route, Seb));
+        Assert.Equal(Seb, r.Advance(route, Me, 50000, 0, 1500).Sender);
         Assert.Equal(2, r.Current(route, Me).Number);
     }
 
@@ -314,56 +316,6 @@ public class WaypointBookTests
     }
 }
 
-public class ClickActionTests
-{
-    [Fact]
-    public void TheClickActions_AreMapOnly()
-    {
-        Binding ping = Binding.Parse("Mod+" + ClickActions.MapPing, k => false);
-        Binding wp = Binding.Parse("Mod+" + ClickActions.Waypoint, k => false);
-        Assert.True(ping.WorksIn(InputContext.Map));
-        Assert.False(ping.WorksIn(InputContext.Cockpit));
-        Assert.False(wp.WorksIn(InputContext.Cockpit));
-        Assert.True(Binding.Parse("Mod+Select", k => false).WorksIn(InputContext.Cockpit));
-    }
-
-    [Fact]
-    public void TheFallbackButtons_AreLeftAndRight()
-    {
-        Assert.Equal(0, ClickActions.FallbackMouseButton(ClickActions.MapPing));
-        Assert.Equal(1, ClickActions.FallbackMouseButton(ClickActions.Waypoint));
-        Assert.Equal(-1, ClickActions.FallbackMouseButton("Select"));
-    }
-}
-
-public class ClickFallbackTests
-{
-    [Fact]
-    public void AClickAction_FallsBackToItsMouseButtonWithTheSameModifiers()
-    {
-        Binding action = Binding.Parse("Mod+" + ClickActions.Waypoint, k => false);
-        Binding mouse = action.OnMouse(ClickActions.FallbackMouseButton(action.Trigger));
-        Assert.Equal(TriggerKind.Mouse, mouse.Kind);
-        Assert.Equal(1, mouse.MouseButton);
-        Assert.Equal(Modifiers.Mod, mouse.Modifiers);
-        // Mouse0 and Mouse1 act on the map only, like the actions they stand in for.
-        Assert.True(mouse.WorksIn(InputContext.Map));
-        Assert.False(mouse.WorksIn(InputContext.Cockpit));
-    }
-
-    [Fact]
-    public void ABadButton_IsRefused() =>
-        Assert.Throws<System.ArgumentOutOfRangeException>(() => Binding.Parse("Mod+Select", k => false).OnMouse(-1));
-
-    [Fact]
-    public void TheDefaultArrivalRadius_IsThreeNauticalMiles()
-    {
-        // 0.8.0 (Seb, 2026-12-21); 2 nm in 0.6-0.7.
-        Assert.Equal(5556, RouteState.DefaultArrivalRadius, 6);
-        Assert.Contains(RouteState.DefaultArrivalRadius, PanelChoices.ArrivalRadii);
-    }
-}
-
 public class WaypointListTests
 {
     private const ulong Me = 1, Seb = 2, Ann = 3;
@@ -395,13 +347,13 @@ public class WaypointListTests
     }
 
     [Fact]
-    public void TheCurrentOfEachRoute_IsMarked()
+    public void OnlyTheActiveWaypoint_IsMarked()
     {
         var route = new RouteState();
         var list = new List<Ping> { Wp(Me, 10, 1, 0), Wp(Me, 11, 2, 5000), Wp(Seb, 20, 1, 0), Wp(Seb, 21, 2, 9000) };
         route.Advance(list, Me, 0, 0, 1500);
         List<WaypointRow> rows = Rows(list, route);
-        Assert.Equal(new[] { false, true, true, false }, rows.Select(r => r.Current));
+        Assert.Equal(new[] { false, true, false, false }, rows.Select(r => r.Current));
         Assert.Equal(new[] { true, false, false, false }, rows.Select(r => r.Done));
     }
 
@@ -530,13 +482,11 @@ public class WingmanInfoTests
         Assert.Equal(expected, WingmanInfo.Shows(display, maximized, online, icon, hovered));
 
     [Fact]
-    public void TheDirectWaypointAction_IsNotMapOnly()
+    public void TheDefaultArrivalRadius_IsThreeNauticalMiles()
     {
-        // "Place waypoint" (no modifier, for HOTAS and extra buttons) works in the cockpit too; only the click actions
-        // are map-only.
-        Assert.False(ClickActions.IsMapOnly("NOPingsWaypoint"));
-        Assert.True(Binding.Direct("NOPingsWaypoint").WorksIn(InputContext.Cockpit));
-        Assert.True(Binding.Direct("NOPingsWaypoint").WorksIn(InputContext.Map));
+        // 0.8.0 (Seb, 2026-12-21); 2 nm in 0.6-0.7.
+        Assert.Equal(5556, RouteState.DefaultArrivalRadius, 6);
+        Assert.Contains(RouteState.DefaultArrivalRadius, PanelChoices.ArrivalRadii);
     }
 }
 

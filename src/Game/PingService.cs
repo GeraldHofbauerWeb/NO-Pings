@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NOPings.Core;
 using Ping = NOPings.Core.Ping;
 using UnityEngine;
@@ -12,7 +13,7 @@ namespace NOPings.Game
     {
         internal static readonly PingBook Book = new PingBook();
         internal static readonly DisplaySettings Display = new DisplaySettings();
-        /// <summary>Pings unticked in the PNG list (phase 11): not drawn here, still listed until they expire.</summary>
+        /// <summary>Pings unticked in the PNG list (phase 11): not drawn here, still listed.</summary>
         internal static readonly PingVisibility Hidden = new PingVisibility();
         private static int hiddenPrunedRevision = -1;
 
@@ -28,9 +29,6 @@ namespace NOPings.Game
 
         internal static void ApplyConfig()
         {
-            // One lifetime per kind for all pings, own ones included; a change applies to the pings already there.
-            foreach (Ping p in Book.ApplyLimits(new PingLimits(Plugin.Lifetime.Value, Plugin.Lifetime.Value, Plugin.MaxPerPlayer.Value)))
-                Plugin.Debug("dropped by the lower cap: " + p);
             Display.PlayerPings = Plugin.ShowPlayerPings.Value;
             Display.MissionTargets = Plugin.ShowMissionTargets.Value;
             Display.AcceptedRequests = Plugin.ShowAcceptedRequests.Value;
@@ -58,6 +56,8 @@ namespace NOPings.Game
             {
                 nextSweep = now + 0.5;
                 foreach (Ping p in Book.Sweep(now)) Plugin.Debug("expired " + p);
+                // Pings stay now, so one on a destroyed unit must go even while nothing draws it (phase 26).
+                PingPositions.DropDestroyed();
             }
             if (hiddenPrunedRevision != Book.Revision)
             {
@@ -87,7 +87,7 @@ namespace NOPings.Game
             ulong self = Self;
             if (self == 0 || !PingRules.IsPing(kind)) return false;
             // Phase 21 (Seb, 2026-12-21: duplicates filled the list): a press on a unit that already has my active ping
-            // refreshes it: the same id, the timer from now, the current point, to the top of the list and to everyone
+            // refreshes it: the same id, dated now (the last to make room), the current point, to the top of the list and to everyone
             // again (they replace it by id and move it to the newest). Another sender's ping on it is taken over by the new
             // one (PingBook keeps one ping per unit, the newest).
             if (kind == PingKind.Target && unitId != 0)
@@ -188,6 +188,18 @@ namespace NOPings.Game
                 if (radius != null) lines.Add(radius);
             }
             return lines;
+        }
+
+        /// <summary>Sends a modded teammate the own pings and waypoints he is entitled to; ones he has stay as they are.</summary>
+        internal static void SendOwnTo(ulong teammate)
+        {
+            foreach (string line in OwnPingsFor(teammate)) SteamTransport.SendTo(teammate, line);
+        }
+
+        /// <summary>Team sharing was switched on: the pings already placed go to everyone (phase 26: they no longer expire).</summary>
+        internal static void SendOwnToTeam()
+        {
+            foreach (ulong id in SteamTransport.ModdedPeers.ToList()) SendOwnTo(id);
         }
 
         /// <summary>A message from a teammate that passed the transport's checks.</summary>

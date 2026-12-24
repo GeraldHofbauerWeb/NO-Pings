@@ -62,3 +62,6 @@ A radius per waypoint by (sender, id): `SetRadius`, `HasRadius`, `RadiusOf(p, fa
 
 ## 0.14.0 (phase 18)
 `Ordered` by placement (creation time, then id), not by number; the current pointer is (id, creation time), and "after where it was" / `NextOf` compare placement. `NextNumber` gave way to `WaypointNumbers.Next(own, lastPlaced, out replaced)`: 1 to 10, the first free from the last placed one, all taken = the oldest goes and its number is reused, none left = 1.
+
+## 0.17.0 (phase 26)
+`Active(waypoints, self)`: the one active waypoint across all routes, on the route last clicked, then the own one, then a wingman's. `Complete` (DONE) and `Advance` (reached) work on it and also finish the last one; `Next` and `NextOf` are gone, `ClickActions` too.

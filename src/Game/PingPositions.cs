@@ -71,6 +71,13 @@ namespace NOPings.Game
             return new GlobalPosition(at.x, at.y - GroundOffset, at.z);
         }
 
+        /// <summary>Drops the pings whose unit is destroyed, drawn or not.</summary>
+        internal static void DropDestroyed()
+        {
+            foreach (Ping p in PingService.Book.Snapshot(PingService.Now))
+                if (Tracks(p)) TryTargetPosition(p, out _);
+        }
+
         /// <summary>Drops the cache of pings that are gone; cheap to call every frame.</summary>
         internal static void Prune()
         {

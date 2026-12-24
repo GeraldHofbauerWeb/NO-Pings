@@ -83,9 +83,14 @@ namespace NOPings.Server
             {
                 nextSweep = now + 1;
                 foreach (Ping p in copies.Sweep(now)) RaiseRemoved(p, now);
+                foreach (Ping p in copies.DropTargets(UnitGone, now)) RaiseRemoved(p, now);
                 serverPings.Sweep(now);
             }
         }
+
+        /// <summary>A pinged unit the server no longer has, or a destroyed one (the server knows every unit).</summary>
+        private static bool UnitGone(uint id) =>
+            !UnitRegistry.TryGetUnit(new PersistentID { Id = id }, out Unit unit) || unit == null || unit.disabled;
 
         private static void Reset(string why)
         {

@@ -18,7 +18,7 @@ namespace NOPings.Game
     // at the end "sender | time | grid | range" (phase 20, like the TGT row: grid and range last) (phase 13, RowLine). Unticking an own ping
     // removes it for everyone, someone else's hides it here until it expires (Core.PingVisibility); a row click centres
     // the map on it (DynamicMap.SetMapTarget). Phase 17/18 (Seb): the top box holds PING ENTIRE TEAM and PING SOUNDS
-    // (full-name buttons, no captions), Lifetime and Per player, and CLEAR PINGS with its line at the bottom; the other
+    // (full-name buttons, no captions) and CLEAR PINGS with its line at the bottom; the other
     // settings stay on WING. A unit ping whose position the side does not know to 100 m shows "?" instead of grid and
     // range, like the TGT row (phase 19).
     internal static class PingsTab
@@ -154,22 +154,22 @@ namespace NOPings.Game
                 // Phase 14 (Seb): a unit ping's icon in the ping colour, orange or teal, as on the HUD and the map.
                 r.Ui.Icon.color = mark.Frame ?? mark.IconColour;
                 r.Ui.SetIconFrame(null);
-                // Phase 13 (Seb): the unit's code (a ground ping has none), then "You | 0:41 | Hc76 | 4.7nm" at the end (phase 20).
+                // Phase 13 (Seb): the unit's code (a ground ping has none), then "You | Hc76 | 4.7nm" at the end.
                 r.Ui.Name.text = PingRowText.MainLabel(mark.Layout);
                 r.Ui.Name.color = mark.LabelColour;
                 // Phase 20 (Seb): exactly the TGT row: "?" in the grid's place while the side does not know the unit's position
                 // to 100 m (own-side units never), the range to the known position kept; our own information first, grid and
-                // range last: sender | timer | grid | range.
+                // range last: sender | grid | range (no timer since phase 26).
                 bool unknown = PingRowText.UnknownPosition(row.Ping.Kind == PingKind.Target, GameRange.OwnSide(row.Ping),
                     GameRange.Accurate(row.Ping, PingRowText.RowAccuracyMetres));
                 (string grid, string range) = PingRowText.Columns(unknown, TabUi.GridText(PingPositions.Map(row.Ping)), row.DistanceLabel);
-                r.Ui.Line.Set(row.Sender, row.RemainingLabel, grid, range);
+                r.Ui.Line.Set(row.Sender, grid, range);
                 r.Ui.Line.SetColour(mark.LabelColour);
                 r.Ui.SetBox(!PingService.Hidden.IsHidden(row.Ping));
                 lines.Add(r.Ui.Line);
             }
-            // The time, grid and range columns as wide as their longest value in the unit system, the same in every row.
-            RowLine.Columns("PNG", lines, ColumnSamples.Time(), ColumnSamples.Grid(), ColumnSamples.Range(TabUi.DistanceText));
+            // The grid and range columns as wide as their longest value in the unit system, the same in every row.
+            RowLine.Columns("PNG", lines, ColumnSamples.Grid(), ColumnSamples.Range(TabUi.DistanceText));
             emptyText.gameObject.SetActive(list.Count == 0);
             pingList.Fit(list.Count);
         }
@@ -207,16 +207,10 @@ namespace NOPings.Game
 
             // The TGT tab's filter box: CLEAR / PINGS like CLEAR / TARGETS, the sharing line beside it (Seb, 2026-12-21).
             GameObject top = TgtLayout.TopBox(root.transform, "Clear box", m, refreshers);
-            // Phase 18 (Seb): full-name buttons across the box first, one per row, no caption; then Lifetime and Per player;
-            // CLEAR PINGS with its line at the bottom.
+            // Phase 18 (Seb): full-name buttons across the box first, one per row, no caption; then CLEAR PINGS
+            // with its line at the bottom (Lifetime and Per player went in phase 26).
             GameLook.Switches(top.transform, null, new[] { (PanelLabels.PingEntireTeam, Plugin.ShareWithTeam) }, refreshers, Changed);
             GameLook.Switches(top.transform, null, new[] { (PanelLabels.PingSounds, Plugin.PingSounds) }, refreshers, Changed);
-            GameLook.Choice(top.transform, "Lifetime", PanelChoices.Lifetimes.Length, i => PanelChoices.LifetimeLabels[i],
-                () => PanelChoices.NearestIndex(PanelChoices.Lifetimes, Plugin.Lifetime.Value),
-                i => Plugin.Lifetime.Value = (float)PanelChoices.Lifetimes[i], refreshers, Changed);
-            GameLook.Choice(top.transform, "Per player", PanelChoices.PingsPerPlayer.Length, i => PanelChoices.PingsPerPlayerLabels[i],
-                () => PanelChoices.NearestIndex(PanelChoices.PingsPerPlayer, Plugin.MaxPerPlayer.Value),
-                i => Plugin.MaxPerPlayer.Value = (int)PanelChoices.PingsPerPlayer[i], refreshers, Changed);
             float clearHeight = m != null && m.ClearSize.y > 10 ? m.ClearSize.y : 40;
             GameObject clearRow = GameLook.HRow(top.transform, "Clear", clearHeight);
             clearButton = GameLook.ClearStyle(clearRow.transform, PingRows.TwoLines("CLEAR PINGS"), clearHeight, () =>

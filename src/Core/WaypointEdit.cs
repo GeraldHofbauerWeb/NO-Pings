@@ -4,46 +4,7 @@ using System.Linq;
 
 namespace NOPings.Core
 {
-    /// <summary>
-    /// The WP tab's selected waypoint (phase 8, Seb 2026-12-21), apart from the route's current one. A row click selects
-    /// it, a click on the selected row clears the selection; a deleted or cleared waypoint clears it (see
-    /// <see cref="Resolve"/>), and the game side clears it when the WP tab closes and after a new waypoint is placed.
-    /// </summary>
-    public sealed class WaypointSelection
-    {
-        private (ulong sender, uint id)? selected;
-
-        public bool Any => selected.HasValue;
-
-        public bool IsSelected(Ping p) => p != null && selected.HasValue && selected.Value.sender == p.Sender && selected.Value.id == p.Id;
-
-        /// <summary>A row click: selects the waypoint, or clears the selection when it was the selected one. True when selected now.</summary>
-        public bool Click(Ping p)
-        {
-            if (p == null || p.Kind != PingKind.Waypoint) return false;
-            if (IsSelected(p))
-            {
-                selected = null;
-                return false;
-            }
-            selected = (p.Sender, p.Id);
-            return true;
-        }
-
-        public void Clear() => selected = null;
-
-        /// <summary>The selected waypoint among the listed ones; one that is gone (deleted, cleared) clears the selection.</summary>
-        public Ping Resolve(IEnumerable<Ping> listed)
-        {
-            if (!selected.HasValue) return null;
-            (ulong sender, uint id) key = selected.Value;
-            Ping p = listed.FirstOrDefault(w => w.Sender == key.sender && w.Id == key.id && w.Kind == PingKind.Waypoint);
-            if (p == null) selected = null;
-            return p;
-        }
-    }
-
-    /// <summary>What the WP tab's height and radius rows show: the selected waypoint's values, or those for new waypoints.</summary>
+    /// <summary>What the WP tab's height and radius rows show: the active waypoint's values, or without one those for new waypoints.</summary>
     public sealed class WaypointEditView
     {
         /// <summary>The waypoint the rows show and change; null for the values of new waypoints.</summary>
@@ -65,10 +26,10 @@ namespace NOPings.Core
 
         /// <param name="newHeightIndex">The height preset for new waypoints (the config).</param>
         /// <param name="newRadius">The radius for new waypoints (the config), also what a waypoint without its own completes at.</param>
-        public static WaypointEditView View(Ping selected, ulong self, Func<ulong, string> nameOf, bool imperial, int newHeightIndex,
+        public static WaypointEditView View(Ping active, ulong self, Func<ulong, string> nameOf, bool imperial, int newHeightIndex,
             double newRadius, RouteState route)
         {
-            if (selected == null)
+            if (active == null)
                 return new WaypointEditView
                 {
                     Target = null,
@@ -77,14 +38,14 @@ namespace NOPings.Core
                     HeightIndex = WaypointHeights.Clamp(newHeightIndex),
                     RadiusIndex = PanelChoices.RadiusIndex(newRadius),
                 };
-            bool own = CanEdit(selected, self);
+            bool own = CanEdit(active, self);
             return new WaypointEditView
             {
-                Target = selected,
+                Target = active,
                 Editable = own,
-                Caption = WaypointList.Title(selected, self, nameOf) + (own ? "" : " (read only)"),
-                HeightIndex = WaypointHeights.IndexOf(selected.Altitude, imperial),
-                RadiusIndex = PanelChoices.RadiusIndex(route != null ? route.RadiusOf(selected, newRadius) : newRadius),
+                Caption = WaypointList.Title(active, self, nameOf) + (own ? "" : " (read only)"),
+                HeightIndex = WaypointHeights.IndexOf(active.Altitude, imperial),
+                RadiusIndex = PanelChoices.RadiusIndex(route != null ? route.RadiusOf(active, newRadius) : newRadius),
             };
         }
 
@@ -95,24 +56,14 @@ namespace NOPings.Core
         public static Ping WithAltitude(Ping p, double? altitude) =>
             new Ping(p.Sender, p.Id, p.Kind, p.X, p.Z, p.UnitId, p.Created, p.Source, p.Number, altitude, p.Label, p.Ttl);
 
-        /// <summary>
-        /// Whose route NEXT steps (0.8.0, Seb 2026-12-21: DELETE became NEXT): the selected waypoint's owner's, else the own
-        /// route. Deleting is by unticking a row or by CLEAR.
-        /// </summary>
-        public static ulong NextOwner(Ping selected, ulong self) => selected != null ? selected.Sender : self;
-
         /// <summary>A row's checkmark (0.8.0, the PNG rule): an own waypoint is deleted for everyone, a wingman's hidden here only.</summary>
         public static PingCheck Check(Ping p, ulong self, bool hiddenNow) => PingVisibility.Click(p, self, hiddenNow);
 
         /// <summary>
-        /// What SET CURRENT makes current: the selected waypoint, own or a wingman's (routes are local), unless it is its
-        /// route's current one already.
+        /// Whether this is the own waypoint placed last (phase 26, Seb's option B): a new waypoint copies its height and radius,
+        /// so a change to it also changes the values for new ones; a change to an earlier one does not.
         /// </summary>
-        public static Ping SetCurrentTarget(Ping selected, Ping currentOfItsOwner)
-        {
-            if (selected == null) return null;
-            bool already = currentOfItsOwner != null && currentOfItsOwner.Sender == selected.Sender && currentOfItsOwner.Id == selected.Id;
-            return already ? null : selected;
-        }
+        public static bool IsLastPlaced(Ping p, IEnumerable<Ping> waypoints) =>
+            p != null && RouteState.Ordered(waypoints, p.Sender).LastOrDefault()?.Id == p.Id;
     }
 }

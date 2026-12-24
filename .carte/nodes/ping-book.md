@@ -1,7 +1,7 @@
 ---
 kind: class
 title: PingBook
-summary: "The active pings of all players: one list per sender, a cap that drops the oldest, a lifetime per kind, remove-last, clear, sweep, snapshot."
+summary: "The active pings of all players: one list per sender, a cap that drops the oldest, no lifetime for player pings, remove-last, clear, sweep, snapshot."
 anchors:
   - path: src/Core/PingBook.cs
     symbol: PingBook
@@ -43,3 +43,6 @@ One ping per unit: `Superseded`, `LastMerged`, `OnUnit`, `PingedUnits` (0.14.4, 
 
 ## 0.15.0 (phase 24)
 Phase 24: no player ping on a unit with an active commander target (`Superseded`); a commander target takes over a unit's player pings (`LastMerged`); `CommanderTarget`, `CommanderOn`, `CommanderUnits`.
+
+## 0.17.0 (phase 26)
+No player lifetime: `PingLimits` holds only the caps (10 pings, 10 waypoints, fixed); only a server ping with a TTL expires. `ApplyLimits` is gone.

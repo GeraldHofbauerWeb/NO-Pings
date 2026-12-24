@@ -39,12 +39,8 @@ namespace NOPings.Core
             var rows = new List<WaypointRow>();
             var owners = all.Where(p => p.Kind == PingKind.Waypoint).Select(p => p.Sender).Distinct()
                 .OrderBy(o => o == self ? 0 : 1).ThenBy(o => o == self ? "" : nameOf(o), StringComparer.OrdinalIgnoreCase).ToList();
-            var currents = new HashSet<(ulong, uint)>();
-            foreach (ulong owner in owners)
-            {
-                Ping c = route.Current(all, owner);
-                if (c != null) currents.Add((c.Sender, c.Id));
-            }
+            // Phase 26 (Seb): one active waypoint across all routes, so one marked row.
+            Ping active = route.Active(all, self);
             IEnumerable<Ping> ordered = RouteState.Ordered(all, self).Concat(owners.Where(o => o != self).SelectMany(o => RouteState.Ordered(all, o)));
             foreach (Ping p in ordered)
             {
@@ -57,7 +53,7 @@ namespace NOPings.Core
                     Range = rangeOf != null ? rangeOf(p) ?? ""
                         : viewer.HasValue ? formatDistance(Distance.Metres(viewer.Value.x, viewer.Value.z, at.x, at.z)) : "",
                     Own = p.Sender == self,
-                    Current = currents.Contains((p.Sender, p.Id)),
+                    Current = active != null && active.Sender == p.Sender && active.Id == p.Id,
                     Done = route.IsDone(p),
                     Hidden = route.IsHidden(p),
                 });

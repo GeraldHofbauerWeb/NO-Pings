@@ -141,7 +141,8 @@ namespace NOPings.Core
     /// <summary>
     /// The server's copies of its clients' own pings, waypoints, wingman lists and route states (phase 4), per team.
     /// A client sends only what is his: the sender in every line must be the connection's player, and his team is the
-    /// one the server knows for him, not one he claims. Player pings expire with the default lifetimes here.
+    /// one the server knows for him, not one he claims. Player pings stay until removed, as on the clients (phase 26);
+    /// those on a destroyed unit go with <see cref="DropTargets"/>, because the clients drop them without a message.
     /// </summary>
     public sealed class ServerCopies
     {
@@ -155,7 +156,7 @@ namespace NOPings.Core
             public HashSet<uint> Done = new HashSet<uint>();
         }
 
-        private readonly PingBook book = new PingBook(new PingLimits(maxPerSender: 20, maxWaypoints: 50));
+        private readonly PingBook book = new PingBook(new PingLimits(maxWaypoints: 50));
         private readonly Dictionary<ulong, Sender> senders = new Dictionary<ulong, Sender>();
         /// <summary>Phase 8: the owners' arrival radii of their waypoints, kept and dropped with the waypoint copies.</summary>
         private readonly Dictionary<(ulong, uint), double> radii = new Dictionary<(ulong, uint), double>();
@@ -300,6 +301,14 @@ namespace NOPings.Core
             List<Ping> gone = book.Sweep(now);
             if (gone.Count > 0) PruneRadii();
             return gone;
+        }
+
+        /// <summary>Phase 26: takes out the player pings on units that are gone (destroyed or despawned); returns them.</summary>
+        public List<Ping> DropTargets(Func<uint, bool> gone, double now)
+        {
+            List<Ping> dead = PingsOf(null, now).Where(p => p.Kind == PingKind.Target && p.UnitId != 0 && gone(p.UnitId)).ToList();
+            foreach (Ping p in dead) book.Remove(p.Sender, p.Id);
+            return dead;
         }
 
         /// <summary>A team's player pings (all teams for null).</summary>

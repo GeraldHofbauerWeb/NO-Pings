@@ -1,7 +1,7 @@
 ---
 kind: class
 title: Plugin
-summary: "BepInEx entry point: config (bindings, the one ping lifetime, display, debug, the 0.6.0 migration), Harmony patches one class at a time, and the frame loop on its own GameObject."
+summary: "BepInEx entry point: config (bindings, display, debug, the migrations), Harmony patches one class at a time, and the frame loop on its own GameObject."
 anchors:
   - path: src/Plugin.cs
     symbol: Plugin
@@ -66,3 +66,6 @@ ConfigVersion 6: the arrival radius moves onto 1, 3, 5, 8 nm. The config's chang
 
 ## 0.15.0 (phase 24)
 The config keys `Display.AcceptedRequests` / `Display.Objectives` are kept but unused; `Display.MissionTargets` is the COMMANDER switch.
+
+## 0.17.0 (phase 26)
+`Pings.Lifetime`, `Pings.MaxPerPlayer` and `Controls.DefaultClicksApplied` leave the config (`ConfigVersion` 7, `Forget`); `Controls.DefaultActionKeysApplied` is new.

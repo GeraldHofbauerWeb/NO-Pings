@@ -2024,8 +2024,9 @@ Seb's four points after the multiplayer test; his answers to the open questions 
   team when PING ENTIRE TEAM goes on, get the pings already placed. A wingman who is deselected keeps those he has until
   they are removed.
 - **Keys** (Controls > NO-Pings): Ping modifier, Set ping, Remove ping, Set ground ping (new, id 4105, map and cockpit, never a
-  unit), Lock all pings, Set waypoint, Clear all pings. P and O are given to Set ping and Set waypoint once, only while the
-  action is unbound and the key is free. The "(click)" actions are hidden (not assignable) and their saved bindings deleted;
+  unit), Lock all pings, Set waypoint. P and O are given to Set ping and Set waypoint once, only while the
+  action is unbound and the key is free. The separate "Clear all pings" key is gone too (Seb: there is
+  a button; holding Remove ping clears all as well). It and the "(click)" actions are hidden (not assignable) and their saved bindings deleted;
   the left and right mouse button with the modifier are fixed.
 - **One active waypoint** across all routes (`RouteState.Active`): click a row to make it active; DONE (or flying within the
   radius) completes it and the next in line follows. SET CURRENT, NEXT and the separate selection are gone. HUD and map mark
@@ -2034,8 +2035,6 @@ Seb's four points after the multiplayer test; his answers to the open questions 
 
 **Mixed versions:** the server half before 0.17.0 drops its copies after 30 s, and older clients expire pings by their own
 timer without telling anyone, so everyone and the server need 0.17.0.
-
-**Open (Seb):** whether "Clear all pings" stays a key of its own; holding Remove ping and the CLEAR PINGS button do the same.
 
 ## Phases
 
@@ -2288,7 +2287,7 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 154 | Lock pings | A button on the PNG tab and an unbound key add all visible pinged enemy units to the current targets, the nearest on top; TGT filters respected, pings stay (Gerry, 2026-12-23; 0.16.0) |
 | 155 | Permanent pings | Player pings have no timer: they stay until removed; 10 per player, fixed, the 11th drops the oldest; supersedes the lifetime and per-player choices (Seb, 2026-12-24; 0.17.0) |
 | 156 | Waypoints on the map only | No waypoint from the cockpit view with any binding (Seb, 2026-12-24; 0.17.0) |
-| 157 | Keys | Seven rows; Set ground ping new; P = Set ping and O = Set waypoint once, only when unbound and free; the map clicks fixed (Seb, 2026-12-24; 0.17.0) |
+| 157 | Keys | Six rows; Set ground ping new; no key for Clear all pings (button, or hold Remove ping); P = Set ping and O = Set waypoint once, only when unbound and free; the map clicks fixed (Seb, 2026-12-24; 0.17.0) |
 | 158 | One active waypoint | Across all routes; a row click selects it, a wingman's pauses the own route until it is finished; one DONE button (Seb, 2026-12-24; 0.17.0) |
 | 159 | Values for new waypoints | HEIGHT and REACHED WITHIN change the active waypoint only; a new one copies the last placed (option B, a try; Seb, 2026-12-24; 0.17.0) |
 | 160 | Server copies | The server half keeps player pings until removed and drops those on destroyed units itself (2026-12-24; 0.17.0) |

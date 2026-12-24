@@ -46,7 +46,6 @@ namespace NOPings.Game
                 // Phase 22 (Seb, 2026-12-21): like the game's unlock key, held to the press delay it clears all own pings;
                 // a short press then removes the last one on release (ChordTracker).
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.ClearAll, Binding.Direct(RewiredActions.UnpingLast, hold: true)));
-                bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.ClearAll, Binding.Direct(RewiredActions.ClearAll)));
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.PlaceWaypoint, Binding.Direct(RewiredActions.PlaceWaypoint)));
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.LockPings, Binding.Direct(RewiredActions.LockPings)));
                 bindings.Add(new KeyValuePair<PingAction, Binding>(PingAction.GroundPing, Binding.Direct(RewiredActions.GroundPing)));

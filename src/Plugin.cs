@@ -187,7 +187,7 @@ namespace NOPings
             MigrateChoices();
 
             InGameControls = Config.Bind("Controls", "InGameControls", true,
-                "Adds the NO-Pings keys (Ping modifier, Set ping, Remove ping, Set ground ping, Lock all pings, Set waypoint, Clear all pings) to the game's own controls settings. " +
+                "Adds the NO-Pings keys (Ping modifier, Set ping, Remove ping, Set ground ping, Lock all pings, Set waypoint) to the game's own controls settings. " +
                 "Set to false if the game's controls ever misbehave with them; the bindings below then work as they are.");
             DefaultActionKeysApplied = Config.Bind("Controls", "DefaultActionKeysApplied", false,
                 "Set by the mod once it has offered \"Set ping\" (P) and \"Set waypoint\" (O) their default keys; an action that has a " +

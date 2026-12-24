@@ -2036,6 +2036,19 @@ Seb's four points after the multiplayer test; his answers to the open questions 
 **Mixed versions:** the server half before 0.17.0 drops its copies after 30 s, and older clients expire pings by their own
 timer without telling anyone, so everyone and the server need 0.17.0.
 
+## Phase 27 (Seb, 2026-12-24): small adjustments and UI cleanup
+
+### Built (NO-Pings 0.17.1, 2026-12-24, client only)
+
+- **LOCK PINGS** in the target ping's colour (the colour settings' "NO-Pings Enemy Unit Ping") while there is something to lock.
+- **WING:** the Show switches PLAYER and COMMANDER are gone, every ping shows; their config entries go (ConfigVersion 8), with
+  the two unused since phase 24. Two lines say where the keys and the colours are set.
+- **CLEAR PINGS** (also holding Remove ping, and the modifier with the held unlock key) removes the own pings for everyone and
+  hides the other players' on this client, as unticking does; ticking a row shows it again. Commander markers and later pings
+  stay visible. The button is red while there is either.
+- **Hints** in the empty PNG and WP lists name the player's real keys (`RewiredActions.KeyOf`, `ControlHints`): the first
+  binding, keyboard before mouse before stick, or that there is none. Bindings typed into the config file are not named.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -2110,6 +2123,8 @@ timer without telling anyone, so everyone and the server need 0.17.0.
     2026-12-23 as 0.16.0, tested by Gerry.
 26. Permanent pings, one active waypoint, tidier keys (above, Seb 2026-12-24). Built 2026-12-24 as 0.17.0, in-game and
     server test open.
+27. LOCK PINGS orange, no Show switches, hints with the real keys, CLEAR PINGS hides the others' (above, Seb 2026-12-24).
+    Built 2026-12-24 as 0.17.1, in-game test open.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -2291,3 +2306,6 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 158 | One active waypoint | Across all routes; a row click selects it, a wingman's pauses the own route until it is finished; one DONE button (Seb, 2026-12-24; 0.17.0) |
 | 159 | Values for new waypoints | HEIGHT and REACHED WITHIN change the active waypoint only; a new one copies the last placed (option B, a try; Seb, 2026-12-24; 0.17.0) |
 | 160 | Server copies | The server half keeps player pings until removed and drops those on destroyed units itself (2026-12-24; 0.17.0) |
+| 161 | Show switches | Gone: player and commander pings always show; supersedes the WING Show row (Seb, 2026-12-24; 0.17.1) |
+| 162 | CLEAR PINGS | Removes the own pings, hides the other players' here (ticking shows them again); commander markers stay; the held keys do the same (Seb, 2026-12-24; 0.17.1) |
+| 163 | Control hints | The empty lists name the keys the player has set, or that there are none; the PNG hint leaves out the map click (Seb, 2026-12-24; 0.17.1) |

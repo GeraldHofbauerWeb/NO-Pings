@@ -85,34 +85,13 @@ namespace NOPings.Core
         public static PingCategory CategoryOf(PingKind kind) => IsWaypoint(kind) || IsRetired(kind) ? PingCategory.Waypoint : PingCategory.Ping;
     }
 
-    /// <summary>Which ping types the player wants to see (the settings tab on the map).</summary>
-    public sealed class DisplaySettings
+    /// <summary>
+    /// Which pings a client shows: the players' and the commander's mission targets, always (phase 27, Seb 2026-12-24: the
+    /// two Show switches went; a single ping is hidden with its checkmark). Phase 24: never the sources AcceptedRequest and
+    /// Objective, whoever sends them (an older NO-Commander still may); the server half accepts them for PingApi v1.
+    /// </summary>
+    public static class DisplaySettings
     {
-        public bool PlayerPings { get; set; } = true;
-        public bool MissionTargets { get; set; } = true;
-        public bool AcceptedRequests { get; set; } = true;
-        public bool Objectives { get; set; } = true;
-
-        /// <summary>
-        /// Own pings always show: switching player pings off hides the teammates' ones, and the player still sees
-        /// what he placed (and can remove it).
-        /// </summary>
-        /// <remarks>
-        /// Phase 24 (Seb, 2026-12-22: commander pings are for mission targets): a client never shows the sources
-        /// AcceptedRequest and Objective, whoever sends them (an older NO-Commander still may); the server half keeps
-        /// accepting them for PingApi v1. Their switches are kept for old configs and no longer used.
-        /// </remarks>
-        public bool Shows(PingSource source, bool own)
-        {
-            switch (source)
-            {
-                case PingSource.Player: return own || PlayerPings;
-                case PingSource.MissionTarget: return MissionTargets;
-                default: return false;
-            }
-        }
-
-        /// <summary>The sources a client shows at all (phase 24): the players' and the commander's mission targets.</summary>
         public static bool ShownOnClients(PingSource source) => source == PingSource.Player || source == PingSource.MissionTarget;
     }
 }

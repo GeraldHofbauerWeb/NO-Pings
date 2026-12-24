@@ -69,3 +69,6 @@ Phase 24: commander rows: icon and code in lemon, sender "CMD ...", timer blank.
 
 ## 0.17.0 (phase 26)
 Lifetime and Per player are gone from the top box, the time column from the rows: sender | grid | range.
+
+## 0.17.1 (phase 27)
+CLEAR PINGS calls `PingService.ClearAll`; LOCK PINGS is painted in the enemy unit ping's colour; the empty list's hint comes from `ControlHints.Pings`.

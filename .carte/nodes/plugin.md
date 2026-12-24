@@ -69,3 +69,6 @@ The config keys `Display.AcceptedRequests` / `Display.Objectives` are kept but u
 
 ## 0.17.0 (phase 26)
 `Pings.Lifetime`, `Pings.MaxPerPlayer` and `Controls.DefaultClicksApplied` leave the config (`ConfigVersion` 7, `Forget`); `Controls.DefaultActionKeysApplied` is new.
+
+## 0.17.1 (phase 27)
+`Display.PlayerPings`, `MissionTargets`, `AcceptedRequests` and `Objectives` leave the config (`ConfigVersion` 8).

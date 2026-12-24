@@ -110,16 +110,17 @@ namespace NOPings.Game
                 : 0;
             // Seb (2026-12-21): only where the pings go, one short line ("Pings: wingmen (2)").
             statusText.text = PingRows.ShareLine(Plugin.ShareWithTeam.Value, Wingmen.Online().Count(e => e.Selected));
-            // The game's clear button: red while there is something to clear, grey without.
-            clearButton.Paint(own > 0 ? GameLook.Alert : GameLook.Idle);
-            // Phase 25: green while there is a pinged unit to lock.
-            lockButton.Paint(TargetPings.Count() > 0 ? GameLook.On : GameLook.Idle);
+            // The game's clear button: red while there is something to clear or, phase 27, to hide, grey without.
+            int others = PingService.Hidden.OthersShown(PingService.Book.Snapshot(now, PingCategory.Ping), PingService.Self).Count;
+            clearButton.Paint(own + others > 0 ? GameLook.Alert : GameLook.Idle);
+            // Phase 27 (Seb): in the target ping's colour while there is a pinged unit to lock (green before).
+            lockButton.Paint(TargetPings.Count() > 0 ? PingLocks.PingColour(friendly: false) : GameLook.Idle);
+            emptyText.text = ControlHints.Pings(RewiredActions.KeyOf(RewiredActions.Ping), RewiredActions.ModifierName(), RewiredActions.KeyOf("Select"));
         }
 
         /// <summary>A setting changed (phase 17: the ping settings live here now): applied at once, shown now.</summary>
         private static void Changed()
         {
-            PingService.ApplyConfig();
             listedRevision = -1;
             Refresh();
         }
@@ -215,7 +216,7 @@ namespace NOPings.Game
             GameObject clearRow = GameLook.HRow(top.transform, "Clear", clearHeight);
             clearButton = GameLook.ClearStyle(clearRow.transform, PingRows.TwoLines("CLEAR PINGS"), clearHeight, () =>
             {
-                if (PingService.ClearOwn() > 0) Sounds.Play(PingSound.ClearAll);
+                if (PingService.ClearAll() > 0) Sounds.Play(PingSound.ClearAll);
                 listedRevision = -1;
                 Refresh();
             }, m != null ? m.ClearSize : (Vector2?)null);
@@ -237,7 +238,7 @@ namespace NOPings.Game
 
             rowHeight = GameLook.RowHeight(28);
             pingList = GameLook.List(root.transform, "Ping list", MinRows, rowHeight, 5, fill: true);
-            emptyText = GameLook.ListNote(pingList, "No active pings.");
+            emptyText = GameLook.ListNote(pingList, "");
         }
 
         private static PingListRow PingRowUi(Transform parent, int index)

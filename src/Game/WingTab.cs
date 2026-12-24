@@ -13,8 +13,8 @@ namespace NOPings.Game
     // size; phase 13: titles never shrink). First the group box: "HIGHLIGHT OUTDATED CONTACTS" and "WINGMAN NAMES ON HUD"
     // (phase 18, full-name buttons; "Pings to WHOLE TEAM" went to the PNG tab in phase 17), the players
     // (you, the wingmen on the server with their colour swatch and box = gets my waypoints and pings, REMOVE; the other
-    // teammates with the mod, ASK) and the requests (ACCEPT, DECLINE). Then the settings box: what shows (PLAYER,
-    // COMMANDER since phase 24) and the keys hint. A ping on a friendly player asks nothing since 0.8.0 (it is a friendly unit ping): ASK here
+    // teammates with the mod, ASK) and the requests (ACCEPT, DECLINE). Then the settings box: where the keys
+    // and the colours are set (phase 27; the Show switches went). A ping on a friendly player asks nothing since 0.8.0 (it is a friendly unit ping): ASK here
     // is the way to ask.
     internal static class WingTab
     {
@@ -113,7 +113,6 @@ namespace NOPings.Game
         /// <summary>Something changed (a click, a config value): show it now.</summary>
         private static void Changed()
         {
-            PingService.ApplyConfig();
             StaleColours.RepaintAll();
             nextRefresh = 0;
             Refresh();
@@ -166,14 +165,12 @@ namespace NOPings.Game
             requestsCaption.color = TabUi.OffColor;
             for (int i = 0; i < MaxRequestRows; i++) requestRows.Add(RequestRowFor(root.transform, i));
 
-            // The settings (from the PNG tab's Settings page, 0.6.0-0.7.0): MAP OPTIONS rows in an outlined group.
+            // The hints, in an outlined group.
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
             GameObject group = GameLook.Group(root.transform, "Settings box", refreshers);
-            // Phase 24 (Seb): the commander marks mission targets only; the request and objective switches went.
-            GameLook.Switches(group.transform, "Show", new[] { ("PLAYER", Plugin.ShowPlayerPings), ("COMMANDER", Plugin.ShowMissionTargets) },
-                refreshers, Changed);
-            // Phase 17 (Seb): the keys hint as the settings box's last line.
-            TabUi.Label(group.transform, "Keys: Controls > Edit bindings > NO-Pings.", 12, 16).color = TabUi.OffColor;
+            // Phase 27 (Seb): where the keys and the colours are set; the Show switches went, every ping shows.
+            TabUi.Label(group.transform, "Keys: " + ControlHints.KeysAt, 12, 16).color = TabUi.OffColor;
+            TabUi.Label(group.transform, "Colours: " + ControlHints.ColoursAt, 12, 16).color = TabUi.OffColor;
         }
 
         private static WingmanRowUi WingmanRowFor(Transform parent, int index)

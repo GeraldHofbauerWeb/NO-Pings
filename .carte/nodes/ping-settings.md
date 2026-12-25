@@ -72,3 +72,6 @@ Lifetime and Per player are gone from the top box, the time column from the rows
 
 ## 0.17.1 (phase 27)
 CLEAR PINGS calls `PingService.ClearAll`; LOCK PINGS is painted in the enemy unit ping's colour; the empty list's hint comes from `ControlHints.Pings`.
+
+## 0.17.2 (phase 28)
+Header "TARGET PINGS". LOCK PINGS prefers the players' targets, the commander's are the fallback (`Core.LockPings.Order`, `LockCandidate.Commander`).

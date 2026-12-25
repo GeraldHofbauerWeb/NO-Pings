@@ -6,8 +6,8 @@ using Ping = NOPings.Core.Ping;
 
 namespace NOPings.Game
 {
-    // LOCK PINGS (phase 25, Gerry 2026-12-23): the units of all pings drawn here (own, teammates', the commander's) become
-    // the player's targets, on top of the ones already locked. The steps are CombatHUD.SelectUnit's (0.35 IL): the HUD
+    // LOCK PINGS (phase 25, Gerry 2026-12-23): the units of the pings drawn here become the player's targets, on top of
+    // the ones already locked: the players' (own and teammates'), or the commander's while those give none (phase 28). The steps are CombatHUD.SelectUnit's (0.35 IL): the HUD
     // marker's SelectMarker (which also selects the map icon), without a marker DynamicMap.SelectIcon, then
     // WeaponManager.AddTargetList; done here one by one so the select sound plays once, not once per unit.
     // AddTargetList does not look for duplicates, so units already locked are left out. Client only, nothing is sent
@@ -69,6 +69,7 @@ namespace NOPings.Game
                 candidates.Add(new LockCandidate
                 {
                     UnitId = p.UnitId,
+                    Commander = p.Source != PingSource.Player,
                     Enemy = unit.NetworkHQ != null && unit.NetworkHQ != local,
                     Alive = !unit.disabled,
                     Known = (markers != null && markers.TryGetValue(unit, out HUDUnitMarker m) && m != null) ||

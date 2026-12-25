@@ -203,7 +203,7 @@ namespace NOPings.Game
             // 0.10.0: the boxes at the TGT tab's places (TgtLayout); the title in the TGT title's style and size.
             GameObject root = TgtLayout.Root(content, "NO-Pings screen", out TgtLayout.Measures m);
             TargetListSelector tgt = GameLook.Tgt();
-            GameLook.Title(root.transform, tgt != null && tgt.screen != null ? tgt.screen : source, "NO-PINGS", m, ShortName);
+            GameLook.Title(root.transform, tgt != null && tgt.screen != null ? tgt.screen : source, PanelLabels.PingsTitle, m, ShortName);
             TgtLayout.Gap(root.transform, m, m != null ? m.TitleToBox : 0);
 
             // The TGT tab's filter box: CLEAR / PINGS like CLEAR / TARGETS, the sharing line beside it (Seb, 2026-12-21).

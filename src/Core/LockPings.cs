@@ -16,20 +16,25 @@ namespace NOPings.Core
         public bool Filtered;
         /// <summary>Already in the target list; the game would add it a second time.</summary>
         public bool Locked;
+        /// <summary>Pinged by the commander, not by a player (phase 28).</summary>
+        public bool Commander;
         /// <summary>Metres from the player's aircraft.</summary>
         public double Distance;
     }
 
     /// <summary>
     /// LOCK PINGS (phase 25, Gerry 2026-12-23): which pinged units become targets, added to the ones already locked.
+    /// Phase 28 (Seb, 2026-12-25): the players' pings first; the commander's only while no player ping has a target.
     /// </summary>
     public static class LockPings
     {
         /// <summary>The most targets the game sends for a weapon station (WeaponManager.TargetListChanged).</summary>
         public const int MaxTargets = 128;
 
-        public static bool Lockable(LockCandidate c) =>
-            c.UnitId != 0 && c.Enemy && c.Alive && c.Known && !c.Filtered && !c.Locked;
+        /// <summary>A target for this player, locked already or not.</summary>
+        public static bool IsTarget(LockCandidate c) => c.UnitId != 0 && c.Enemy && c.Alive && c.Known && !c.Filtered;
+
+        public static bool Lockable(LockCandidate c) => IsTarget(c) && !c.Locked;
 
         /// <summary>
         /// The units to lock in the order to add them, each once: the farthest first, since the game puts every new target
@@ -39,7 +44,10 @@ namespace NOPings.Core
         {
             int room = MaxTargets - alreadyLocked;
             if (candidates == null || room <= 0) return new List<uint>();
-            List<uint> nearestFirst = candidates.Where(Lockable).OrderBy(c => c.Distance).Select(c => c.UnitId).Distinct().Take(room).ToList();
+            List<LockCandidate> targets = candidates.Where(IsTarget).ToList();
+            // A player's target counts even when it is locked already, so a second press does not add the commander's.
+            if (targets.Any(c => !c.Commander)) targets.RemoveAll(c => c.Commander);
+            List<uint> nearestFirst = targets.Where(Lockable).OrderBy(c => c.Distance).Select(c => c.UnitId).Distinct().Take(room).ToList();
             nearestFirst.Reverse();
             return nearestFirst;
         }

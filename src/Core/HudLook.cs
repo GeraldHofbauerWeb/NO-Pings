@@ -107,6 +107,8 @@ namespace NOPings.Core
     /// <summary>The full-name buttons of the tabs (phase 18, Seb): no caption column, upper case like the game's buttons.</summary>
     public static class PanelLabels
     {
+        /// <summary>The PNG tab's header, after the game's "TARGET SELECTION" (phase 28, Seb).</summary>
+        public const string PingsTitle = "TARGET PINGS";
         public const string PingEntireTeam = "PING ENTIRE TEAM", PingSounds = "PING SOUNDS", LockPings = "LOCK PINGS";
         /// <summary>The WP tab's switch, on two lines like its neighbours CLEAR WAYPOINTS and DONE (phase 27).</summary>
         public const string ShowRouteLines = "SHOW\nROUTE LINES";

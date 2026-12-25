@@ -2122,13 +2122,13 @@ timer without telling anyone, so everyone and the server need 0.17.0.
 24. Commander markers for mission targets only, in a look of their own (plan above, Seb 2026-12-22): no objective and
     request markers; commander marks above player marks; one marker per unit, the commander's wins; cleared at the
     official round end; lemon yellow `#F2FF00`, "CMD PRIO TGT" / "RECON"; housekeeping. NO-Pings' part built
-    2026-12-22 as 0.15.0, in-game test open; NO-Commander's part is its session's.
+    2026-12-22 as 0.15.0, worked in several live rounds (Seb, 2026-12-25); NO-Commander's part is its session's.
 25. LOCK PINGS (above, Gerry 2026-12-23): a button and a key that add the pinged enemy units to the target list. Built
     2026-12-23 as 0.16.0, tested by Gerry.
-26. Permanent pings, one active waypoint, tidier keys (above, Seb 2026-12-24). Built 2026-12-24 as 0.17.0, in-game and
-    server test open.
+26. Permanent pings, one active waypoint, tidier keys (above, Seb 2026-12-24). Built 2026-12-24 as 0.17.0, server
+    half live since; played in a live round as part of 0.17.1.
 27. LOCK PINGS orange, no Show switches, hints with the real keys, CLEAR PINGS hides the others' (above, Seb 2026-12-24).
-    Built 2026-12-24 as 0.17.1, in-game test open.
+    Built 2026-12-24 as 0.17.1, used by several players in a live round, no issues found so far (Seb, 2026-12-25).
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under

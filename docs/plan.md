@@ -2053,6 +2053,15 @@ timer without telling anyone, so everyone and the server need 0.17.0.
 - **PNG:** CLEAR PINGS and LOCK PINGS take the TGT buttons' text settings too (fixed size, no margin). The frames had their
   60x40 already; the text shrank to fit (panel dump of 0.16.0).
 
+## Phase 28 (Seb, 2026-12-25): LOCK PINGS priority, the PNG header
+
+### Built (NO-Pings 0.17.2, 2026-12-25, client only)
+
+- **LOCK PINGS** (button and key) takes the players' pinged targets, own and teammates'; the commander's CMD PRIO TGT only while
+  no player ping has a target. Player targets already locked still count, so a second press adds nothing; a player ping that
+  cannot be locked (ground, friendly, hidden, unknown, filtered) does not. A unit pinged by both counts as a player's.
+- **PNG header** "TARGET PINGS" instead of "NO-PINGS", like the game's "TARGET SELECTION".
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -2129,6 +2138,8 @@ timer without telling anyone, so everyone and the server need 0.17.0.
     half live since; played in a live round as part of 0.17.1.
 27. LOCK PINGS orange, no Show switches, hints with the real keys, CLEAR PINGS hides the others' (above, Seb 2026-12-24).
     Built 2026-12-24 as 0.17.1, used by several players in a live round, no issues found so far (Seb, 2026-12-25).
+28. LOCK PINGS prefers the players' pings, PNG header TARGET PINGS (above, Seb 2026-12-25). Built 2026-12-25 as 0.17.2,
+    in-game test open.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -2313,3 +2324,4 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 161 | Show switches | Gone: player and commander pings always show; supersedes the WING Show row (Seb, 2026-12-24; 0.17.1) |
 | 162 | CLEAR PINGS | Removes the own pings, hides the other players' here (ticking shows them again); commander markers stay; the held keys do the same (Seb, 2026-12-24; 0.17.1) |
 | 163 | Control hints | The empty lists name the keys the player has set, or that there are none; the PNG hint leaves out the map click (Seb, 2026-12-24; 0.17.1) |
+| 164 | LOCK PINGS priority | Players' pings first, the commander's only while those give no target; supersedes "all visible pings" of phase 25 (Seb, 2026-12-25; 0.17.2) |

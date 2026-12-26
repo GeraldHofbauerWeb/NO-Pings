@@ -14,7 +14,7 @@ namespace NOPings.Game
     {
         private static Dictionary<Unit, ulong> owners = new Dictionary<Unit, ulong>();
         private static float next;
-        private static Color colour = new Color32(0x00, 0xB4, 0x00, 255);
+        private static Color colour = new Color32(0x00, 0xFF, 0xFF, 255);
         private static string parsedFrom;
 
         internal static int Revision { get; private set; }

@@ -2084,6 +2084,8 @@ timer without telling anyone, so everyone and the server need 0.17.0.
 - **0.18.1 (Seb, 2026-12-26), client only:** the target's code under the player's name in ORDERS is gone (confusing): the
   player's name and the line only. "WINGMAN NAMES ON HUD" shows the name without the aircraft type; while the switch is on
   the game's own tag on a wingman one looks at does the same.
+- **Wingman colour back to `#00FFFF` in 0.18.1 (Seb, 2026-12-26):** the green of 0.18.0 was never saved as a default, so nothing
+  has to be moved; an own colour set before is kept.
 - **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
 
 ## Phases
@@ -2353,5 +2355,5 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 164 | LOCK PINGS priority | Players' pings first, the commander's only while those give no target; supersedes "all visible pings" of phase 25 (Seb, 2026-12-25; 0.17.2) |
 | 165 | Player colours | Four, chosen by each player for himself and seen by everyone; green by default; only the number is synced, a recoloured row stays local; supersedes 39 and the Player 1-8 rows of 88 (Seb, 2026-12-26; 0.18.0) |
 | 166 | Pinged units | Keep orange and teal, whatever the player's colour (Seb, 2026-12-26) |
-| 167 | Wingman colour | Default `#00B400`, darker than the HUD green; supersedes the `#00FFFF` of 56 and 57 (Seb, 2026-12-26; 0.18.0) |
+| 167 | Wingman colour | Default `#00B400`, darker than the HUD green; supersedes the `#00FFFF` of 56 and 57 (Seb, 2026-12-26; 0.18.0). Reverted in 0.18.1: `#00FFFF` again (Seb) |
 | 168 | Wingman info modes | INFO and AMMO without the target line; ORDERS the name, the target's code and the line, only for targets the side knows; supersedes that part of 55 (Seb, 2026-12-26; 0.18.0). 0.18.1: ORDERS without the target's code, only the name and the line (Seb) |

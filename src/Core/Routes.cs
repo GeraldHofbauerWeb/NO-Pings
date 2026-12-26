@@ -460,19 +460,18 @@ namespace NOPings.Core
     public static class WingmanColour
     {
         /// <summary>
-        /// Phase 29 (Seb, 2026-12-26): a darker green, apart from the HUD green #00FF00 and the map's muted green fields
-        /// (compared on a screenshot of the map; #00A000 is the second choice).
+        /// Cyan, the default until 0.17.2 and again since 0.18.1 (Seb, 2026-12-26).
         /// </summary>
-        public const string Default = "#00B400";
+        public const string Default = "#00FFFF";
 
-        /// <summary>The default until 0.17.2.</summary>
-        public const string RetiredDefault = "#00FFFF";
+        /// <summary>The default of 0.18.0 only, a darker green.</summary>
+        public const string RetiredDefault = "#00B400";
 
         public static bool Applies(bool wingmanAircraft, bool selected) => wingmanAircraft && !selected;
 
         /// <summary>The configured colour, or the default when the text is no "#RRGGBB".</summary>
         public static (byte r, byte g, byte b) Parse(string hex) =>
-            PlayerColours.TryParse(hex == null ? null : hex.Trim().ToUpperInvariant(), out (byte r, byte g, byte b) c) ? c : ((byte)0x00, (byte)0xB4, (byte)0x00);
+            PlayerColours.TryParse(hex == null ? null : hex.Trim().ToUpperInvariant(), out (byte r, byte g, byte b) c) ? c : ((byte)0x00, (byte)0xFF, (byte)0xFF);
     }
 
     /// <summary>

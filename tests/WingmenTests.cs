@@ -205,7 +205,7 @@ public class PlayerColourTests
     }
 
     [Fact]
-    public void TheWingmanGreen_IsApartFromTheHudGreen() =>
+    public void TheWingmanColour_IsApartFromTheHudGreen() =>
         Assert.True(DeltaE(WingmanColour.Default, "#00FF00") >= 18, DeltaE(WingmanColour.Default, "#00FF00").ToString());
 
     [Theory]

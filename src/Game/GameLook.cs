@@ -305,11 +305,13 @@ namespace NOPings.Game
                     rt.localRotation = Quaternion.identity;
                     if (m != null && m.TitleWidth > 1)
                     {
+                        // Centred on the TGT title's middle, whatever the copy's scale (0.18.1, Seb).
+                        (double centre, double width) = NOPings.Core.PanelTitle.Place(m.TitleLeft, m.TitleWidth, m.Left, rt.localScale.x);
                         rt.anchorMin = new Vector2(0, 0);
                         rt.anchorMax = new Vector2(0, 1);
-                        rt.pivot = new Vector2(0, 0.5f);
-                        rt.offsetMin = new Vector2(m.TitleLeft - m.Left, 0);
-                        rt.offsetMax = new Vector2(m.TitleLeft - m.Left + m.TitleWidth, 0);
+                        rt.pivot = new Vector2(0.5f, 0.5f);
+                        rt.sizeDelta = new Vector2((float)width, 0);
+                        rt.anchoredPosition = new Vector2((float)centre, 0);
                     }
                     else TabUi.Stretch(rt, 0, 0);
                     titles.RemoveAll(e => e.tab == tab || e.ours == null);

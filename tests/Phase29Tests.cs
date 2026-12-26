@@ -148,3 +148,16 @@ public class PlayerColourWireTests
         Assert.Empty(copies.ColoursFor("Boscali", Gerry));
     }
 }
+
+public class PanelTitlePlaceTests
+{
+    [Fact]
+    public void TheTitle_SitsInTheMiddleOfTheColumn()
+    {
+        // The TGT panel of 2026-12-26: 450 wide, insets 5, title 80 wide at 185, drawn at scale 0.5 (160 in its own units).
+        (double centre, double width) = PanelTitle.Place(185, 80, 5, 0.5);
+        Assert.Equal((450 - 5 - 5) / 2.0, centre);
+        Assert.Equal(160, width);
+        Assert.Equal((220.0, 80.0), PanelTitle.Place(185, 80, 5, 1));
+    }
+}

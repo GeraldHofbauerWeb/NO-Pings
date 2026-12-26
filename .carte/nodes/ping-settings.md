@@ -75,3 +75,6 @@ CLEAR PINGS calls `PingService.ClearAll`; LOCK PINGS is painted in the enemy uni
 
 ## 0.17.2 (phase 28)
 Header "TARGET PINGS". LOCK PINGS prefers the players' targets, the commander's are the fallback (`Core.LockPings.Order`, `LockCandidate.Commander`).
+
+## 0.18.1
+The header is centred (`Core.PanelTitle.Place`): the TGT title is drawn at half scale, its width is scaled back up. Shared by PNG, WP and WING through `GameLook.Title`.

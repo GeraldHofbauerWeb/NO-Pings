@@ -2088,6 +2088,8 @@ timer without telling anyone, so everyone and the server need 0.17.0.
   has to be moved; an own colour set before is kept.
 - **Player colour 2 is the wingman blue `#00FFFF` since 0.18.1 (Seb, 2026-12-26):** `#5C7CFF` was too dark. The server half uses
   the new shade in PingApi's `Colour` only after a server update.
+- **Tab headers centred in 0.18.1 (Seb, 2026-12-26: PNG):** the TGT title is drawn at half scale and our copy took the scaled
+  width from its left edge, so it sat 20 px too far left. One fix for PNG, WP and WING (`Core.PanelTitle.Place`).
 - **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
 
 ## Phases

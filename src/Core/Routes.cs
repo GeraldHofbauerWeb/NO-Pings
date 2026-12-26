@@ -385,14 +385,14 @@ namespace NOPings.Core
         Nothing,
         /// <summary>The game's own tooltip all the time (speed, altitude and heading, or the weapons), without the target line.</summary>
         GameTooltip,
-        /// <summary>His name, and the locked target's code with the line to it, in the tooltip's look (phase 29).</summary>
-        NameAndTarget,
+        /// <summary>His name only, and the line to his locked target, in the tooltip's look (phase 29; no target name since 0.18.1).</summary>
+        NameAndLine,
     }
 
     /// <summary>
     /// Seb (2026-12-20, phase 6): a wingman's map info follows the game's own tooltip mode, no switch of the mod's. HIDE
     /// shows nothing extra; INFO and AMMO show the game's tooltip all the time; ORDERS shows the name and, since phase 29
-    /// (Seb, 2026-12-26), the locked target with the line to it, which left INFO and AMMO. One per wingman while the map is
+    /// (Seb, 2026-12-26), the line to the locked target, which left INFO and AMMO. One per wingman while the map is
     /// open; none while the game's own hover shows the same aircraft, so it is not drawn twice.
     /// </summary>
     public static class WingmanInfo
@@ -405,7 +405,7 @@ namespace NOPings.Core
                 case TooltipMode.Ammo:
                     return WingmanDisplay.GameTooltip;
                 case TooltipMode.Order:
-                    return WingmanDisplay.NameAndTarget;
+                    return WingmanDisplay.NameAndLine;
                 default:
                     return WingmanDisplay.Nothing;
             }
@@ -413,20 +413,6 @@ namespace NOPings.Core
 
         public static bool Shows(WingmanDisplay display, bool mapMaximized, bool online, bool hasAircraftIcon, bool hoveredByGame) =>
             display != WingmanDisplay.Nothing && mapMaximized && online && hasAircraftIcon && !hoveredByGame;
-
-        /// <summary>
-        /// ORDERS: the player's name and, on a second line, the first locked target's code with "+n" for the other ones.
-        /// Only targets the side knows a position for count; when the first is not known, the name stays alone, so nothing
-        /// unknown is given away. <paramref name="line"/>: draw the line to the first target.
-        /// </summary>
-        public static string OrdersText(string name, IReadOnlyList<(string code, bool known)> targets, out bool line)
-        {
-            line = targets != null && targets.Count > 0 && targets[0].known;
-            if (!line) return name ?? "";
-            int more = 0;
-            for (int i = 1; i < targets.Count; i++) if (targets[i].known) more++;
-            return (name ?? "") + "\n" + targets[0].code + (more > 0 ? " +" + more.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
-        }
 
         /// <summary>
         /// Phase 23 (Seb: "once is enough"): our copy of a wingman's map info keeps its first line ("Gerry3010 [TA-30
@@ -449,13 +435,13 @@ namespace NOPings.Core
 
     /// <summary>
     /// "Wingman names on HUD" as the game's own ally name tag (phase 23, Seb 2026-12-21; AllyInfo / PhysicalAllyInfo
-    /// .UpdateAllyInfoOnHover, 0.35 IL): the same text as the game writes (the display name, "\n", the aircraft's code and
-    /// "\n\n\n " so the marker sits in the gap), for every wingman in view all the time while the switch is on.
+    /// .UpdateAllyInfoOnHover, 0.35 IL), for every wingman in view all the time while the switch is on. The game writes the
+    /// display name, "\n", the aircraft's code and "\n\n\n " so the marker sits in the gap; since 0.18.1 (Seb, 2026-12-26)
+    /// the mod writes the name and the gap only, without the aircraft type.
     /// </summary>
     public static class WingmanTag
     {
-        public static string Text(string displayName, string code) =>
-            (string.IsNullOrEmpty(displayName) ? "" : displayName + "\n") + (code ?? "") + "\n\n\n ";
+        public static string Text(string displayName) => string.IsNullOrEmpty(displayName) ? "" : displayName + "\n\n\n ";
 
         /// <summary>
         /// Whether a wingman's tag shows: the switch on, his marker drawn on screen, not locked by the player and the HUD

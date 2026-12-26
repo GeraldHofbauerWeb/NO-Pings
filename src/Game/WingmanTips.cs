@@ -20,15 +20,15 @@ namespace NOPings.Game
     // air tooltip asks nothing, so the copies send no network messages. The copies take no clicks. While the game's own
     // tooltip shows the same aircraft (hover), the copy hides, so it is not drawn twice.
     // Phase 6 (Seb): no switch of the mod's; the game's own tooltip mode decides (Core.WingmanInfo.DisplayFor): HIDE shows
-    // nothing extra, INFO and AMMO the copies as above, ORDERS the wingman's name and his locked target. For that the copy never runs
+    // nothing extra, INFO and AMMO the copies as above, ORDERS the wingman's name and the line to his locked target. For that the copy never runs
     // Refresh (its icon stays null, so the game's Refresh returns at once and never asks the server for an order); the mod
     // clears it with the game's ResetAll, writes the name into its infoText in the icon's colour, and places it at the
     // icon every frame the way Refresh does (position of the icon, scale 1 / mapImage.localScale).
     // Phase 23 (Seb's first MP test, 2026-12-21), our copies only, never the game's own hover tooltip: the text in the
     // wingman icon's current colour, his name once (MapIcon.GetInfoText gives unitName + "\n" + the display name; the
     // repeat goes, Core.WingmanInfo.OneName), no weapon range circles (circle1, circle2). Applied by a postfix on MapToolTip.Refresh for our copies and every frame while they show.
-    // Phase 29 (Seb, 2026-12-26): the line to his locked target (line1) went from INFO and AMMO to ORDERS, which also names
-    // the target. The mod draws it there itself, as RefreshAirUnitTooltip does (length and direction between the two icons,
+    // Phase 29 (Seb, 2026-12-26): the line to his locked target (line1) went from INFO and AMMO to ORDERS. The
+    // text there is the player's name only (0.18.1, Seb: the target's name under it was confusing). The mod draws it there itself, as RefreshAirUnitTooltip does (length and direction between the two icons,
     // the colour by the selected weapon), because the game's own keeps the last line after the target is dropped and draws
     // one to a target the side has no position for (it ignores TryGetKnownPosition's result, 0.35 IL).
     internal static class WingmanTips
@@ -48,7 +48,7 @@ namespace NOPings.Game
         {
             public MapToolTip ToolTip;
             public MapIcon Shown;
-            /// <summary>Name and target (ORDERS), written and placed by the mod; else the game's tooltip.</summary>
+            /// <summary>Name and target line (ORDERS), written and placed by the mod; else the game's tooltip.</summary>
             public bool Orders;
             /// <summary>ORDERS: the aircraft and the target the line goes to (null: no line).</summary>
             public Aircraft Aircraft;
@@ -111,7 +111,7 @@ namespace NOPings.Game
                         hoveredByGame: icon != null && hovered == icon);
                     if (!shows) continue;
                     keep.Add(e.SteamId);
-                    if (display == Core.WingmanDisplay.NameAndTarget) ShowOrders(e.SteamId, icon, game, map);
+                    if (display == Core.WingmanDisplay.NameAndLine) ShowOrders(e.SteamId, icon, game, map);
                     else Show(e.SteamId, icon, game);
                 }
             }
@@ -143,7 +143,7 @@ namespace NOPings.Game
             tip.ToolTip.ShowTooltip(icon);
         }
 
-        /// <summary>ORDERS: the wingman's name and his locked target, in the tooltip's look; the copy never refreshes itself.</summary>
+        /// <summary>ORDERS: the wingman's name and the line to his locked target, in the tooltip's look; the copy never refreshes itself.</summary>
         private static void ShowOrders(ulong id, UnitMapIcon icon, MapToolTip game, DynamicMap map)
         {
             if (!tips.TryGetValue(id, out Tip tip) || tip.ToolTip == null)
@@ -166,14 +166,11 @@ namespace NOPings.Game
             }
             tip.Aircraft = icon.unit as Aircraft;
             FactionHQ hq = tip.Aircraft != null ? tip.Aircraft.NetworkHQ : null;
-            List<Unit> targets = TargetsOf(tip.Aircraft);
-            var known = new List<(string, bool)>();
-            foreach (Unit u in targets)
-                known.Add((Core.PingStyle.UnitCode(u.definition != null ? u.definition.code : null, u.definition != null ? u.definition.unitName : null),
-                    hq != null && hq.TryGetKnownPosition(u, out _)));
-            string line = Core.WingmanInfo.OrdersText(GameContext.NameOf(id), known, out bool draw);
-            tip.Target = draw ? targets[0] : null;
-            if (text != null && text.text != line) text.text = line;
+            // Only a target the side knows a position for, so nothing unknown is given away.
+            Unit target = TargetOf(tip.Aircraft);
+            tip.Target = target != null && hq != null && hq.TryGetKnownPosition(target, out _) ? target : null;
+            string name = GameContext.NameOf(id) ?? "";
+            if (text != null && text.text != name) text.text = name;
             Place(tip, map);
         }
 
@@ -220,14 +217,13 @@ namespace NOPings.Game
             return c;
         }
 
-        /// <summary>The wingman's locked targets, alive ones, first the one the game's line goes to.</summary>
-        private static List<Unit> TargetsOf(Aircraft aircraft)
+        /// <summary>The wingman's locked target, the first one alive (the one the game's line goes to), or null.</summary>
+        private static Unit TargetOf(Aircraft aircraft)
         {
-            var list = new List<Unit>();
             List<Unit> targets = aircraft != null && aircraft.weaponManager != null ? aircraft.weaponManager.GetTargetList() : null;
-            if (targets == null) return list;
-            foreach (Unit u in targets) if (u != null && !u.disabled) list.Add(u);
-            return list;
+            if (targets == null) return null;
+            foreach (Unit u in targets) if (u != null && !u.disabled) return u;
+            return null;
         }
 
         /// <summary>

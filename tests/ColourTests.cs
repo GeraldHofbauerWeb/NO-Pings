@@ -13,7 +13,7 @@ public class ColourSlotTests
         string[] ids = ColourSlots.All.Select(s => s.Id).ToArray();
         Assert.Equal(new[]
         {
-            "player1", "player2", "player3", "player4", "player5", "player6", "player7", "player8", "wingman", "outdated", "enemyFrame",
+            "playerColour1", "playerColour2", "playerColour3", "playerColour4", "wingman", "outdated", "enemyFrame",
             "friendlyFrame", "commanderMission",
         }, ids);
         Assert.Equal(ids.Length, ids.Distinct().Count());
@@ -28,16 +28,16 @@ public class ColourSlotTests
             Assert.StartsWith("Color of ", s.Tooltip);
             Assert.Contains(".", s.Tooltip);
         }
-        Assert.Equal("NO-Pings Player 1", ColourSlots.Get("player1").Name);
-        Assert.Equal("Color of a player's pings, waypoints and labels (palette slot 1).", ColourSlots.Get("player1").Tooltip);
+        Assert.Equal("NO-Pings Player Color 1", ColourSlots.Get("playerColour1").Name);
+        Assert.StartsWith("Color of the ground pings and waypoints of players who chose color 1 ", ColourSlots.Get("playerColour1").Tooltip);
     }
 
     [Fact]
     public void TheDefaults_AreTodaysColours()
     {
         var set = new PingColourSet();
-        for (int i = 0; i < 8; i++) Assert.Equal(PlayerColours.Palette[i], set.Player(i));
-        Assert.Equal("#00FFFF", set.WingmanColour);
+        for (int i = 0; i < 4; i++) Assert.Equal(PlayerColours.Palette[i], set.Player(i));
+        Assert.Equal("#00B400", set.WingmanColour);
         // Phase 15: the brightest pair (Seb).
         Assert.Equal("#FFA726", set.EnemyFrame);
         Assert.Equal("#00F5C4", set.FriendlyFrame);
@@ -107,11 +107,11 @@ public class ColourFileTests
     public void AFile_RoundTrips()
     {
         var a = new PingColourSet();
-        a.Set("player3", "#123456");
+        a.Set("playerColour3", "#123456");
         a.Set(ColourSlots.Wingman, "#abcdef");
         a.Set(ColourSlots.EnemyFrame, PingStyle.EnemyFrame);
         string json = a.ToJson();
-        Assert.Contains("\"player3\": \"#123456\"", json);
+        Assert.Contains("\"playerColour3\": \"#123456\"", json);
         Assert.Contains("\"wingman\": \"#ABCDEF\"", json);
         // A value equal to its default is not stored.
         Assert.DoesNotContain("enemyFrame", json);
@@ -136,7 +136,7 @@ public class ColourFileTests
     [InlineData("")]
     [InlineData("{")]
     [InlineData("not json at all")]
-    [InlineData("{\"colours\": {\"player1\": 12}}")]
+    [InlineData("{\"colours\": {\"playerColour1\": 12}}")]
     public void ABrokenFile_GivesTheDefaults(string json)
     {
         var set = new PingColourSet();
@@ -148,20 +148,20 @@ public class ColourFileTests
     public void UnknownSlotsAndBrokenColours_AreSkipped()
     {
         var set = new PingColourSet();
-        int n = set.Load("{\"version\": 1, \"colours\": {\"player1\": \"#zzzzzz\", \"later\": \"#FFFFFF\", \"player2\": \" 00ff00 \"}}", out List<string> skipped);
+        int n = set.Load("{\"version\": 1, \"colours\": {\"playerColour1\": \"#zzzzzz\", \"later\": \"#FFFFFF\", \"playerColour2\": \" 00ff01 \"}}", out List<string> skipped);
         Assert.Equal(1, n);
-        Assert.Equal(new[] { "player1", "later" }, skipped);
+        Assert.Equal(new[] { "playerColour1", "later" }, skipped);
         Assert.Equal(PlayerColours.Palette[0], set.Player(0));
-        Assert.Equal("#00FF00", set.Player(1));
+        Assert.Equal("#00FF01", set.Player(1));
     }
 
     [Fact]
     public void LoadingReplacesTheStoredValues()
     {
         var set = new PingColourSet();
-        set.Set("player1", "#111111");
-        set.Load("{\"colours\": {\"player2\": \"#222222\"}}", out _);
-        Assert.False(set.IsSet("player1"));
+        set.Set("playerColour1", "#111111");
+        set.Load("{\"colours\": {\"playerColour2\": \"#222222\"}}", out _);
+        Assert.False(set.IsSet("playerColour1"));
         Assert.Equal("#222222", set.Player(1));
     }
 
@@ -183,12 +183,12 @@ public class ColourFileTests
     {
         var set = new PingColourSet();
         int r = set.Revision;
-        set.Set("player1", PlayerColours.Palette[0]);
+        set.Set("playerColour1", PlayerColours.Palette[0]);
         Assert.Equal(r, set.Revision);
-        set.Set("player1", "#010203");
+        set.Set("playerColour1", "#010203");
         Assert.True(set.Revision > r);
         set.Set("nonsense", "#010203");
-        set.Set("player1", "bad");
+        set.Set("playerColour1", "bad");
         Assert.Equal("#010203", set.Player(0));
     }
 }
@@ -217,6 +217,7 @@ public class WingmanColourMigrationTests
     [Theory]
     [InlineData("#00FFFF", null)]
     [InlineData("#00ffff", null)]
+    [InlineData("#00B400", null)]
     [InlineData("#12ab34", "#12AB34")]
     [InlineData("garbage", null)]
     [InlineData("", null)]

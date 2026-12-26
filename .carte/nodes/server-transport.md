@@ -28,3 +28,6 @@ author: claude
 A linked client whose side changes to a known team (also his first one after spectating) gets that team's state; copies are dropped only for a known old team.
 
 **0.4.1:** accepted copies are logged (debug) with their type, counts and whether they were relayed.
+
+## 0.18.0 (phase 29)
+`Resync` sends the teammates' player colours; pings and waypoints in PingApi carry the chosen one.

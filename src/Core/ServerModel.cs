@@ -132,7 +132,7 @@ namespace NOPings.Core
     {
         public readonly List<Ping> Placed = new List<Ping>();
         public readonly List<Ping> Removed = new List<Ping>();
-        /// <summary>Forward the line to the sender's modded teammates: a ping or its removal while he shares with the team.</summary>
+        /// <summary>Forward the line to the sender's modded teammates: a ping or its removal while he shares with the team, his colour always.</summary>
         public bool Relay;
         /// <summary>Why it was not taken, or null.</summary>
         public string Rejected;
@@ -154,6 +154,8 @@ namespace NOPings.Core
             public HashSet<ulong> Wingmen = new HashSet<ulong>();
             public uint Current;
             public HashSet<uint> Done = new HashSet<uint>();
+            /// <summary>Phase 29: his player colour; null until his client sent one (0.18.0 and later).</summary>
+            public int? Colour;
         }
 
         private readonly PingBook book = new PingBook(new PingLimits(maxWaypoints: 50));
@@ -177,6 +179,15 @@ namespace NOPings.Core
 
         /// <summary>The owner's arrival radius of a waypoint copy, if his client sent one (0.7.0 and later).</summary>
         public double? RadiusOf(Ping p) => p != null && radii.TryGetValue((p.Sender, p.Id), out double r) ? r : (double?)null;
+
+        /// <summary>The index of a player's chosen colour; the default when his client sent none.</summary>
+        public int ColourOf(ulong sender) =>
+            senders.TryGetValue(sender, out Sender s) && s.Colour.HasValue ? s.Colour.Value : PlayerColours.DefaultIndex;
+
+        /// <summary>The colours a new or late client of the team gets: those its teammates sent, not his own.</summary>
+        public List<(ulong sender, int colour)> ColoursFor(string team, ulong except) =>
+            senders.Where(kv => kv.Key != except && kv.Value.Team == team && kv.Value.Colour.HasValue).OrderBy(kv => kv.Key)
+                .Select(kv => (kv.Key, kv.Value.Colour.Value)).ToList();
 
         public IEnumerable<ulong> Senders => senders.Keys.ToList();
 
@@ -236,6 +247,11 @@ namespace NOPings.Core
                     break;
                 case WireType.TeamShare:
                     s.TeamShare = m.Accept;
+                    break;
+                case WireType.PlayerColour:
+                    // To the whole team whatever the Team switch says: his waypoints show it too.
+                    s.Colour = m.ColourIndex;
+                    r.Relay = true;
                     break;
                 case WireType.RouteState:
                     s.Current = m.Current;
@@ -460,7 +476,7 @@ namespace NOPings.Core
     /// <summary>The fields of PingApi's records, from the server's books.</summary>
     public static class ServerViews
     {
-        /// <summary>The colour of server pings on the clients: the HUD's objective green, kept apart from the player palette.</summary>
+        /// <summary>The colour of server pings on the clients: the HUD's objective green (as reported since 0.4.0; PingApi v1 keeps it).</summary>
         public const string ServerColour = "#00FF00";
 
         public static string SourceName(PingSource s) =>
@@ -471,7 +487,7 @@ namespace NOPings.Core
         /// <summary>Ids as the API's int: a player ping's id within its sender may use the top bit, which is masked.</summary>
         public static int ApiId(uint id) => (int)(id & 0x7FFFFFFF);
 
-        public static PingView OfPlayerPing(Ping p, string faction, string senderName, double now, PingLimits limits)
+        public static PingView OfPlayerPing(Ping p, string faction, string senderName, double now, PingLimits limits, int colour = PlayerColours.DefaultIndex)
         {
             double life = (limits ?? new PingLimits()).LifetimeOf(p);
             return new PingView
@@ -488,7 +504,7 @@ namespace NOPings.Core
                 SenderName = senderName ?? "",
                 AgeSeconds = p.Age(now),
                 RemainingSeconds = double.IsInfinity(life) ? -1 : Math.Max(0, p.Created + life - now),
-                Colour = PlayerColours.Palette[PlayerColours.DefaultIndex(p.Sender)],
+                Colour = PlayerColours.Palette[colour],
             };
         }
 
@@ -509,7 +525,8 @@ namespace NOPings.Core
             Colour = ServerColour,
         };
 
-        public static WaypointView OfWaypoint(Ping p, string faction, string ownerName, bool done, bool current) => new WaypointView
+        public static WaypointView OfWaypoint(Ping p, string faction, string ownerName, bool done, bool current,
+            int colour = PlayerColours.DefaultIndex) => new WaypointView
         {
             OwnerSteamId = p.Sender,
             OwnerName = ownerName ?? "",
@@ -521,7 +538,7 @@ namespace NOPings.Core
             Done = done,
             Current = current,
             Follow = false,
-            Colour = PlayerColours.Palette[PlayerColours.DefaultIndex(p.Sender)],
+            Colour = PlayerColours.Palette[colour],
         };
     }
 }

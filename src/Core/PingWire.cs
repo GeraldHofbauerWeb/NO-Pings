@@ -43,6 +43,11 @@ namespace NOPings.Core
         /// 0.4-0.6 decoders do not know the type and drop the line ("unknown type D", a debug line only).
         /// </summary>
         Radius,
+        /// <summary>
+        /// Phase 29 (0.18.0): which of the four player colours the sender chose, to every modded teammate and the server,
+        /// which relays it. Older decoders drop the line ("unknown type O", a debug line only).
+        /// </summary>
+        PlayerColour,
     }
 
     /// <summary>A decoded message. Which fields are set depends on <see cref="Type"/>.</summary>
@@ -80,6 +85,8 @@ namespace NOPings.Core
         public IReadOnlyList<uint> Done { get; internal set; } = Array.Empty<uint>();
         /// <summary>Radius: the waypoint's arrival radius in metres.</summary>
         public double Radius { get; internal set; }
+        /// <summary>Player colour: the index of the chosen one (the wire carries 1 to 4).</summary>
+        public int ColourIndex { get; internal set; }
 
         /// <summary>The ping or waypoint this message carries, dated on the receiver's clock.</summary>
         public Ping ToPing(double now) => Type == WireType.ServerPing
@@ -99,6 +106,7 @@ namespace NOPings.Core
     /// NOP1|W|sender|id|W|num|x|z|alt|0|ageMs     waypoint WPnum, alt metres or G (ground)
     /// NOP1|W|sender|id|L|0|x|z|G|unitId|ageMs    follow waypoint of a 0.4-0.6 client: decoded, then dropped (0.7.0)
     /// NOP1|D|sender|id|metres                    a waypoint's arrival radius (0.7.0; 'R' is the remove line)
+    /// NOP1|O|sender|3                            the sender's player colour, 1 to 4 (0.18.0)
     /// NOP1|F|sender                              friend (wingman) request
     /// NOP1|K|sender|1                            answer: 1 accepted, 0 declined
     /// NOP1|U|sender                              no longer wingmen
@@ -173,6 +181,11 @@ namespace NOPings.Core
             return Prefix + "|D|" + sender.ToString(CultureInfo.InvariantCulture) + "|" + id.ToString(CultureInfo.InvariantCulture) + "|" +
                    r.ToString(CultureInfo.InvariantCulture);
         }
+
+        /// <summary>The sender's player colour (phase 29), by its index; the number on the wire is 1 to 4.</summary>
+        public static string PlayerColour(ulong sender, int index) =>
+            Prefix + "|O|" + sender.ToString(CultureInfo.InvariantCulture) + "|" +
+            ((PlayerColours.IsIndex(index) ? index : PlayerColours.DefaultIndex) + 1).ToString(CultureInfo.InvariantCulture);
 
         public static string FriendRequest(ulong sender) => Prefix + "|F|" + sender.ToString(CultureInfo.InvariantCulture);
 
@@ -435,6 +448,14 @@ namespace NOPings.Core
                     m.Type = WireType.TeamShare;
                     m.Sender = tSender;
                     m.Accept = f[3] == "1";
+                    break;
+                case "O":
+                    if (!Count(f, 4, out error)) return false;
+                    if (!TrySender(f[2], out ulong oSender, out error)) return false;
+                    if (!TryUInt(f[3], out uint colourNumber) || colourNumber < 1 || colourNumber > PlayerColours.Palette.Length) { error = "bad colour"; return false; }
+                    m.Type = WireType.PlayerColour;
+                    m.Sender = oSender;
+                    m.ColourIndex = (int)colourNumber - 1;
                     break;
                 case "V":
                     if (!Count(f, 5, out error)) return false;

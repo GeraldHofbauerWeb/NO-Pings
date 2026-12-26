@@ -463,7 +463,7 @@ public class WingmanInfoTests
     [InlineData(TooltipMode.None, WingmanDisplay.Nothing)]
     [InlineData(TooltipMode.Info, WingmanDisplay.GameTooltip)]
     [InlineData(TooltipMode.Ammo, WingmanDisplay.GameTooltip)]
-    [InlineData(TooltipMode.Order, WingmanDisplay.NameOnly)]
+    [InlineData(TooltipMode.Order, WingmanDisplay.NameAndTarget)]
     public void TheGamesTooltipMode_DecidesWhatAWingmanShows(TooltipMode mode, WingmanDisplay expected) =>
         Assert.Equal(expected, WingmanInfo.DisplayFor((int)mode));
 
@@ -472,7 +472,7 @@ public class WingmanInfoTests
 
     [Theory]
     [InlineData(WingmanDisplay.GameTooltip, true, true, true, false, true)]
-    [InlineData(WingmanDisplay.NameOnly, true, true, true, false, true)]
+    [InlineData(WingmanDisplay.NameAndTarget, true, true, true, false, true)]
     [InlineData(WingmanDisplay.Nothing, true, true, true, false, false)]
     [InlineData(WingmanDisplay.GameTooltip, false, true, true, false, false)]
     [InlineData(WingmanDisplay.GameTooltip, true, false, true, false, false)]
@@ -536,12 +536,12 @@ public class Phase6Tests
         Assert.Equal(expected, WingmanColour.Applies(wingman, selected));
 
     [Fact]
-    public void TheWingmanColour_IsCyanUnlessConfigured()
+    public void TheWingmanColour_IsDarkGreenUnlessConfigured()
     {
-        Assert.Equal(((byte)0, (byte)255, (byte)255), WingmanColour.Parse(WingmanColour.Default));
+        Assert.Equal(((byte)0, (byte)0xB4, (byte)0), WingmanColour.Parse(WingmanColour.Default));
         Assert.Equal(((byte)0x12, (byte)0x34, (byte)0xAB), WingmanColour.Parse(" #1234ab "));
-        Assert.Equal(((byte)0, (byte)255, (byte)255), WingmanColour.Parse("cyan"));
-        Assert.Equal(((byte)0, (byte)255, (byte)255), WingmanColour.Parse(null));
+        Assert.Equal(((byte)0, (byte)0xB4, (byte)0), WingmanColour.Parse("cyan"));
+        Assert.Equal(((byte)0, (byte)0xB4, (byte)0), WingmanColour.Parse(null));
     }
 
     [Theory]

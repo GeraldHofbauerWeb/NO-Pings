@@ -45,7 +45,7 @@ namespace NOPings.Core
         public FriendStatus Status { get; internal set; }
         /// <summary>Sharing on: waypoints (and, with the team switched off, pings) go to him, and his waypoints show.</summary>
         public bool Selected { get; internal set; } = true;
-        /// <summary>A colour the player picked ("#RRGGBB"), or null for the one made from his Steam ID.</summary>
+        /// <summary>A colour the player picked ("#RRGGBB"), before 0.3.6; read and cleared since (see PlayerColourBook).</summary>
         public string Colour { get; internal set; }
         public string Name { get; internal set; }
         /// <summary>When the open request was made (local clock), for its timeout.</summary>
@@ -54,7 +54,7 @@ namespace NOPings.Core
 
     /// <summary>
     /// The player's wingmen (Gerry, 2026-12-19/20): mutual (both agree), several, kept by Steam ID across rounds and
-    /// servers, each with a colour (made from the Steam ID by default) and a sharing switch. A wingman who leaves the
+    /// servers, each with a sharing switch. A wingman who leaves the
     /// server drops out of the visible list (the game side shows only those online) and comes back with his switch as
     /// it was, because the book keeps it. Pure logic; the clock is passed in.
     /// </summary>

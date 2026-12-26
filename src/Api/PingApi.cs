@@ -57,7 +57,7 @@ namespace NOPings.Api
         public double AgeSeconds { get; }
         /// <summary>Seconds until it expires; -1 when it does not expire.</summary>
         public double RemainingSeconds { get; }
-        /// <summary>"#RRGGBB": the sender's default palette colour, or the server colour.</summary>
+        /// <summary>"#RRGGBB": the player colour the sender chose, in its default shade, or the server colour.</summary>
         public string Colour { get; }
     }
 

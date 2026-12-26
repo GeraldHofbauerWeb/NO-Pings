@@ -15,11 +15,11 @@ namespace NOPings.Server
     // (MirageLine, a NOP1 line). The server speaks first: a hello to every authenticated connection on a schedule
     // (Core.ServerPeers); a client with NO-Pings answers, and only then sends anything. A vanilla client that gets the
     // hello only logs it (its connection to the server has no error limit, 0.35 Mirage). Per linked client:
-    //  - in: copies of his own player pings, waypoints, wingman list, Team switch and route state (Core.ServerCopies). The
+    //  - in: copies of his own player pings, waypoints, wingman list, Team switch, player colour and route state (Core.ServerCopies). The
     //    sender in each line must be the connection's player (PlayerHelper.TryGetPlayer), his team is the one the server
     //    knows (Player.HQ), and each connection is rate-limited.
     //  - out: the commander's server pings for his team (Core.ServerPings, placed through PingApi), and the team pings
-    //    of teammates who share with the team, relayed so they arrive even where Steam's peer-to-peer path does not.
+    //    of teammates who share with the team and every teammate's player colour, relayed so they arrive even where Steam's peer-to-peer path does not.
     //  - on the answer, and when he changes sides: the full state for his team (resync).
     // PingApi reads the books; its events fire when a client's player-ping copy arrives or goes.
     internal static class ServerHub
@@ -253,11 +253,12 @@ namespace NOPings.Server
             if (++rejects <= 20) Plugin.Debug("server path: rejected from connection " + key + ": " + why);
         }
 
-        /// <summary>The full state of the player's team: its server pings and the team pings of the others.</summary>
+        /// <summary>The full state of the player's team: its server pings, the player colours and the team pings of the others.</summary>
         private static void Resync(int key, double now)
         {
             if (!byKey.TryGetValue(key, out (INetworkPlayer conn, ulong steamId, string team) v) || v.team == null) return;
             foreach ((string team, Ping ping) in serverPings.Of(v.team, now)) Send(v.conn, PingWire.ServerPing(ping, now));
+            foreach ((ulong sender, int colour) in copies.ColoursFor(v.team, v.steamId)) Send(v.conn, PingWire.PlayerColour(sender, colour));
             foreach (Ping p in copies.RelayFor(v.team, v.steamId, now)) Send(v.conn, PingWire.Encode(p, now));
         }
 
@@ -268,7 +269,8 @@ namespace NOPings.Server
 
         private static PingInfo View(Ping p, double now)
         {
-            PingView v = ServerViews.OfPlayerPing(p, copies.TeamOf(p.Sender), copies.NameOf(p.Sender) ?? GameContext.NameOf(p.Sender), now, copies.Limits);
+            PingView v = ServerViews.OfPlayerPing(p, copies.TeamOf(p.Sender), copies.NameOf(p.Sender) ?? GameContext.NameOf(p.Sender), now, copies.Limits,
+                copies.ColourOf(p.Sender));
             return Info(v);
         }
 
@@ -334,7 +336,7 @@ namespace NOPings.Server
             return copies.WaypointsOf(t, now).Select(p =>
             {
                 WaypointView v = ServerViews.OfWaypoint(p, copies.TeamOf(p.Sender), copies.NameOf(p.Sender) ?? GameContext.NameOf(p.Sender), copies.IsDone(p),
-                    copies.IsCurrent(p));
+                    copies.IsCurrent(p), copies.ColourOf(p.Sender));
                 return new WaypointInfo(v.OwnerSteamId, v.OwnerName, v.Faction, v.Name, v.X, v.Z, v.AltitudeMetres, v.Done, v.Current, v.Follow, v.Colour);
             }).ToList();
         }

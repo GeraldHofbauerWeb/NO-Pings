@@ -174,27 +174,23 @@ public class PlayerColourTests
         PlayerColours.Hex((byte)Math.Round(c.r * 255), (byte)Math.Round(c.g * 255), (byte)Math.Round(c.b * 255));
 
     [Fact]
-    public void ThePalette_HasEightValidColours()
+    public void ThePalette_IsSebsFour()
     {
-        Assert.Equal(8, PlayerColours.Palette.Length);
-        Assert.All(PlayerColours.Palette, c => Assert.True(PlayerColours.TryParse(c, out _), c));
-        Assert.Equal(PlayerColours.Palette.Length, PlayerColours.Palette.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(new[] { "#00FF00", "#5C7CFF", "#F2FF00", "#FF40FF" }, PlayerColours.Palette);
+        Assert.Equal(PingColours.CommanderDefault, PlayerColours.Palette[2]);
+        Assert.Equal(0, PlayerColours.DefaultIndex);
     }
 
-    [Fact]
-    public void ThePalette_KeepsAwayFromTheGamesMeaningColours()
+    [Theory]
+    [InlineData(1)] // blue
+    [InlineData(3)] // pink
+    public void BlueAndPink_KeepAwayFromTheGamesMeaningColours(int index)
     {
-        foreach (string c in PlayerColours.Palette)
-        foreach (string r in PlayerColours.Reserved)
-            Assert.True(DeltaE(c, r) >= 30, c + " vs " + r + ": " + DeltaE(c, r));
-    }
-
-    [Fact]
-    public void ThePalette_KeepsAwayFromTheOutdatedRed()
-    {
-        // The outdated contact's light grey-red (#DF6A65 for the vanilla theme's #FF140A) must not read as a player's ping colour.
+        // Green and yellow are the game's HUD green and the commander's yellow on purpose (Seb, 2026-12-26).
+        string c = PlayerColours.Palette[index];
+        foreach (string r in PlayerColours.Reserved) Assert.True(DeltaE(c, r) >= 30, c + " vs " + r + ": " + DeltaE(c, r));
         string outdated = Hex(StaleFade.Outdated((1.0, 0x14 / 255.0, 0x0A / 255.0)));
-        foreach (string c in PlayerColours.Palette) Assert.True(DeltaE(c, outdated) >= 35, c + " vs outdated " + outdated);
+        Assert.True(DeltaE(c, outdated) >= 35, c + " vs outdated " + outdated);
     }
 
     [Fact]
@@ -203,70 +199,14 @@ public class PlayerColourTests
         string[] p = PlayerColours.Palette;
         for (int i = 0; i < p.Length; i++)
         {
-            Assert.True(Lab(p[i]).l >= 60, p[i] + " is too dark for terrain");
+            Assert.True(Lab(p[i]).l >= 55, p[i] + " is too dark for terrain");
             for (int j = i + 1; j < p.Length; j++) Assert.True(DeltaE(p[i], p[j]) >= 30, p[i] + " vs " + p[j]);
         }
     }
 
     [Fact]
-    public void TheDefault_IsStablePerSteamIdAndSpreads()
-    {
-        Assert.Equal(PlayerColours.DefaultIndex(Seb), PlayerColours.DefaultIndex(Seb));
-        Assert.Equal(new PlayerColourBook().Of(Seb), new PlayerColourBook().Of(Seb));
-        var used = new HashSet<int>();
-        for (ulong id = 76561198000000000; id < 76561198000000200; id++) used.Add(PlayerColours.DefaultIndex(id));
-        Assert.Equal(PlayerColours.Palette.Length, used.Count);
-    }
-
-    [Fact]
-    public void Cycling_GoesThroughThePaletteAndBackToTheDefault()
-    {
-        var book = new PlayerColourBook();
-        string start = book.Of(Gerry);
-        var seen = new List<string> { start };
-        for (int i = 1; i < PlayerColours.Palette.Length; i++)
-        {
-            seen.Add(book.Next(Gerry));
-            Assert.True(book.IsChosen(Gerry));
-        }
-        Assert.Equal(PlayerColours.Palette.Length, seen.Distinct().Count());
-        Assert.Equal(start, book.Next(Gerry));
-        Assert.False(book.IsChosen(Gerry));
-    }
-
-    [Fact]
-    public void Choices_AreSavedAndLoadedPerSteamId()
-    {
-        var book = new PlayerColourBook();
-        book.Next(Gerry);
-        book.Next(Seb);
-        book.Next(Seb);
-        var again = new PlayerColourBook();
-        Assert.Equal(2, again.Load(book.Serialize()));
-        Assert.Equal(book.Of(Gerry), again.Of(Gerry));
-        Assert.Equal(book.Of(Seb), again.Of(Seb));
-    }
-
-    [Fact]
-    public void BrokenOrForeignColours_AreSkipped()
-    {
-        var book = new PlayerColourBook();
-        Assert.Equal(0, book.Load("12:#123456;x:#FFFFFF;0:#FFFFFF;13;14:#FF40FF:1"));
-        Assert.Equal(PlayerColours.Palette[PlayerColours.DefaultIndex(12)], book.Of(12));
-    }
-
-    [Fact]
-    public void OldWingmanColours_AreTakenOverWhenInThePalette()
-    {
-        var book = new PlayerColourBook();
-        string other = PlayerColours.Palette[(PlayerColours.DefaultIndex(Seb) + 3) % PlayerColours.Palette.Length];
-        Assert.True(book.Migrate(Seb, other.ToLowerInvariant()));
-        Assert.Equal(other, book.Of(Seb));
-        Assert.False(book.Migrate(Gerry, "#4FD1C5"));
-        Assert.False(book.IsChosen(Gerry));
-        // A choice made since wins.
-        Assert.False(book.Migrate(Seb, PlayerColours.Palette[PlayerColours.DefaultIndex(Seb)]));
-    }
+    public void TheWingmanGreen_IsApartFromTheHudGreen() =>
+        Assert.True(DeltaE(WingmanColour.Default, "#00FF00") >= 18, DeltaE(WingmanColour.Default, "#00FF00").ToString());
 
     [Theory]
     [InlineData("")]

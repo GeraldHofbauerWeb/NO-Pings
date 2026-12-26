@@ -20,14 +20,17 @@ namespace NOPings.Game
     // air tooltip asks nothing, so the copies send no network messages. The copies take no clicks. While the game's own
     // tooltip shows the same aircraft (hover), the copy hides, so it is not drawn twice.
     // Phase 6 (Seb): no switch of the mod's; the game's own tooltip mode decides (Core.WingmanInfo.DisplayFor): HIDE shows
-    // nothing extra, INFO and AMMO the copies as above, ORDERS the wingman's name only. For that the copy never runs
+    // nothing extra, INFO and AMMO the copies as above, ORDERS the wingman's name and his locked target. For that the copy never runs
     // Refresh (its icon stays null, so the game's Refresh returns at once and never asks the server for an order); the mod
     // clears it with the game's ResetAll, writes the name into its infoText in the icon's colour, and places it at the
     // icon every frame the way Refresh does (position of the icon, scale 1 / mapImage.localScale).
     // Phase 23 (Seb's first MP test, 2026-12-21), our copies only, never the game's own hover tooltip: the text in the
     // wingman icon's current colour, his name once (MapIcon.GetInfoText gives unitName + "\n" + the display name; the
-    // repeat goes, Core.WingmanInfo.OneName), no weapon range circles (circle1, circle2); the line to his locked target
-    // (line1) stays. Applied by a postfix on MapToolTip.Refresh for our copies and every frame while they show.
+    // repeat goes, Core.WingmanInfo.OneName), no weapon range circles (circle1, circle2). Applied by a postfix on MapToolTip.Refresh for our copies and every frame while they show.
+    // Phase 29 (Seb, 2026-12-26): the line to his locked target (line1) went from INFO and AMMO to ORDERS, which also names
+    // the target. The mod draws it there itself, as RefreshAirUnitTooltip does (length and direction between the two icons,
+    // the colour by the selected weapon), because the game's own keeps the last line after the target is dropped and draws
+    // one to a target the side has no position for (it ignores TryGetKnownPosition's result, 0.35 IL).
     internal static class WingmanTips
     {
         private static readonly AccessTools.FieldRef<DynamicMap, MapToolTip> mapToolTip = AccessTools.FieldRefAccess<DynamicMap, MapToolTip>("toolTip");
@@ -37,6 +40,7 @@ namespace NOPings.Game
         private static readonly AccessTools.FieldRef<MapToolTip, Text> infoText = AccessTools.FieldRefAccess<MapToolTip, Text>("infoText");
         private static readonly AccessTools.FieldRef<MapToolTip, Image> circle1 = AccessTools.FieldRefAccess<MapToolTip, Image>("circle1");
         private static readonly AccessTools.FieldRef<MapToolTip, Image> circle2 = AccessTools.FieldRefAccess<MapToolTip, Image>("circle2");
+        private static readonly AccessTools.FieldRef<MapToolTip, Image> line1 = AccessTools.FieldRefAccess<MapToolTip, Image>("line1");
         /// <summary>Phase 23: our copies, the only tooltips the Refresh postfix touches (the game's own stays vanilla).</summary>
         private static readonly HashSet<MapToolTip> ours = new HashSet<MapToolTip>();
 
@@ -44,9 +48,11 @@ namespace NOPings.Game
         {
             public MapToolTip ToolTip;
             public MapIcon Shown;
-            /// <summary>Shown as the name only (ORDERS), placed by the mod; else the game's tooltip.</summary>
-            public bool NameOnly;
-            public string Name;
+            /// <summary>Name and target (ORDERS), written and placed by the mod; else the game's tooltip.</summary>
+            public bool Orders;
+            /// <summary>ORDERS: the aircraft and the target the line goes to (null: no line).</summary>
+            public Aircraft Aircraft;
+            public Unit Target;
         }
 
         private static readonly Dictionary<ulong, Tip> tips = new Dictionary<ulong, Tip>();
@@ -63,11 +69,11 @@ namespace NOPings.Game
                 boundMap = map;
             }
             if (map == null) return;
-            // The name-only labels follow their icons every frame, as the game's Refresh would; the full copies keep the
+            // The ORDERS labels follow their icons every frame, as the game's Refresh would; the full copies keep the
             // phase 23 look (the theme's text applier may paint over the colour after a refresh).
             foreach (Tip tip in tips.Values)
             {
-                if (tip.NameOnly) Place(tip, map);
+                if (tip.Orders) Place(tip, map);
                 else if (tip.ToolTip != null && tip.Shown != null && tip.ToolTip.gameObject.activeSelf) Tidy(tip.ToolTip, tip.Shown);
             }
             if (Time.unscaledTime < nextCheck) return;
@@ -105,7 +111,7 @@ namespace NOPings.Game
                         hoveredByGame: icon != null && hovered == icon);
                     if (!shows) continue;
                     keep.Add(e.SteamId);
-                    if (display == Core.WingmanDisplay.NameOnly) ShowName(e.SteamId, icon, game, map);
+                    if (display == Core.WingmanDisplay.NameAndTarget) ShowOrders(e.SteamId, icon, game, map);
                     else Show(e.SteamId, icon, game);
                 }
             }
@@ -130,15 +136,15 @@ namespace NOPings.Game
                 tips[id] = tip;
             }
             if (tip.ToolTip == null) return;
-            if (tip.Shown == icon && tip.ToolTip.gameObject.activeSelf && !tip.NameOnly) return;
+            if (tip.Shown == icon && tip.ToolTip.gameObject.activeSelf && !tip.Orders) return;
             tip.Shown = icon;
-            tip.NameOnly = false;
+            tip.Orders = false;
             // The game's own path: activates it, resets it and refreshes it for this icon; it keeps itself current.
             tip.ToolTip.ShowTooltip(icon);
         }
 
-        /// <summary>ORDERS: the wingman's name only, in the tooltip's look; the copy never refreshes itself.</summary>
-        private static void ShowName(ulong id, UnitMapIcon icon, MapToolTip game, DynamicMap map)
+        /// <summary>ORDERS: the wingman's name and his locked target, in the tooltip's look; the copy never refreshes itself.</summary>
+        private static void ShowOrders(ulong id, UnitMapIcon icon, MapToolTip game, DynamicMap map)
         {
             if (!tips.TryGetValue(id, out Tip tip) || tip.ToolTip == null)
             {
@@ -147,23 +153,27 @@ namespace NOPings.Game
             }
             MapToolTip t = tip.ToolTip;
             if (t == null) return;
-            string name = GameContext.NameOf(id);
-            if (!tip.NameOnly || tip.Shown != icon || !t.gameObject.activeSelf || tip.Name != name)
+            Text text = infoText(t);
+            if (!tip.Orders || tip.Shown != icon || !t.gameObject.activeSelf)
             {
                 // Its icon null: the game's Refresh (from onMapChanged) returns at once.
                 tipIcon(t) = null;
                 if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
                 t.ResetAll();
-                Text text = infoText(t);
-                if (text != null)
-                {
-                    text.text = name;
-                    text.enabled = true;
-                }
+                if (text != null) text.enabled = true;
                 tip.Shown = icon;
-                tip.NameOnly = true;
-                tip.Name = name;
+                tip.Orders = true;
             }
+            tip.Aircraft = icon.unit as Aircraft;
+            FactionHQ hq = tip.Aircraft != null ? tip.Aircraft.NetworkHQ : null;
+            List<Unit> targets = TargetsOf(tip.Aircraft);
+            var known = new List<(string, bool)>();
+            foreach (Unit u in targets)
+                known.Add((Core.PingStyle.UnitCode(u.definition != null ? u.definition.code : null, u.definition != null ? u.definition.unitName : null),
+                    hq != null && hq.TryGetKnownPosition(u, out _)));
+            string line = Core.WingmanInfo.OrdersText(GameContext.NameOf(id), known, out bool draw);
+            tip.Target = draw ? targets[0] : null;
+            if (text != null && text.text != line) text.text = line;
             Place(tip, map);
         }
 
@@ -177,12 +187,53 @@ namespace NOPings.Game
             t.transform.position = tip.Shown.transform.position;
             Text text = infoText(t);
             if (text != null && tip.Shown.iconImage != null) text.color = tip.Shown.iconImage.color;
+            DrawLine(tip, map);
+        }
+
+        /// <summary>The line from the wingman's icon to his target's, as long as both are on the map.</summary>
+        private static void DrawLine(Tip tip, DynamicMap map)
+        {
+            Image line = line1(tip.ToolTip);
+            if (line == null) return;
+            Dictionary<Unit, UnitMapIcon> icons = iconLookup(map);
+            UnitMapIcon target = null;
+            bool on = tip.Target != null && icons != null && icons.TryGetValue(tip.Target, out target) && target != null;
+            if (line.enabled != on) line.enabled = on;
+            if (!on) return;
+            Vector2 to = target.transform.localPosition - tip.Shown.transform.localPosition;
+            // The copy is scaled against the zoom, so the length in icon space is scaled back up (width 1, as the game's).
+            line.rectTransform.sizeDelta = new Vector2(1f, to.magnitude * map.mapImage.transform.localScale.x);
+            line.rectTransform.localEulerAngles = new Vector3(0, 0, Vector2.SignedAngle(Vector2.up, to));
+            line.color = LineColour(tip.Aircraft);
+        }
+
+        /// <summary>The game's colours: yellow for a jammer, red for a weapon against the surface, cyan against air, else grey.</summary>
+        private static Color LineColour(Aircraft aircraft)
+        {
+            WeaponStation station = aircraft != null && aircraft.weaponManager != null ? aircraft.weaponManager.currentWeaponStation : null;
+            WeaponInfo weapon = station != null ? station.WeaponInfo : null;
+            Color c = weapon == null ? Color.grey
+                : weapon.jammer ? Color.yellow
+                : weapon.effectiveness.antiSurface > 0 ? Color.red
+                : weapon.effectiveness.antiAir > 0 ? Color.cyan : Color.grey;
+            c.a = 0.6f;
+            return c;
+        }
+
+        /// <summary>The wingman's locked targets, alive ones, first the one the game's line goes to.</summary>
+        private static List<Unit> TargetsOf(Aircraft aircraft)
+        {
+            var list = new List<Unit>();
+            List<Unit> targets = aircraft != null && aircraft.weaponManager != null ? aircraft.weaponManager.GetTargetList() : null;
+            if (targets == null) return list;
+            foreach (Unit u in targets) if (u != null && !u.disabled) list.Add(u);
+            return list;
         }
 
         /// <summary>
         /// Phase 23 (Seb's first MP test), our copies only: the text in the wingman icon's current colour (the game's Refresh
         /// takes it too, the theme's text applier can paint it over), the player's name once (Core.WingmanInfo.OneName),
-        /// no weapon range circles (circle1, circle2); the line to his locked target (line1) stays.
+        /// no weapon range circles (circle1, circle2) and, since phase 29, no line to his locked target (line1).
         /// </summary>
         private static void Tidy(MapToolTip t, MapIcon icon)
         {
@@ -193,9 +244,10 @@ namespace NOPings.Game
                 if (one != text.text) text.text = one;
                 if (icon != null && icon.iconImage != null && text.color != icon.iconImage.color) text.color = icon.iconImage.color;
             }
-            Image c1 = circle1(t), c2 = circle2(t);
+            Image c1 = circle1(t), c2 = circle2(t), line = line1(t);
             if (c1 != null && c1.enabled) c1.enabled = false;
             if (c2 != null && c2.enabled) c2.enabled = false;
+            if (line != null && line.enabled) line.enabled = false;
         }
 
         [HarmonyPatch(typeof(MapToolTip), nameof(MapToolTip.Refresh))]
@@ -221,7 +273,8 @@ namespace NOPings.Game
         {
             if (tip.ToolTip == null || !tip.ToolTip.gameObject.activeSelf) return;
             tip.Shown = null;
-            tip.NameOnly = false;
+            tip.Orders = false;
+            tip.Target = null;
             tip.ToolTip.ShowTooltip(null);
         }
 

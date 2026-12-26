@@ -11,7 +11,7 @@ namespace NOPings.Game
 {
     // The client half of the server path (phase 4). It never speaks first: a vanilla server kicks, then auto-bans, a
     // client for an unknown message. Only after the server's hello (Core.ClientLink) does it answer and send copies of
-    // its own player pings, waypoints, wingman list, Team switch and route state; from then on each change too. The
+    // its own player pings, waypoints, wingman list, Team switch, player colour and route state; from then on each change too. The
     // Steam path stays the carrier between clients.
     // From the server: the commander's server pings for this team (shown under their source's toggle, in the server
     // colour, with their label), and team pings of teammates relayed by the server. A relayed ping that also came over
@@ -24,7 +24,7 @@ namespace NOPings.Game
         private static MessageHandler registeredOn;
         private static NetworkClient boundClient;
         private static double nextState;
-        private static string sentWingmen, sentRoute;
+        private static string sentWingmen, sentRoute, sentColour;
         private static bool? sentTeam;
         private static (int, int, int)? linkedMission;
 
@@ -75,7 +75,7 @@ namespace NOPings.Game
             registeredOn = null;
             boundClient = null;
             linkedMission = null;
-            sentWingmen = sentRoute = null;
+            sentWingmen = sentRoute = sentColour = null;
             sentTeam = null;
             int n = PingService.Book.Clear(PingRules.ServerSender);
             if (n > 0) Plugin.Debug("server path: " + n + " server pings cleared");
@@ -145,6 +145,10 @@ namespace NOPings.Game
                     foreach (Ping p in PingService.Book.Of(PingRules.ServerSender).Where(p => p.Source == m.Source).ToList())
                         PingService.Book.Remove(p.Sender, p.Id);
                     break;
+                case WireType.PlayerColour:
+                    // Sent once per link and change, so taken even before the game lists him on our side.
+                    if (link.Linked) Wingmen.OnColour(m);
+                    break;
                 case WireType.Ping:
                 case WireType.Remove:
                 case WireType.Clear:
@@ -187,13 +191,13 @@ namespace NOPings.Game
                 string radius = Waypoints.RadiusLine(p);
                 if (radius != null) MirageLine.Send(client, radius);
             }
-            sentWingmen = sentRoute = null;
+            sentWingmen = sentRoute = sentColour = null;
             sentTeam = null;
             SendStateIfChanged();
             Plugin.Debug("server path: full copy sent (" + why + ")");
         }
 
-        /// <summary>The wingman list, the Team switch and the route state, each when it changed.</summary>
+        /// <summary>The wingman list, the Team switch, the player colour and the route state, each when it changed.</summary>
         private static void SendStateIfChanged()
         {
             ulong self = PingService.Self;
@@ -209,6 +213,12 @@ namespace NOPings.Game
             {
                 sentTeam = team;
                 MirageLine.Send(boundClient, PingWire.TeamShare(self, team));
+            }
+            string colour = PingWire.PlayerColour(self, Wingmen.Colours.Own);
+            if (colour != sentColour)
+            {
+                sentColour = colour;
+                MirageLine.Send(boundClient, colour);
             }
             List<Ping> own = PingService.Book.Of(self).Where(p => p.Kind == PingKind.Waypoint).ToList();
             Ping current = Waypoints.Route.Current(own, self);

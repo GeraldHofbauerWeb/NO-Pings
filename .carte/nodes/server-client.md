@@ -23,3 +23,6 @@ author: claude
 
 ## 0.7.0
 The full copy sends each own waypoint's radius line after it (a 0.4-0.6 server drops it as an unknown type, debug only).
+
+## 0.18.0 (phase 29)
+Sends the own player colour with the state (`sentColour`) and takes relayed ones (`Wingmen.OnColour`).

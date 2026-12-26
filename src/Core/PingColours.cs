@@ -34,7 +34,7 @@ namespace NOPings.Core
     }
 
     /// <summary>
-    /// The NO-Pings colour slots (phase 5, Seb 2026-12-20/21): the eight player colours, the wingman's aircraft, outdated
+    /// The NO-Pings colour slots (phase 5, Seb 2026-12-20/21): the four player colours (phase 29; eight before), the wingman's aircraft, outdated
     /// contacts, the two unit ping frames (phase 11) and the commander's targets (phase 24; three marker types before). The defaults are today's
     /// colours; the outdated one is derived from the active theme's hostile colour until the player sets it.
     /// </summary>
@@ -43,7 +43,11 @@ namespace NOPings.Core
         public const string Wingman = "wingman", Outdated = "outdated", EnemyFrame = "enemyFrame", FriendlyFrame = "friendlyFrame",
             CommanderMission = "commanderMission";
 
-        public static string Player(int index) => "player" + (index + 1).ToString(CultureInfo.InvariantCulture);
+        /// <summary>
+        /// Phase 29: a new id, so a shade stored for one of the eight old "player1" to "player8" rows is skipped on load
+        /// and everyone starts with the new defaults.
+        /// </summary>
+        public static string Player(int index) => "playerColour" + (index + 1).ToString(CultureInfo.InvariantCulture);
 
         public static readonly IReadOnlyList<ColourSlot> All = Build();
 
@@ -54,8 +58,9 @@ namespace NOPings.Core
                 list.Add(new ColourSlot
                 {
                     Id = Player(i),
-                    Name = "NO-Pings Player " + (i + 1).ToString(CultureInfo.InvariantCulture),
-                    Tooltip = "Color of a player's pings, waypoints and labels (palette slot " + (i + 1).ToString(CultureInfo.InvariantCulture) + ").",
+                    Name = "NO-Pings Player Color " + (i + 1).ToString(CultureInfo.InvariantCulture),
+                    Tooltip = "Color of the ground pings and waypoints of players who chose color " + (i + 1).ToString(CultureInfo.InvariantCulture) +
+                              " on the WING tab.\n\n<i>(A change here is for your screen only.)</i>",
                     Default = PlayerColours.Palette[i],
                 });
             list.Add(new ColourSlot
@@ -250,10 +255,10 @@ namespace NOPings.Core
 
         /// <summary>
         /// The colour a Display.WingmanColour of 0.5-0.8 moves to (the install-wide wingman default), or null when it is the
-        /// default or no colour.
+        /// default (today's, or the cyan of that time) or no colour.
         /// </summary>
         public static string MigrateWingman(string configValue) =>
-            TryHex(configValue, out string hex) && hex != Core.WingmanColour.Default ? hex : null;
+            TryHex(configValue, out string hex) && hex != Core.WingmanColour.Default && hex != Core.WingmanColour.RetiredDefault ? hex : null;
 
         public static string ToJson(IReadOnlyDictionary<string, string> values)
         {

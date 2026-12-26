@@ -383,16 +383,16 @@ namespace NOPings.Core
     {
         /// <summary>Nothing extra: the game's tooltip on hover only.</summary>
         Nothing,
-        /// <summary>The game's own tooltip all the time (speed, altitude, heading and the locked target's line, or the weapons).</summary>
+        /// <summary>The game's own tooltip all the time (speed, altitude and heading, or the weapons), without the target line.</summary>
         GameTooltip,
-        /// <summary>His name only, in the tooltip's look.</summary>
-        NameOnly,
+        /// <summary>His name, and the locked target's code with the line to it, in the tooltip's look (phase 29).</summary>
+        NameAndTarget,
     }
 
     /// <summary>
     /// Seb (2026-12-20, phase 6): a wingman's map info follows the game's own tooltip mode, no switch of the mod's. HIDE
-    /// shows nothing extra; INFO and AMMO show the game's tooltip all the time; ORDERS shows the name only (for aircraft
-    /// the order form has nothing to show, and the game would ask the server for it). One per wingman while the map is
+    /// shows nothing extra; INFO and AMMO show the game's tooltip all the time; ORDERS shows the name and, since phase 29
+    /// (Seb, 2026-12-26), the locked target with the line to it, which left INFO and AMMO. One per wingman while the map is
     /// open; none while the game's own hover shows the same aircraft, so it is not drawn twice.
     /// </summary>
     public static class WingmanInfo
@@ -405,7 +405,7 @@ namespace NOPings.Core
                 case TooltipMode.Ammo:
                     return WingmanDisplay.GameTooltip;
                 case TooltipMode.Order:
-                    return WingmanDisplay.NameOnly;
+                    return WingmanDisplay.NameAndTarget;
                 default:
                     return WingmanDisplay.Nothing;
             }
@@ -413,6 +413,20 @@ namespace NOPings.Core
 
         public static bool Shows(WingmanDisplay display, bool mapMaximized, bool online, bool hasAircraftIcon, bool hoveredByGame) =>
             display != WingmanDisplay.Nothing && mapMaximized && online && hasAircraftIcon && !hoveredByGame;
+
+        /// <summary>
+        /// ORDERS: the player's name and, on a second line, the first locked target's code with "+n" for the other ones.
+        /// Only targets the side knows a position for count; when the first is not known, the name stays alone, so nothing
+        /// unknown is given away. <paramref name="line"/>: draw the line to the first target.
+        /// </summary>
+        public static string OrdersText(string name, IReadOnlyList<(string code, bool known)> targets, out bool line)
+        {
+            line = targets != null && targets.Count > 0 && targets[0].known;
+            if (!line) return name ?? "";
+            int more = 0;
+            for (int i = 1; i < targets.Count; i++) if (targets[i].known) more++;
+            return (name ?? "") + "\n" + targets[0].code + (more > 0 ? " +" + more.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
+        }
 
         /// <summary>
         /// Phase 23 (Seb: "once is enough"): our copy of a wingman's map info keeps its first line ("Gerry3010 [TA-30
@@ -459,13 +473,20 @@ namespace NOPings.Core
     /// </summary>
     public static class WingmanColour
     {
-        public const string Default = "#00FFFF";
+        /// <summary>
+        /// Phase 29 (Seb, 2026-12-26): a darker green, apart from the HUD green #00FF00 and the map's muted green fields
+        /// (compared on a screenshot of the map; #00A000 is the second choice).
+        /// </summary>
+        public const string Default = "#00B400";
+
+        /// <summary>The default until 0.17.2.</summary>
+        public const string RetiredDefault = "#00FFFF";
 
         public static bool Applies(bool wingmanAircraft, bool selected) => wingmanAircraft && !selected;
 
         /// <summary>The configured colour, or the default when the text is no "#RRGGBB".</summary>
         public static (byte r, byte g, byte b) Parse(string hex) =>
-            PlayerColours.TryParse(hex == null ? null : hex.Trim().ToUpperInvariant(), out (byte r, byte g, byte b) c) ? c : ((byte)0x00, (byte)0xFF, (byte)0xFF);
+            PlayerColours.TryParse(hex == null ? null : hex.Trim().ToUpperInvariant(), out (byte r, byte g, byte b) c) ? c : ((byte)0x00, (byte)0xB4, (byte)0x00);
     }
 
     /// <summary>

@@ -172,6 +172,7 @@ namespace NOPings.Game
                 Close(id);
                 limiter.Forget(id);
                 PingService.DropSender(id);
+                Wingmen.Colours.Forget(id);
             }
         }
 
@@ -252,8 +253,10 @@ namespace NOPings.Game
                         // A message without a hello first: he runs the mod, so take him on.
                         if (!roster.IsTeammate(from)) RefreshRoster(now);
                         roster.OnHello(from);
+                        SendOwnColour(from);
                     }
-                    if (m.Type == WireType.FriendRequest || m.Type == WireType.FriendAnswer || m.Type == WireType.Unfriend) Wingmen.OnRemote(m);
+                    if (m.Type == WireType.PlayerColour) Wingmen.OnColour(m);
+                    else if (m.Type == WireType.FriendRequest || m.Type == WireType.FriendAnswer || m.Type == WireType.Unfriend) Wingmen.OnRemote(m);
                     else PingService.OnRemote(m);
                     break;
             }
@@ -261,7 +264,14 @@ namespace NOPings.Game
 
         private static void SendOwnPings(ulong to)
         {
+            SendOwnColour(to);
             foreach (string line in PingService.OwnPingsFor(to)) Send(to, line);
+        }
+
+        /// <summary>Phase 29: a teammate who just turned out to run the mod learns the own player colour first.</summary>
+        private static void SendOwnColour(ulong to)
+        {
+            if (PingService.Self != 0) Send(to, PingWire.PlayerColour(PingService.Self, Wingmen.Colours.Own));
         }
 
         private static void Send(ulong to, string line)

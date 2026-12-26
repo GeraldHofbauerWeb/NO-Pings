@@ -471,15 +471,14 @@ public class WingmanInfoTests
     public void AnUnknownMode_ShowsNothing() => Assert.Equal(WingmanDisplay.Nothing, WingmanInfo.DisplayFor(9));
 
     [Theory]
-    [InlineData(WingmanDisplay.GameTooltip, true, true, true, false, true)]
-    [InlineData(WingmanDisplay.NameAndLine, true, true, true, false, true)]
-    [InlineData(WingmanDisplay.Nothing, true, true, true, false, false)]
-    [InlineData(WingmanDisplay.GameTooltip, false, true, true, false, false)]
-    [InlineData(WingmanDisplay.GameTooltip, true, false, true, false, false)]
-    [InlineData(WingmanDisplay.GameTooltip, true, true, false, false, false)]
-    [InlineData(WingmanDisplay.GameTooltip, true, true, true, true, false)]
-    public void TheInfo_ShowsForOnlineWingmenOnTheOpenMap(WingmanDisplay display, bool maximized, bool online, bool icon, bool hovered, bool expected) =>
-        Assert.Equal(expected, WingmanInfo.Shows(display, maximized, online, icon, hovered));
+    [InlineData(WingmanDisplay.GameTooltip, true, true, true, true)]
+    [InlineData(WingmanDisplay.NameAndLine, true, true, true, true)]
+    [InlineData(WingmanDisplay.Nothing, true, true, true, false)]
+    [InlineData(WingmanDisplay.GameTooltip, false, true, true, false)]
+    [InlineData(WingmanDisplay.GameTooltip, true, false, true, false)]
+    [InlineData(WingmanDisplay.GameTooltip, true, true, false, false)]
+    public void TheInfo_ShowsForOnlineWingmenOnTheOpenMap(WingmanDisplay display, bool maximized, bool online, bool icon, bool expected) =>
+        Assert.Equal(expected, WingmanInfo.Shows(display, maximized, online, icon));
 
     [Fact]
     public void TheDefaultArrivalRadius_IsThreeNauticalMiles()

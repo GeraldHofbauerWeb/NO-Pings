@@ -17,8 +17,8 @@ namespace NOPings.Game
     // 0.1 s, zoom, pan) and Refresh places it at its icon.
     // So each wingman gets his own copy of the game's tooltip, shown with ShowTooltip(his icon), and the game does the
     // rest. Only aircraft: the order mode asks the server for a ground unit's command (UnitCommand.CmdTryGetCommand), the
-    // air tooltip asks nothing, so the copies send no network messages. The copies take no clicks. While the game's own
-    // tooltip shows the same aircraft (hover), the copy hides, so it is not drawn twice.
+    // air tooltip asks nothing, so the copies send no network messages. The copies take no clicks. Since 0.18.2
+    // (Seb: a clean map) the game's own tooltip does not open on an aircraft whose copy shows (HoverShow), so hovering changes nothing.
     // Phase 6 (Seb): no switch of the mod's; the game's own tooltip mode decides (Core.WingmanInfo.DisplayFor): HIDE shows
     // nothing extra, INFO and AMMO the copies as above, ORDERS the wingman's name and the line to his locked target. For that the copy never runs
     // Refresh (its icon stays null, so the game's Refresh returns at once and never asks the server for an order); the mod
@@ -99,7 +99,6 @@ namespace NOPings.Game
             bool maximized = DynamicMap.mapMaximized;
             int mode = MapOptions.i != null ? (int)MapOptions.i.tooltipType : 0;
             Core.WingmanDisplay display = game != null && GameContext.InMatch ? Core.WingmanInfo.DisplayFor(mode) : Core.WingmanDisplay.Nothing;
-            MapIcon hovered = game != null && game.gameObject.activeSelf ? tipIcon(game) : null;
             Dictionary<Unit, UnitMapIcon> icons = iconLookup(map);
             var keep = new HashSet<ulong>();
             if (display != Core.WingmanDisplay.Nothing)
@@ -107,8 +106,7 @@ namespace NOPings.Game
                 foreach (Core.FriendEntry e in Wingmen.Online())
                 {
                     UnitMapIcon icon = IconOf(e.SteamId, icons);
-                    bool shows = Core.WingmanInfo.Shows(display, maximized, online: true, hasAircraftIcon: icon != null,
-                        hoveredByGame: icon != null && hovered == icon);
+                    bool shows = Core.WingmanInfo.Shows(display, maximized, online: true, hasAircraftIcon: icon != null);
                     if (!shows) continue;
                     keep.Add(e.SteamId);
                     if (display == Core.WingmanDisplay.NameAndLine) ShowOrders(e.SteamId, icon, game, map);
@@ -117,6 +115,27 @@ namespace NOPings.Game
             }
             foreach (KeyValuePair<ulong, Tip> kv in tips)
                 if (!keep.Contains(kv.Key)) Hide(kv.Value);
+            // The copy came up while the cursor was already on him (the mode left HIDE): the game's tooltip closes.
+            if (game != null && game.gameObject.activeSelf && HasCopy(tipIcon(game))) game.ShowTooltip(null);
+        }
+
+        /// <summary>Whether one of our copies shows for this icon right now.</summary>
+        private static bool HasCopy(MapIcon icon)
+        {
+            if (icon == null) return false;
+            foreach (Tip tip in tips.Values)
+                if (tip.Shown == icon && tip.ToolTip != null && tip.ToolTip.gameObject.activeSelf) return true;
+            return false;
+        }
+
+        [HarmonyPatch(typeof(MapToolTip), nameof(MapToolTip.ShowTooltip))]
+        internal static class HoverShow
+        {
+            /// <summary>The game's own tooltip on an icon with a copy of ours: nothing, as if no icon were hovered.</summary>
+            private static void Prefix(MapToolTip __instance, ref MapIcon mapIcon)
+            {
+                if (mapIcon != null && !ours.Contains(__instance) && HasCopy(mapIcon)) mapIcon = null;
+            }
         }
 
         /// <summary>The map icon of a wingman's aircraft, if he flies one and the map shows it.</summary>

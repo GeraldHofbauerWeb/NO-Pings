@@ -2097,6 +2097,9 @@ timer without telling anyone, so everyone and the server need 0.17.0.
 - **New waypoints** go on copying the last height and radius (Seb, 2026-12-26: keep it).
 - **0.18.2 (Seb, 2026-12-26), client only:** the wingman request and "already your wingman" messages named the WP tab on the right
   panel, where the wingmen were until 0.7.0; now the WING tab on the left panel.
+- **Hover in 0.18.2 (Seb, 2026-12-26), client only:** with INFO, AMMO or ORDERS the game's own tooltip no longer opens on a wingman
+  whose info shows (a prefix on `MapToolTip.ShowTooltip`); until then our copy hid and the game's showed the name twice. HIDE, all
+  other units and the case that our copy fails keep the game's tooltip.
 - **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
 
 ## Phases

@@ -463,7 +463,7 @@ public class WingmanInfoTests
     [InlineData(TooltipMode.None, WingmanDisplay.Nothing)]
     [InlineData(TooltipMode.Info, WingmanDisplay.GameTooltip)]
     [InlineData(TooltipMode.Ammo, WingmanDisplay.GameTooltip)]
-    [InlineData(TooltipMode.Order, WingmanDisplay.NameAndTarget)]
+    [InlineData(TooltipMode.Order, WingmanDisplay.NameAndLine)]
     public void TheGamesTooltipMode_DecidesWhatAWingmanShows(TooltipMode mode, WingmanDisplay expected) =>
         Assert.Equal(expected, WingmanInfo.DisplayFor((int)mode));
 
@@ -472,7 +472,7 @@ public class WingmanInfoTests
 
     [Theory]
     [InlineData(WingmanDisplay.GameTooltip, true, true, true, false, true)]
-    [InlineData(WingmanDisplay.NameAndTarget, true, true, true, false, true)]
+    [InlineData(WingmanDisplay.NameAndLine, true, true, true, false, true)]
     [InlineData(WingmanDisplay.Nothing, true, true, true, false, false)]
     [InlineData(WingmanDisplay.GameTooltip, false, true, true, false, false)]
     [InlineData(WingmanDisplay.GameTooltip, true, false, true, false, false)]

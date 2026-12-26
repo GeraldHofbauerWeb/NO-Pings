@@ -2081,6 +2081,9 @@ timer without telling anyone, so everyone and the server need 0.17.0.
   target's code ("+n" for further known ones), and the line. No target, or none the side has a position for: the name only. The
   mod draws this line itself, because the game's `RefreshAirUnitTooltip` keeps the last line after the target is dropped and
   ignores whether the position is known.
+- **0.18.1 (Seb, 2026-12-26), client only:** the target's code under the player's name in ORDERS is gone (confusing): the
+  player's name and the line only. "WINGMAN NAMES ON HUD" shows the name without the aircraft type; while the switch is on
+  the game's own tag on a wingman one looks at does the same.
 - **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
 
 ## Phases
@@ -2332,7 +2335,7 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 146 | Re-ping | A press first takes the nearest unpinged unit within the game's 100 px (like the map lock); when all in range are pinged, it refreshes the nearest (own: same id, timer restarted, top of the list) or takes it over (Seb, 2026-12-21; 0.14.4) |
 | 147 | Hold to clear | The Controls action "Unping last" also clears all own pings when held to the press delay; its short press acts on release, as the game's unlock key (Seb, 2026-12-21; 0.14.4) |
 | 148 | Wingman map info | Only in our copies: the text in the wingman icon's colour, the player's name once (a second line the first holds goes), no range circles (`circle1`, `circle2`), the line to the locked target kept; the game's hover tooltip unchanged (Seb, 2026-12-21; 0.14.5) |
-| 149 | Wingman name tags | "WINGMAN NAMES ON HUD" shows copies of the game's ally tag (`AllyInfo` / `PhysicalAllyInfo.hoveredAllyInfo`) for every wingman in view, all the time: the game's text, size and placement; hidden while locked, jammed, off screen and for the ally the game tags itself; the wingman colour (teal while pinged), the game's own hover tag on a wingman too (Seb, 2026-12-21; 0.14.5) |
+| 149 | Wingman name tags | "WINGMAN NAMES ON HUD" shows copies of the game's ally tag (`AllyInfo` / `PhysicalAllyInfo.hoveredAllyInfo`) for every wingman in view, all the time: the game's text, size and placement; hidden while locked, jammed, off screen and for the ally the game tags itself; the wingman colour (teal while pinged), the game's own hover tag on a wingman too (Seb, 2026-12-21; 0.14.5). 0.18.1: the name only, no aircraft type, on both (Seb) |
 | 150 | Commander sources | Clients show only player pings and the commander's mission targets; objective and accepted-request markers never (the server half and PingApi v1 accept them unchanged); WING: PLAYER / COMMANDER (Seb, 2026-12-22; 0.15.0) |
 | 151 | Commander on top | Commander marks rank above player marks in the map's 80-unit masking and the HUD's label spreading; within a rank the newest wins (Seb, 2026-12-22; 0.15.0) |
 | 152 | One marker per unit | No player ping on a commander target (the pick counts it as taken, a press on it adds nothing, the book supersedes it); a commander target takes over a unit's player pings on every client (Seb, 2026-12-22; 0.15.0) |
@@ -2351,4 +2354,4 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 165 | Player colours | Four, chosen by each player for himself and seen by everyone; green by default; only the number is synced, a recoloured row stays local; supersedes 39 and the Player 1-8 rows of 88 (Seb, 2026-12-26; 0.18.0) |
 | 166 | Pinged units | Keep orange and teal, whatever the player's colour (Seb, 2026-12-26) |
 | 167 | Wingman colour | Default `#00B400`, darker than the HUD green; supersedes the `#00FFFF` of 56 and 57 (Seb, 2026-12-26; 0.18.0) |
-| 168 | Wingman info modes | INFO and AMMO without the target line; ORDERS the name, the target's code and the line, only for targets the side knows; supersedes that part of 55 (Seb, 2026-12-26; 0.18.0) |
+| 168 | Wingman info modes | INFO and AMMO without the target line; ORDERS the name, the target's code and the line, only for targets the side knows; supersedes that part of 55 (Seb, 2026-12-26; 0.18.0). 0.18.1: ORDERS without the target's code, only the name and the line (Seb) |

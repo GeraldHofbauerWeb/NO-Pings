@@ -18,3 +18,6 @@ The game shows an ally's name only while one looks at him (`AllyInfo`, `Physical
 
 ## 0.14.5 (phase 23)
 Rewritten: copies of the game's ally tag (`AllyInfo.hoveredAllyInfo` legacy, `PhysicalAllyInfo.hoveredAllyInfo` physical) per wingman in view, the game's text (`Core.WingmanTag`), size, font and placement (marker image `localPosition`; `ScreenToCollimatedLocal` of the marker's `screenPos`), hidden while locked, jammed, off screen or tagged by the game itself; in the wingman colour (teal while pinged). Postfixes on both `UpdateAllyInfoOnHover` colour the game's own tag on a wingman. The old `HudText` overlay is gone.
+
+## 0.18.1
+The tags show the name only, no aircraft type (`Core.WingmanTag.Text`). While the switch is on, `Dress` (both hover postfixes) rewrites the game's own tag on a wingman the same way; switch off leaves the game's text.

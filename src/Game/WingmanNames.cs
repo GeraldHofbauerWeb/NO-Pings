@@ -23,10 +23,11 @@ namespace NOPings.Game
     //   CameraHelper.ScreenToCollimatedLocal(camera, the marker's screenPos, PhysicalHUDRoot.CollimationDistance), sized by
     //   its PhysicalTextScaler (PhysicalHUDScaling.TextFactor), hidden the same way.
     // Each wingman whose marker is drawn on screen gets a sibling copy of that text, the game's size, font and material
-    // copied every frame, the game's text (Core.WingmanTag), placed the way the game places its tag, without the 200 px
+    // copied every frame, the name (Core.WingmanTag), placed the way the game places its tag, without the 200 px
     // condition, in the wingman's marker colour (the wingman colour, a ping colour while pinged). A postfix gives the
     // game's own hover tag on a wingman the same colour, and our copy for the ally the game tags itself hides, so there
-    // is never a second tag. In the cockpit view only; none off screen; none with the switch off.
+    // is never a second tag. Since 0.18.1 (Seb) the tags show the name without the aircraft's code; while the switch is on the
+    // game's own hover tag on a wingman does too. In the cockpit view only; none off screen; none with the switch off.
     internal static class WingmanNames
     {
         private static readonly AccessTools.FieldRef<AllyInfo, TextMeshProUGUI> legacyTag = Ref<AllyInfo, TextMeshProUGUI>("hoveredAllyInfo");
@@ -142,7 +143,7 @@ namespace NOPings.Game
                 TMP_Text tag = Tag(kv.Value);
                 if (tag == null) continue;
                 Sync(tag);
-                string text = WingmanTag.Text(NameOf(aircraft, kv.Value), aircraft.definition != null ? aircraft.definition.code : "");
+                string text = WingmanTag.Text(NameOf(aircraft, kv.Value));
                 if (tag.text != text) tag.text = text;
                 Color c = Colour(aircraft);
                 if (tag.color != c) tag.color = c;
@@ -206,6 +207,19 @@ namespace NOPings.Game
             return new Color(c.r, c.g, c.b, 1f);
         }
 
+        /// <summary>
+        /// The game's own hover tag on a wingman: his marker colour and, while the switch is on, the name without the aircraft
+        /// type like our copies. Switch off: the game's text. The game writes the text anew on every update.
+        /// </summary>
+        private static void Dress(TMP_Text tag, Aircraft ally)
+        {
+            if (ally == null || tag == null || !WingmanUnits.Contains(ally)) return;
+            tag.color = Colour(ally);
+            if (!Plugin.WingmanNames.Value || ally.Player == null) return;
+            string text = WingmanTag.Text(ally.Player.GetDisplayName(PlayerNameContext.Other));
+            if (text.Length > 0 && tag.text != text) tag.text = text;
+        }
+
         /// <summary>A copy of the game's tag next to it (same parent), its scripts stripped, off until shown.</summary>
         private static TMP_Text Tag(ulong id)
         {
@@ -252,14 +266,12 @@ namespace NOPings.Game
         [HarmonyPatch(typeof(AllyInfo), "UpdateAllyInfoOnHover")]
         internal static class LegacyHoverColour
         {
-            /// <summary>The game's own tag on a wingman in the wingman's marker colour, like our copies.</summary>
+            /// <summary>The game's own tag on a wingman like our copies (Dress).</summary>
             private static void Postfix(AllyInfo __instance)
             {
                 try
                 {
-                    Aircraft ally = legacyAlly != null ? legacyAlly(__instance) : null;
-                    TextMeshProUGUI tag = legacyTag != null ? legacyTag(__instance) : null;
-                    if (ally != null && tag != null && WingmanUnits.Contains(ally)) tag.color = Colour(ally);
+                    Dress(legacyTag != null ? legacyTag(__instance) : null, legacyAlly != null ? legacyAlly(__instance) : null);
                 }
                 catch (Exception e)
                 {
@@ -275,9 +287,7 @@ namespace NOPings.Game
             {
                 try
                 {
-                    Aircraft ally = physicalAlly != null ? physicalAlly(__instance) : null;
-                    TextMeshPro tag = physicalTag != null ? physicalTag(__instance) : null;
-                    if (ally != null && tag != null && WingmanUnits.Contains(ally)) tag.color = Colour(ally);
+                    Dress(physicalTag != null ? physicalTag(__instance) : null, physicalAlly != null ? physicalAlly(__instance) : null);
                 }
                 catch (Exception e)
                 {

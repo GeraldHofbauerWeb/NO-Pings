@@ -33,11 +33,11 @@ public class WingmanInfoNameTests
 public class WingmanTagTests
 {
     [Fact]
-    public void TheTag_IsTheGamesText()
+    public void TheTag_IsTheNameWithoutTheType()
     {
-        // AllyInfo.UpdateAllyInfoOnHover: name, "\n", code, "\n\n\n " (the gap for the marker).
-        Assert.Equal("Gerry3010\nTA-30\n\n\n ", WingmanTag.Text("Gerry3010", "TA-30"));
-        Assert.Equal("TA-30\n\n\n ", WingmanTag.Text(null, "TA-30"));
+        // AllyInfo.UpdateAllyInfoOnHover: name, "\n", code, "\n\n\n " (the gap for the marker); ours has no code (0.18.1).
+        Assert.Equal("Gerry3010\n\n\n ", WingmanTag.Text("Gerry3010"));
+        Assert.Equal("", WingmanTag.Text(null));
     }
 
     [Theory]

@@ -8,15 +8,15 @@ namespace NOPings.Core
     /// Per-player colours (Gerry, 2026-12-20): every player's ground pings and waypoints take his colour, everywhere; the
     /// kind is the shape. Phase 29 (Seb, 2026-12-26): four colours, each player picks his own on the WING tab and everyone
     /// sees that choice. Only the choice (1 to 4) goes over the network; the shade of each number is the viewer's
-    /// (<see cref="ColourSlots"/>). The green is the game's default HUD colour, the yellow the commander's default, both
-    /// on purpose; the blue and the pink keep away from the game's meaning colours (CIE Lab, see the tests).
+    /// (<see cref="ColourSlots"/>). The green is the game's default HUD colour, the blue the wingman colour, the yellow the
+    /// commander's default, all on purpose; the blue and the pink keep away from the game's meaning colours (CIE Lab, see the tests).
     /// </summary>
     public static class PlayerColours
     {
         public static readonly string[] Palette =
         {
             "#00FF00", // 1 green: PlayerSettings.hudColorR/G/B's default
-            "#5C7CFF", // 2 blue
+            WingmanColour.Default, // 2 blue: the wingman blue #00FFFF (0.18.1, Seb)
             PingColours.CommanderDefault, // 3 yellow
             "#FF40FF", // 4 pink/purple
         };

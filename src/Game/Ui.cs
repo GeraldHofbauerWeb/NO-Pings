@@ -10,11 +10,16 @@ namespace NOPings.Game
     internal static class Ui
     {
 
-        private static Sprite ring, diamond, dot, arrow, cross, box, boxChecked, swatch, frame;
+        private static Sprite ring, hudRing, diamond, dot, arrow, cross, box, boxChecked, swatch, frame;
         private static TMP_FontAsset font;
         private static Material fontMaterial;
 
         internal static Sprite Ring => ring ? ring : ring = Make("NOPings.Ring", 64, (x, y) => Band(Mathf.Sqrt(x * x + y * y), 25f, 30f));
+        /// <summary>
+        /// The ground ping on the HUD (0.18.1, Seb): the ring's size with half its line, as thin as the game's waypoint circle.
+        /// Drawn at about its size on screen, because a thin line in a larger texture without mipmaps would break up.
+        /// </summary>
+        internal static Sprite HudRing => hudRing ? hudRing : hudRing = Make("NOPings.HudRing", 32, (x, y) => Band(Mathf.Sqrt(x * x + y * y), 13.75f, 15f));
         internal static Sprite Diamond => diamond ? diamond : diamond = Make("NOPings.Diamond", 64, (x, y) => Band(Mathf.Abs(x) + Mathf.Abs(y), 24f, 30f));
         internal static Sprite Dot => dot ? dot : dot = Make("NOPings.Dot", 32, (x, y) => Fill(Mathf.Sqrt(x * x + y * y), 6f));
         /// <summary>A chevron pointing right, for pings off screen.</summary>

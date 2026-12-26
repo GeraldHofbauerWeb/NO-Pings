@@ -28,3 +28,6 @@ The text patches log once and leave the game's text when anything fails.
 
 ## 0.7.0 (phase 9)
 The wingmen's follow markers are gone: the HUD shows each route's current waypoint only.
+
+## 0.18.1
+Physical HUD: `PhysicalMeshes` (postfix on `PhysicalObjectiveOverlayItem.UpdateOverlay`) paints `objectiveDot`, `objectivePointer` and `sizeIndicator` through `HUDMeshRendererHelper` in the player's colour, keeps the alpha (the game sets the size indicator's every frame), also `_GlowColor` where the material has one, and gives the game's colour back for an objective.

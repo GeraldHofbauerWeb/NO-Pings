@@ -60,3 +60,5 @@ A known unit's label goes with the game's marker; where the game draws none on s
 
 ## 0.15.0 (phase 24)
 Phase 24: commander targets in lemon with "CMD PRIO TGT" (also while locked), ranked above player labels in `HudLabels`.
+
+**0.18.1:** a ground ping's ring on the HUD is `Ui.HudRing` (half the line of `Ui.Ring`, same size); map and lists keep `Ui.Ring`.

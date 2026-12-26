@@ -25,6 +25,12 @@ namespace NOPings.Game
             AccessTools.FieldRefAccess<ObjectiveOverlay, TextMeshProUGUI>("objectiveInfo");
         private static readonly AccessTools.FieldRef<PhysicalObjectiveOverlayItem, TextMeshPro> physicalText =
             AccessTools.FieldRefAccess<PhysicalObjectiveOverlayItem, TextMeshPro>("objectiveInfo");
+        private static readonly AccessTools.FieldRef<PhysicalObjectiveOverlayItem, MeshRenderer>[] physicalMeshes =
+        {
+            AccessTools.FieldRefAccess<PhysicalObjectiveOverlayItem, MeshRenderer>("objectiveDot"),
+            AccessTools.FieldRefAccess<PhysicalObjectiveOverlayItem, MeshRenderer>("objectivePointer"),
+            AccessTools.FieldRefAccess<PhysicalObjectiveOverlayItem, MeshRenderer>("sizeIndicator"),
+        };
         private static readonly AccessTools.FieldRef<PhysicalObjectiveOverlayItem, float> physicalBucket =
             AccessTools.FieldRefAccess<PhysicalObjectiveOverlayItem, float>("lastDistanceBucket");
 
@@ -39,6 +45,9 @@ namespace NOPings.Game
         /// <summary>The game's own colour of a marker the mod tinted, to give back when it shows an objective again.</summary>
         private static readonly Dictionary<ObjectiveOverlay, Color> legacyColours = new Dictionary<ObjectiveOverlay, Color>();
         private static readonly Dictionary<PhysicalObjectiveOverlayItem, Color> physicalColours = new Dictionary<PhysicalObjectiveOverlayItem, Color>();
+        /// <summary>The meshes in a player's colour: the colour painted and the game's own one, to give back.</summary>
+        private static readonly Dictionary<MeshRenderer, (Color painted, Color original)> paintedMeshes = new Dictionary<MeshRenderer, (Color, Color)>();
+        private static readonly int glowColorId = Shader.PropertyToID("_GlowColor");
         private static bool warned;
 
         /// <summary>Whether the game's objective overlay took the waypoints in the last moment.</summary>
@@ -158,6 +167,65 @@ namespace NOPings.Game
             }
         }
 
+        // The physical HUD's circle, off-screen arrow and size indicator are meshes with a colour each in their property block
+        // (0.18.1, Seb: they stayed green). The game sets it at start and on a theme change only, and the size indicator's
+        // alpha every frame, so the alpha stays the game's. The circle's material also has a glow colour of its own.
+        [HarmonyPatch(typeof(PhysicalObjectiveOverlayItem), nameof(PhysicalObjectiveOverlayItem.UpdateOverlay))]
+        internal static class PhysicalMeshes
+        {
+            private static void Postfix(PhysicalObjectiveOverlayItem __instance, MissionPosition.PositionResult result)
+            {
+                try
+                {
+                    Ping p = Match(result);
+                    if (p == null && paintedMeshes.Count == 0) return;
+                    foreach (AccessTools.FieldRef<PhysicalObjectiveOverlayItem, MeshRenderer> mesh in physicalMeshes)
+                    {
+                        MeshRenderer r = mesh(__instance);
+                        if (r == null) continue;
+                        if (p != null) Paint(r, Wingmen.ColourOf(p.Sender));
+                        else Unpaint(r);
+                    }
+                }
+                catch (Exception e)
+                {
+                    Warn(e);
+                }
+            }
+
+            private static void Paint(MeshRenderer r, Color c)
+            {
+                Color now = HUDMeshRendererHelper.GetColor(r);
+                bool ours = paintedMeshes.TryGetValue(r, out (Color painted, Color original) was);
+                if (ours && SameRgb(now, c)) return;
+                // Not what the mod painted last: the game's colour, at first or after a theme change.
+                Color original = ours && SameRgb(now, was.painted) ? was.original : now;
+                paintedMeshes[r] = (c, original);
+                HUDMeshRendererHelper.SetColor(r, new Color(c.r, c.g, c.b, now.a));
+                if (HasGlow(r, out Color glow)) HUDMeshRendererHelper.SetColor(r, glowColorId, new Color(c.r, c.g, c.b, glow.a));
+            }
+
+            private static void Unpaint(MeshRenderer r)
+            {
+                if (!paintedMeshes.TryGetValue(r, out (Color painted, Color original) was)) return;
+                paintedMeshes.Remove(r);
+                Color now = HUDMeshRendererHelper.GetColor(r);
+                if (SameRgb(now, was.painted)) HUDMeshRendererHelper.SetColor(r, new Color(was.original.r, was.original.g, was.original.b, now.a));
+                if (HasGlow(r, out Color glow)) HUDMeshRendererHelper.SetColor(r, glowColorId, glow);
+            }
+
+            private static bool HasGlow(MeshRenderer r, out Color glow)
+            {
+                Material m = r.sharedMaterial;
+                bool has = m != null && m.HasProperty(glowColorId);
+                glow = has ? m.GetColor(glowColorId) : default;
+                return has;
+            }
+
+            private static bool SameRgb(Color a, Color b) =>
+                Mathf.Abs(a.r - b.r) < 0.002f && Mathf.Abs(a.g - b.g) < 0.002f && Mathf.Abs(a.b - b.b) < 0.002f;
+        }
+
         // PhysicalObjectiveOverlayItem.UpdateText writes only when the distance changes by 100 m; an item that showed a
         // mod waypoint and now shows an objective must be rewritten even in the same 100 m step.
         [HarmonyPatch(typeof(PhysicalObjectiveOverlayItem), "UpdateText")]
@@ -191,7 +259,7 @@ namespace NOPings.Game
                     return true;
                 }
                 if (text == null) return true;
-                // The physical HUD's marker is a mesh; its text takes the player's colour (0.3.6).
+                // The text takes the player's colour (0.3.6); the marker's meshes do in PhysicalMeshes.
                 if (!physicalColours.ContainsKey(__instance)) physicalColours[__instance] = text.color;
                 Color c = Wingmen.ColourOf(p.Sender);
                 if (text.color != c) text.color = c;

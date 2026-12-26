@@ -2086,6 +2086,8 @@ timer without telling anyone, so everyone and the server need 0.17.0.
   the game's own tag on a wingman one looks at does the same.
 - **Wingman colour back to `#00FFFF` in 0.18.1 (Seb, 2026-12-26):** the green of 0.18.0 was never saved as a default, so nothing
   has to be moved; an own colour set before is kept.
+- **Player colour 2 is the wingman blue `#00FFFF` since 0.18.1 (Seb, 2026-12-26):** `#5C7CFF` was too dark. The server half uses
+  the new shade in PingApi's `Colour` only after a server update.
 - **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
 
 ## Phases

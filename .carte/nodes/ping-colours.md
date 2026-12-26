@@ -37,3 +37,5 @@ Phase 24: one commander slot (`commanderMission`, "NO-Pings Commander Target") l
 
 ## 0.18.0 (phase 29)
 Slots `playerColour1` to `playerColour4` ("NO-Pings Player Color n") replace player1-8; the old ids are skipped on load. Wingman default `#00FFFF` (0.18.0 only: `#00B400`); `MigrateWingman` treats both as a default.
+
+0.18.1: player colour 2 is `Core.WingmanColour.Default` (`#00FFFF`), Seb.

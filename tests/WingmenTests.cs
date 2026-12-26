@@ -176,7 +176,7 @@ public class PlayerColourTests
     [Fact]
     public void ThePalette_IsSebsFour()
     {
-        Assert.Equal(new[] { "#00FF00", "#5C7CFF", "#F2FF00", "#FF40FF" }, PlayerColours.Palette);
+        Assert.Equal(new[] { "#00FF00", "#00FFFF", "#F2FF00", "#FF40FF" }, PlayerColours.Palette);
         Assert.Equal(PingColours.CommanderDefault, PlayerColours.Palette[2]);
         Assert.Equal(0, PlayerColours.DefaultIndex);
     }

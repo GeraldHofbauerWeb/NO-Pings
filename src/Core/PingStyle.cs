@@ -45,8 +45,8 @@ namespace NOPings.Core
 
         /// <summary>
         /// A friendly unit ping (phase 15, Seb's pick): a neon teal, CIEDE2000 47 from the friendly blue it flashes
-        /// against, 21 from the lock green, 15.5 from the panel green #80FF83, 14.4 from the wingman cyan #00FFFF and the
-        /// palette cyan #40FFFF (Seb accepts that closeness). The default of the "NO-Pings Friendly Unit Ping" colour.
+        /// against, 21 from the lock green, 15.5 from the panel green #80FF83, 14.4 from the wingman cyan #00FFFF of that time
+        /// (Seb accepted that closeness; the wingman is #00B400 since 0.18.0). The default of the "NO-Pings Friendly Unit Ping" colour.
         /// </summary>
         public const string FriendlyFrame = "#00F5C4";
 

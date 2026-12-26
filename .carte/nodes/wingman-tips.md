@@ -1,7 +1,7 @@
 ---
 kind: component
 title: WingmanTips
-summary: "A wingman's map info by the game's own tooltip mode: the game's tooltip all the time for INFO and AMMO, his name only for ORDERS, nothing extra for HIDE."
+summary: "A wingman's map info by the game's own tooltip mode: the game's tooltip all the time for INFO and AMMO, his name and locked target for ORDERS, nothing extra for HIDE."
 anchors:
   - path: src/Game/WingmanTips.cs
     symbol: WingmanTips
@@ -25,3 +25,6 @@ Seb (2026-12-20): the green buddy aircraft's hover info permanently, following t
 
 ## 0.14.5 (phase 23)
 Our copies only (`ours`): a postfix on `MapToolTip.Refresh` and a pass every frame while shown (`Tidy`): the text in the icon's colour, the name once (`Core.WingmanInfo.OneName`), `circle1`/`circle2` off; `line1` stays. The game's own hover tooltip is untouched.
+
+## 0.18.0 (phase 29)
+INFO and AMMO: `Tidy` also switches `line1` off. ORDERS: `ShowOrders` writes name and target (`Core.WingmanInfo.OrdersText`) and `DrawLine` draws `line1` between the two icons; the copy's `icon` stays null. The game's own line is not used: it stays after the target is dropped and ignores `TryGetKnownPosition`'s result.

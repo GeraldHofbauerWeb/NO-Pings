@@ -37,3 +37,6 @@ author: claude
 
 ## 0.7.0
 `ServerCopies` drops follow copies ("follow waypoints are retired") and keeps radius lines with their waypoint copy (`RadiusOf`; rejected for no such waypoint; not relayed; pruned with the waypoint, on drop, side change and sweep). `WaypointView.Follow` is always false.
+
+## 0.18.0 (phase 29)
+`ServerCopies` keeps each sender's colour (`ColourOf`, `ColoursFor` for late joiners) and always relays it; the views report it in its default shade.

@@ -41,3 +41,6 @@ Phase 24: the Show row PLAYER / COMMANDER; the request and objective switches an
 
 ## 0.17.1 (phase 27)
 The Show switches are gone; two grey lines say where the keys and the colours are set (`ControlHints.KeysAt`, `ColoursAt`).
+
+## 0.18.0 (phase 29)
+Top box: the MY COLOR row, four buttons in the viewer's shades (`LookButton.PaintColour`), calls `Wingmen.ChooseColour`. The square in a player row takes no click any more.

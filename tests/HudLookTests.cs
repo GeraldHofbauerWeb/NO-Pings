@@ -97,12 +97,10 @@ public class PingColourDistanceTests
 
     // Phase 15 (Seb, 2026-12-21: the brightest pair; the teal close to the cyans is accepted).
     [Theory]
-    [InlineData("#00FFFF", 14)] // the wingman cyan
-    [InlineData("#40FFFF", 14)] // the palette cyan
+    [InlineData("#00B400", 14)] // the wingman green
+    [InlineData("#5C7CFF", 30)] // the player blue
     [InlineData("#80FF83", 14)] // the panel green
     [InlineData("#00FF00", 20)] // the HUD lock and selection green
-    [InlineData("#A0FF50", 20)] // the palette lime
-    [InlineData("#40FF9F", 9)] // the palette spring green: the closest (9.5)
     [InlineData("#008FFF", 40)] // the map's friendly blue it flashes with
     [InlineData("#2AA3FF", 40)] // the reserved friendly blue
     [InlineData("#FFA726", 40)] // the enemy ping orange

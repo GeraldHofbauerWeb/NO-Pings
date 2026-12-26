@@ -2062,6 +2062,27 @@ timer without telling anyone, so everyone and the server need 0.17.0.
   cannot be locked (ground, friendly, hidden, unknown, filtered) does not. A unit pinged by both counts as a player's.
 - **PNG header** "TARGET PINGS" instead of "NO-PINGS", like the game's "TARGET SELECTION".
 
+## Phase 29 (Seb, 2026-12-26): synced player colours, wingman green, ORDERS shows the target
+
+### Built (NO-Pings 0.18.0, 2026-12-26, client and server)
+
+- **Four player colours:** 1 green `#00FF00` (the game's default HUD colour, `PlayerSettings.hudColorR/G/B` 0/255/0), 2 blue
+  `#5C7CFF`, 3 yellow `#F2FF00` (the commander's default), 4 pink `#FF40FF`. Everyone starts with green. MY COLOR on the WING tab
+  picks the own one (`Colours.MyColour`, 1 to 4); each player picks only his own, the square in the player list just shows it.
+- **Sync:** the line `NOP1|O|sender|n` carries the number, never the shade. It goes to a teammate as soon as he turns out to run
+  the mod, to all on a change (at most every 0.5 s), and to a server that runs NO-Pings, which relays it to the side, sends it to
+  late joiners and reports it in PingApi's `Colour` (default shade). 0.17.x drops the line as an unknown type and shows green here.
+- **Colour settings:** "NO-Pings Player Color 1" to "4" (ids `playerColour1` to `4`) instead of Player 1-8. A change is local. The
+  old rows' values and the picks per viewer (`Colours.Players`) are dropped.
+- **Uses:** ground pings, waypoints with lines and labels, the square. Pinged units stay orange and teal, commander targets lemon.
+- **Wingman aircraft** `#00B400` instead of `#00FFFF`: of 13 greens on a map screenshot the best balance between the HUD green and
+  the map's muted fields; `#00A000` is the second choice. An own colour set before is kept.
+- **Map info:** INFO and AMMO as before without the line to the locked target. ORDERS: the player's name, below it the first
+  target's code ("+n" for further known ones), and the line. No target, or none the side has a position for: the name only. The
+  mod draws this line itself, because the game's `RefreshAirUnitTooltip` keeps the last line after the target is dropped and
+  ignores whether the position is known.
+- **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -2140,6 +2161,8 @@ timer without telling anyone, so everyone and the server need 0.17.0.
     Built 2026-12-24 as 0.17.1, used by several players in a live round, no issues found so far (Seb, 2026-12-25).
 28. LOCK PINGS prefers the players' pings, PNG header TARGET PINGS (above, Seb 2026-12-25). Built 2026-12-25 as 0.17.2,
     in-game test open.
+29. Four synced player colours, wingman green, ORDERS shows the locked target (above, Seb 2026-12-26). Built 2026-12-26 as
+    0.18.0, in-game test and server update open.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -2325,3 +2348,7 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 162 | CLEAR PINGS | Removes the own pings, hides the other players' here (ticking shows them again); commander markers stay; the held keys do the same (Seb, 2026-12-24; 0.17.1) |
 | 163 | Control hints | The empty lists name the keys the player has set, or that there are none; the PNG hint leaves out the map click (Seb, 2026-12-24; 0.17.1) |
 | 164 | LOCK PINGS priority | Players' pings first, the commander's only while those give no target; supersedes "all visible pings" of phase 25 (Seb, 2026-12-25; 0.17.2) |
+| 165 | Player colours | Four, chosen by each player for himself and seen by everyone; green by default; only the number is synced, a recoloured row stays local; supersedes 39 and the Player 1-8 rows of 88 (Seb, 2026-12-26; 0.18.0) |
+| 166 | Pinged units | Keep orange and teal, whatever the player's colour (Seb, 2026-12-26) |
+| 167 | Wingman colour | Default `#00B400`, darker than the HUD green; supersedes the `#00FFFF` of 56 and 57 (Seb, 2026-12-26; 0.18.0) |
+| 168 | Wingman info modes | INFO and AMMO without the target line; ORDERS the name, the target's code and the line, only for targets the side knows; supersedes that part of 55 (Seb, 2026-12-26; 0.18.0) |

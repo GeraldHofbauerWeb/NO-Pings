@@ -117,7 +117,7 @@ public class FrameColourTests
         return Math.Sqrt((x.l - y.l) * (x.l - y.l) + (x.a - y.a) * (x.a - y.a) + (x.b - y.b) * (x.b - y.b));
     }
 
-    /// <summary>What a player sees next to a framed ping: the game's meaning colours, the wingman cyan, the palette.</summary>
+    /// <summary>What a player sees next to a framed ping: the game's meaning colours, the wingman green, the palette.</summary>
     private static IEnumerable<string> Shown() =>
         PlayerColours.Reserved
             .Concat(new[] { "#FF140A", "#DF6A65", "#FFEB04", "#FFF35A", "#008FFF", WingmanColour.Default, "#80FF83", "#FFB800" })

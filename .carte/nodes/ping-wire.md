@@ -34,3 +34,6 @@ Pings carry their age, not a time stamp, because clocks differ between clients. 
 ## 0.7.0
 - `D` line (phase 8): `NOP1|D|sender|id|metres`, whole metres 200 to 20000 (`R` is the remove line). 0.4-0.6 decoders answer "unknown type D".
 - `L` (phase 9): still decoded to a waypoint message with `PingKind.Follow` (no error), dropped by the receivers; `Encode` throws for the follow kind, so it is never sent.
+
+## 0.18.0 (phase 29)
+`NOP1|O|sender|1..4`, the sender's player colour (`WireType.PlayerColour`, `ColourIndex` 0 to 3); older decoders answer "unknown type O".

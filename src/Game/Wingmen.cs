@@ -12,30 +12,27 @@ namespace NOPings.Game
     // (GameplayUI.GameMessage, the line the game uses for "joined" and captured airbases) and as a row in the WP pane.
     // The visible list holds the wingmen who are on the server and run the mod right now; one who leaves drops out and
     // comes back with his sharing switch as it was, because the book keeps it.
-    // Player colours (0.3.6, Gerry): every friendly ping and waypoint takes its player's colour from Core.PlayerColours,
-    // a default from the Steam ID or the viewer's pick, kept in Colours.Players (own colour included).
+    // Player colours (0.3.6, Gerry): every friendly ping and waypoint takes its player's colour from Core.PlayerColours.
+    // Phase 29 (0.18.0, Seb): one of four, the player's own choice (WING tab, kept in Colours.MyColour), sent to every
+    // modded teammate and through the server; green for whoever sent none.
     internal static class Wingmen
     {
         internal static readonly FriendBook Book = new FriendBook();
         internal static readonly PlayerColourBook Colours = new PlayerColourBook();
         private static double nextExpiry;
-        private static int savedRevision = -1, savedColours = -1;
+        private static int savedRevision = -1;
+        private static int sentColour;
+        private static double nextColourSend;
 
         internal static void Load()
         {
             int n = Book.Load(Plugin.FriendList.Value);
-            Colours.Load(Plugin.PlayerColours.Value);
-            // Before 0.3.6 a wingman's picked colour sat in his entry; one that is a palette colour carries over.
-            int moved = 0;
+            Colours.SetOwn(PlayerColours.FromNumber(Plugin.MyColour.Value));
+            sentColour = Colours.Own;
+            // Before 0.3.6 a wingman's picked colour sat in his entry; it has no use any more.
             foreach (FriendEntry e in Book.Friends.ToList())
-            {
-                if (e.Colour == null) continue;
-                if (Colours.Migrate(e.SteamId, e.Colour)) moved++;
-                Book.SetColour(e.SteamId, null);
-            }
-            if (moved > 0) Plugin.Log.LogInfo("Colours: " + moved + " picked wingman colours carried over.");
+                if (e.Colour != null) Book.SetColour(e.SteamId, null);
             savedRevision = -1;
-            savedColours = -1;
             if (n > 0) Plugin.Log.LogInfo("Wingmen: " + n + " kept from before.");
         }
 
@@ -54,11 +51,12 @@ namespace NOPings.Game
                 string line = Book.Serialize();
                 if (Plugin.FriendList.Value != line) Plugin.FriendList.Value = line;
             }
-            if (savedColours != Colours.Revision)
+            // The first change goes out at once; a row of quick clicks ends with the last one, within the rate limits.
+            if (sentColour != Colours.Own && now >= nextColourSend && PingService.Self != 0)
             {
-                savedColours = Colours.Revision;
-                string line = Colours.Serialize();
-                if (Plugin.PlayerColours.Value != line) Plugin.PlayerColours.Value = line;
+                sentColour = Colours.Own;
+                nextColourSend = now + 0.5;
+                SteamTransport.Broadcast(PingWire.PlayerColour(PingService.Self, Colours.Own));
             }
         }
 
@@ -78,7 +76,7 @@ namespace NOPings.Game
         {
             // The server's markers (phase 4) without their source: the mission target slot.
             if (id == PingRules.ServerSender) return ColourStore.ToColor(PingColours.Current.Commander(PingSource.MissionTarget));
-            return ColourStore.ToColor(Colours.Of(id));
+            return ColourStore.ToColor(Colours.Of(id, PingService.Self));
         }
 
         /// <summary>A ping's colour: its sender's, a commander marker's by its kind (phase 5, one slot per type, Seb).</summary>
@@ -146,13 +144,20 @@ namespace NOPings.Game
             else SteamTransport.SendTo(id, PingWire.ClearWaypoints(PingService.Self));
         }
 
-        /// <summary>The swatch on the WP tab: the next palette colour for this player (anyone, the own one too).</summary>
-        internal static void NextColour(ulong id)
+        /// <summary>MY COLOR on the WING tab: saved here, sent by <see cref="Tick"/> and the server path.</summary>
+        internal static void ChooseColour(int index)
         {
-            if (id != 0) Colours.Next(id);
+            if (Colours.SetOwn(index)) Plugin.MyColour.Value = index + 1;
         }
 
-        /// <summary>Modded teammates on our side who are not wingmen, by name (their colour can be set too).</summary>
+        /// <summary>A teammate's colour, from him or relayed by the server.</summary>
+        internal static void OnColour(WireMessage m)
+        {
+            if (m.Sender == PingService.Self) return;
+            if (Colours.SetOther(m.Sender, m.ColourIndex)) Plugin.Debug("player colour of " + m.Sender + ": " + (m.ColourIndex + 1));
+        }
+
+        /// <summary>Modded teammates on our side who are not wingmen, by name.</summary>
         internal static List<ulong> OtherModdedTeammates() =>
             SteamTransport.ModdedPeers.Where(id => !Book.IsFriend(id)).OrderBy(GameContext.NameOf).ToList();
 

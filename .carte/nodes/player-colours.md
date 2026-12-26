@@ -1,7 +1,7 @@
 ---
 kind: class
 title: PlayerColours
-summary: "Per-player colours: a palette of eight bright colours away from the game's meaning colours, a default from the Steam ID, and the viewer's picks per Steam ID."
+summary: "The four player colours and who chose which: the own choice from the config, the teammates' from the network, green by default."
 anchors:
   - path: src/Core/PlayerColours.cs
     symbol: PlayerColours
@@ -28,3 +28,6 @@ Gerry (2026-12-20): pings and waypoints in the colour of their player, readable 
 
 ## 0.9.0 (phase 5)
 `PlayerColourBook.Of` and `Next` give the active theme's colours (`PingColours.Current.Player`); the palette array stays the default and the stored picks stay palette indexes.
+
+## 0.18.0 (phase 29)
+Four colours (green, blue, yellow, pink), default index 0 for everyone; the hash default, `Next`, `Migrate` and the saved list are gone. `PlayerColourBook`: `Own` (config `Colours.MyColour`, 1 to 4), `SetOther`/`Forget` for teammates' choices from the network, `IndexOf(id, self)`, `Of(id, self)` in the viewer's shades.

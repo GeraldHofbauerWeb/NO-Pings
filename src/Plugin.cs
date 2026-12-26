@@ -33,7 +33,7 @@ namespace NOPings
         internal static ConfigEntry<bool> WingmanNames;
         internal static ConfigEntry<int> TeamDefault;
         internal static ConfigEntry<string> FriendList;
-        internal static ConfigEntry<string> PlayerColours;
+        internal static ConfigEntry<int> MyColour;
         internal static ConfigEntry<bool> ShareWithTeam;
         internal static ConfigEntry<int> WaypointHeight;
         internal static ConfigEntry<float> ArrivalRadius;
@@ -147,10 +147,12 @@ namespace NOPings
                 "grey-red. Parked units seen once stay red; buildings and emplacements are never marked.");
 
             FriendList = Config.Bind("Wingmen", "List", "",
-                "Your wingmen, kept by the mod: Steam ID, sharing on (1) or off (0), colour (empty: from the Steam ID). Edit in the WP tab.");
-            PlayerColours = Config.Bind("Colours", "Players", "",
-                "The colours you picked for players (yourself included): Steam ID and a palette colour. Players not listed get the " +
-                "colour from their Steam ID. Set with the swatches on the WP tab's Wingmen page.");
+                "Your wingmen, kept by the mod: Steam ID, sharing on (1) or off (0), an unused field. Edit in the WING tab.");
+            // Phase 29 (0.18.0): one choice of the player's own, which everyone sees; the picks per viewer go.
+            Config.Remove(Config.Bind("Colours", "Players", "", "Replaced by MyColour.").Definition);
+            MyColour = Config.Bind("Colours", "MyColour", 1,
+                "Your colour for your ground pings and waypoints, 1 to 4 (green, blue, yellow, pink by default). Your teammates see " +
+                "it too. Set on the WING tab; the shades are in the game's colour settings.");
             ShareWithTeam = Config.Bind("Wingmen", "ShareWithTeam", false,
                 "Pings go to the whole team (on) or only to the selected wingmen (off, the default since 0.5.0). Waypoints always go " +
                 "only to the selected wingmen.");

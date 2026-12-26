@@ -34,3 +34,6 @@ Version 3; `ColourSlot.Retired` holds (colour, version that retired it): enemy `
 
 ## 0.15.0 (phase 24)
 Phase 24: one commander slot (`commanderMission`, "NO-Pings Commander Target") lemon `#F2FF00`; version 4 moves the retired `#00FF00`; the request and objective slots are gone.
+
+## 0.18.0 (phase 29)
+Slots `playerColour1` to `playerColour4` ("NO-Pings Player Color n") replace player1-8; the old ids are skipped on load. Wingman default `#00B400`; `MigrateWingman` also treats the old cyan as a default.

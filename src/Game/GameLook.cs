@@ -470,6 +470,13 @@ namespace NOPings.Game
                 Paint(new Color(c.r, c.g, c.b, chosen ? 0.5f : 0.35f));
             }
 
+            /// <summary>One of several colours to choose from (phase 29): in its colour, the outline dim unless it is the chosen one.</summary>
+            internal void PaintColour(Color c, bool chosen)
+            {
+                Label.color = c;
+                if (Game && Outline != null) Outline.color = new Color(c.r, c.g, c.b, chosen ? 1f : 0.3f);
+            }
+
             /// <summary>Outline and text in <paramref name="c"/>, as the game paints its buttons.</summary>
             internal void Paint(Color c)
             {

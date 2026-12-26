@@ -497,7 +497,7 @@ public class ServerViewTests
         Assert.Equal(30, v.AgeSeconds, 6);
         // -1: until removed, as the API says for a server ping without a TTL (phase 26).
         Assert.Equal(-1, v.RemainingSeconds);
-        Assert.Equal(PlayerColours.Palette[PlayerColours.DefaultIndex(Gerry)], v.Colour);
+        Assert.Equal(PlayerColours.Palette[0], v.Colour);
         Assert.Equal(Gerry, v.SenderSteamId);
     }
 

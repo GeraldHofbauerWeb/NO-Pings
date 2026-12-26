@@ -18,3 +18,6 @@ Every wingman in `Wingmen.Online()`, ticked or not, through `UnitRegistry.player
 
 ## 0.9.0
 The colour is the "NO-Pings Map Icon Wingman" slot of the active theme (`PingColours.Current.WingmanColour`); `Display.WingmanColour` is gone.
+
+## 0.18.0 (phase 29)
+Default colour `#00B400`.

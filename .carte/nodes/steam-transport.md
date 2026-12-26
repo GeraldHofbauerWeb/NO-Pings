@@ -28,3 +28,6 @@ Neither the game nor the mod sets Steam networking config, so Steam's default ap
 Gerry (2026-12-19): player pings "over Valve", on any server. A vanilla server never sees this traffic, so nobody can be kicked for it. Global Steam config stays untouched because it would also change the game's own server connection.
 
 **0.3.0:** `SendTo(id)`/`SendTo(ids)` for targeted lines; wingman lines go to [Wingmen](../nodes/wingman-store.md), the rest to the ping service. The burst of the receive limiter is 40 (a resend can carry 20 pings, 12 waypoints and a follow).
+
+## 0.18.0 (phase 29)
+The own player colour goes first to every peer who turns out to be modded; a leaver's colour is forgotten.

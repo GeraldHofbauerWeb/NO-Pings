@@ -11,7 +11,8 @@ namespace NOPings.Game
     // The "WING" tab on the map's left side panel, button 5 (phase 10, Seb 2026-12-21; a copy of the HUD tab like PNG),
     // titled "GROUP MANAGEMENT AND SETTINGS" ("GROUP AND SETTINGS" when the long one does not fit at the TGT title's
     // size; phase 13: titles never shrink). First the group box: "HIGHLIGHT OUTDATED CONTACTS" and "WINGMAN NAMES ON HUD"
-    // (phase 18, full-name buttons; "Pings to WHOLE TEAM" went to the PNG tab in phase 17), the players
+    // (phase 18, full-name buttons; "Pings to WHOLE TEAM" went to the PNG tab in phase 17), MY COLOR (phase 29: one of four,
+    // seen by every teammate with the mod), the players
     // (you, the wingmen on the server with their colour swatch and box = gets my waypoints and pings, REMOVE; the other
     // teammates with the mod, ASK) and the requests (ACCEPT, DECLINE). Then the settings box: where the keys
     // and the colours are set (phase 27; the Show switches went). A ping on a friendly player asks nothing since 0.8.0 (it is a friendly unit ping): ASK here
@@ -157,6 +158,14 @@ namespace NOPings.Game
             // and "?" (MARK OUTDATED), and the wingmen's names next to their aircraft on the HUD (phase 6).
             GameLook.Switches(team.transform, null, new[] { (PanelLabels.HighlightOutdated, Plugin.StaleContacts) }, refreshers, Changed);
             GameLook.Switches(team.transform, null, new[] { (PanelLabels.WingmanNamesOnHud, Plugin.WingmanNames) }, refreshers, Changed);
+            // Phase 29 (Seb): the own player colour, in the shades this viewer sees.
+            List<GameLook.LookButton> colours = GameLook.Choice(team.transform, PanelLabels.MyColour, PlayerColours.Palette.Length,
+                i => (i + 1).ToString(), () => Wingmen.Colours.Own, Wingmen.ChooseColour, refreshers, Changed);
+            refreshers.Add(() =>
+            {
+                for (int i = 0; i < colours.Count; i++)
+                    colours[i].PaintColour(ColourStore.ToColor(PingColours.Current.Player(i)), i == Wingmen.Colours.Own);
+            });
             TgtLayout.Gap(root.transform, m, m != null ? m.BoxToList : 0);
             wingmenList = GameLook.List(root.transform, "Wingman list", VisibleWingmanRows, rowHeight, 4);
             wingmenEmpty = TabUi.Label(root.transform, "No other player with NO-Pings on your side.", 13, 18);
@@ -185,13 +194,7 @@ namespace NOPings.Game
             };
             r.Ui = GameLook.Row(parent, "Wingman row " + index, withBox: true, toggle, rowHeight);
             GameLook.ClickOn(r.Ui.Box, toggle);
-            // The colour swatch is the row's icon; a click on it picks the next colour.
-            GameLook.ClickOn(r.Ui.Icon, () =>
-            {
-                if (r.Id == 0) return;
-                Wingmen.NextColour(r.Id);
-                Changed();
-            });
+            // The row's icon is a square in the colour the player chose (phase 29: no click, each picks his own).
             r.Remove = r.Ui.AddButton("REMOVE", 56, () =>
             {
                 if (r.Id == 0 || r.Kind != PlayerRowKind.Wingman) return;

@@ -516,7 +516,7 @@ namespace NOPings.Game
             PingMark mark = waypoint ? default : PingMarks.Of(p, PingMarks.SenderName(p), "", listStyle: false, hud: true);
             if (!waypoint) color = mark.LabelColour;
             // A waypoint has the game's waypoint sprite; a ping its mark (phase 11: the ring, or the unit's HUD icon).
-            Sprite shapeSprite = !waypoint ? mark.Icon : WaypointMap.WaypointSprite != null ? WaypointMap.WaypointSprite : Ui.Box;
+            Sprite shapeSprite = !waypoint ? (mark.Icon == Ui.Ring ? Ui.HudRing : mark.Icon) : WaypointMap.WaypointSprite != null ? WaypointMap.WaypointSprite : Ui.Box;
             // Phase 12: no bigger NATO icon of our own on the HUD (the game's marker shows the lock look).
             float iconSize = IconSize;
             bool lockLabel = !waypoint && mark.Layout.UnitIcon && mark.Unit != null;

@@ -2090,6 +2090,11 @@ timer without telling anyone, so everyone and the server need 0.17.0.
   the new shade in PingApi's `Colour` only after a server update.
 - **Tab headers centred in 0.18.1 (Seb, 2026-12-26: PNG):** the TGT title is drawn at half scale and our copy took the scaled
   width from its left edge, so it sat 20 px too far left. One fix for PNG, WP and WING (`Core.PanelTitle.Place`).
+- **Waypoint marker on the physical HUD in 0.18.1 (Seb, 2026-12-26):** circle, off-screen arrow and size indicator take the player's
+  colour like the text (`WaypointHud.PhysicalMeshes`), the circle's glow too; mission objectives keep the game's colour.
+- **Ground ping ring on the HUD in 0.18.1 (Seb, 2026-12-26):** same size, half the line, as thin as the classic HUD's waypoint
+  circle (`Ui.HudRing`). Map and lists keep the old ring.
+- **New waypoints** go on copying the last height and radius (Seb, 2026-12-26: keep it).
 - **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
 
 ## Phases

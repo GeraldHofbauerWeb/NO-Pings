@@ -209,6 +209,14 @@ namespace NOPings.Core
     /// </summary>
     public static class PanelTitle
     {
+        /// <summary>
+        /// Where the title's copy goes in our column: its centre from the column's left edge and its width in its own units. The
+        /// TGT title is drawn at half scale, so its width in the panel has to be scaled back up (until 0.18.0 it was not, and
+        /// the text sat 20 px left of the middle).
+        /// </summary>
+        public static (double centre, double width) Place(double left, double width, double columnLeft, double scale) =>
+            (left - columnLeft + width / 2, width / (Math.Abs(scale) > 1e-6 ? Math.Abs(scale) : 1));
+
         public static bool Fits(double neededWidth, double availableWidth) => availableWidth > 0 && neededWidth <= availableWidth + 0.01;
 
         /// <summary>The long title when it fits, else the short one (which then shows at the same size too).</summary>

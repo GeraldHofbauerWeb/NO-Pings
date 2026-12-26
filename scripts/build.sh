@@ -19,6 +19,14 @@ run() {
 run dotnet build src/NOPings.csproj -c Release -o build
 run dotnet test tests/NOPings.Tests.csproj
 
+# The DLL is public: no path of the builder's home folder in it (NOPings.csproj, PathMap). Without the NULs the
+# UTF-16 strings are found too.
+if found=$(tr -d '\0' < build/NOPings.dll | grep -aoE '(/home/|/Users/|[A-Za-z]:\\Users\\)[[:print:]]{0,120}'); then
+  echo "error: a home folder path is in build/NOPings.dll, nothing packed:" >&2
+  echo "$found" >&2
+  exit 1
+fi
+
 version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/NOPings.csproj)
 rm -rf dist && mkdir -p dist
 (cd build && zip -q "../dist/NO-Pings-$version.zip" NOPings.dll)

@@ -2100,6 +2100,8 @@ timer without telling anyone, so everyone and the server need 0.17.0.
 - **Hover in 0.18.2 (Seb, 2026-12-26), client only:** with INFO, AMMO or ORDERS the game's own tooltip no longer opens on a wingman
   whose info shows (a prefix on `MapToolTip.ShowTooltip`); until then our copy hid and the game's showed the name twice. HIDE, all
   other units and the case that our copy fails keep the game's tooltip.
+- **Build path (Gerry, 2026-12-26), after 0.18.2:** the DLL held the full path of its .pdb, with the builder's user name. `PathMap` in
+  `NOPings.csproj` makes it `/_/src/obj/...`, and `scripts/build.sh` stops before packing when a home folder path is in the DLL.
 - **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
 
 ## Phases

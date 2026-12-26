@@ -109,7 +109,7 @@ namespace NOPings.Game
                     PingService.SendOwnTo(id);
                     return true;
                 default:
-                    Message(name + " is already your wingman (WP tab on the map's right panel).");
+                    Message(name + " is already your wingman (WING tab on the map's left panel).");
                     return false;
             }
         }
@@ -173,7 +173,7 @@ namespace NOPings.Game
                     outcome = Book.OnRequest(from, PingService.Now, name);
                     if (outcome == FriendOutcome.ShowRequest)
                     {
-                        Message(name + " asks to be your wingman: accept or decline in the WP tab (map, right side panel).");
+                        Message(name + " asks to be your wingman: accept or decline in the WING tab (map, left side panel).");
                         Sounds.Play(PingSound.Ping);
                     }
                     else if (outcome == FriendOutcome.SendAccept)

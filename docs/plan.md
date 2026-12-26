@@ -2095,6 +2095,8 @@ timer without telling anyone, so everyone and the server need 0.17.0.
 - **Ground ping ring on the HUD in 0.18.1 (Seb, 2026-12-26):** same size, half the line, as thin as the classic HUD's waypoint
   circle (`Ui.HudRing`). Map and lists keep the old ring.
 - **New waypoints** go on copying the last height and radius (Seb, 2026-12-26: keep it).
+- **0.18.2 (Seb, 2026-12-26), client only:** the wingman request and "already your wingman" messages named the WP tab on the right
+  panel, where the wingmen were until 0.7.0; now the WING tab on the left panel.
 - **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
 
 ## Phases

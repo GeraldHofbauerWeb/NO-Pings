@@ -167,7 +167,7 @@ namespace NOPings
             }
             WingmanNames = Config.Bind("Wingmen", "NamesOnHud", false,
                 "Shows each wingman's name next to his aircraft in the cockpit view all the time, while the aircraft is in view " +
-                "(the game shows an ally's name only while you look at him). Switch on the WP tab's Wingmen page.");
+                "(the game shows an ally's name only while you look at him). Switch on the WING tab.");
             // Phase 5 (0.9.0): the wingman colour is "NO-Pings Map Icon Wingman" in the game's colour menu now; a colour set
             // here moves to the install-wide default once and the entry goes.
             ConfigEntry<string> oldWingman = Config.Bind("Display", "WingmanColour", Core.WingmanColour.Default, "Replaced by the colour menu.");

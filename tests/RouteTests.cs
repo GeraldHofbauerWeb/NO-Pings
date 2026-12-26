@@ -536,12 +536,12 @@ public class Phase6Tests
         Assert.Equal(expected, WingmanColour.Applies(wingman, selected));
 
     [Fact]
-    public void TheWingmanColour_IsDarkGreenUnlessConfigured()
+    public void TheWingmanColour_IsCyanUnlessConfigured()
     {
-        Assert.Equal(((byte)0, (byte)0xB4, (byte)0), WingmanColour.Parse(WingmanColour.Default));
+        Assert.Equal(((byte)0, (byte)0xFF, (byte)0xFF), WingmanColour.Parse(WingmanColour.Default));
         Assert.Equal(((byte)0x12, (byte)0x34, (byte)0xAB), WingmanColour.Parse(" #1234ab "));
-        Assert.Equal(((byte)0, (byte)0xB4, (byte)0), WingmanColour.Parse("cyan"));
-        Assert.Equal(((byte)0, (byte)0xB4, (byte)0), WingmanColour.Parse(null));
+        Assert.Equal(((byte)0, (byte)0xFF, (byte)0xFF), WingmanColour.Parse("cyan"));
+        Assert.Equal(((byte)0, (byte)0xFF, (byte)0xFF), WingmanColour.Parse(null));
     }
 
     [Theory]

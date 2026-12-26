@@ -37,7 +37,7 @@ public class ColourSlotTests
     {
         var set = new PingColourSet();
         for (int i = 0; i < 4; i++) Assert.Equal(PlayerColours.Palette[i], set.Player(i));
-        Assert.Equal("#00B400", set.WingmanColour);
+        Assert.Equal("#00FFFF", set.WingmanColour);
         // Phase 15: the brightest pair (Seb).
         Assert.Equal("#FFA726", set.EnemyFrame);
         Assert.Equal("#00F5C4", set.FriendlyFrame);

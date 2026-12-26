@@ -255,7 +255,7 @@ namespace NOPings.Core
 
         /// <summary>
         /// The colour a Display.WingmanColour of 0.5-0.8 moves to (the install-wide wingman default), or null when it is the
-        /// default (today's, or the cyan of that time) or no colour.
+        /// default (the cyan of that time and today, or 0.18.0's green) or no colour.
         /// </summary>
         public static string MigrateWingman(string configValue) =>
             TryHex(configValue, out string hex) && hex != Core.WingmanColour.Default && hex != Core.WingmanColour.RetiredDefault ? hex : null;

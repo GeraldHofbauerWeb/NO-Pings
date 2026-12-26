@@ -393,7 +393,7 @@ namespace NOPings.Core
     /// Seb (2026-12-20, phase 6): a wingman's map info follows the game's own tooltip mode, no switch of the mod's. HIDE
     /// shows nothing extra; INFO and AMMO show the game's tooltip all the time; ORDERS shows the name and, since phase 29
     /// (Seb, 2026-12-26), the line to the locked target, which left INFO and AMMO. One per wingman while the map is
-    /// open; none while the game's own hover shows the same aircraft, so it is not drawn twice.
+    /// open, also while the cursor is on him: the game's own hover tooltip stays closed there (0.18.2, Seb).
     /// </summary>
     public static class WingmanInfo
     {
@@ -411,8 +411,8 @@ namespace NOPings.Core
             }
         }
 
-        public static bool Shows(WingmanDisplay display, bool mapMaximized, bool online, bool hasAircraftIcon, bool hoveredByGame) =>
-            display != WingmanDisplay.Nothing && mapMaximized && online && hasAircraftIcon && !hoveredByGame;
+        public static bool Shows(WingmanDisplay display, bool mapMaximized, bool online, bool hasAircraftIcon) =>
+            display != WingmanDisplay.Nothing && mapMaximized && online && hasAircraftIcon;
 
         /// <summary>
         /// Phase 23 (Seb: "once is enough"): our copy of a wingman's map info keeps its first line ("Gerry3010 [TA-30

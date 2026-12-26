@@ -28,3 +28,6 @@ Our copies only (`ours`): a postfix on `MapToolTip.Refresh` and a pass every fra
 
 ## 0.18.0 (phase 29)
 INFO and AMMO: `Tidy` also switches `line1` off. ORDERS: `ShowOrders` writes the player's name only (the target's code under it went in 0.18.1, Seb: confusing) and `DrawLine` draws `line1` between the two icons; the copy's `icon` stays null. The game's own line is not used: it stays after the target is dropped and ignores `TryGetKnownPosition`'s result.
+
+## 0.18.2
+No hover tooltip on a wingman whose copy shows: `HoverShow` (prefix on `MapToolTip.ShowTooltip`, the game's instance only) passes null, and `Update` closes one that was open when the copy came up. The copy no longer hides on hover (`WingmanInfo.Shows` lost `hoveredByGame`). HIDE keeps the game's tooltip.

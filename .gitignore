@@ -6,3 +6,4 @@ src/bin/
 tests/obj/
 tests/bin/
 *.user
+.claude/

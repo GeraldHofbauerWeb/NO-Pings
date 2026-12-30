@@ -1,7 +1,7 @@
 using NOPings.Core;
 using Xunit;
 
-// Phase 28 (Seb, 2026-12-25): LOCK PINGS takes the players' pings; the commander's only while no player ping has a target.
+// Phase 28 (Seb, 2026-12-25): LOCK PINGS takes the players' pings before the commander's (their turn: Phase30Tests).
 public class LockPriorityTests
 {
     private static LockCandidate Unit(uint id, bool commander = false, double distance = 1000) =>
@@ -18,14 +18,6 @@ public class LockPriorityTests
     [Fact]
     public void AUnitPingedByBoth_CountsAsAPlayersPing() =>
         Assert.Equal(new uint[] { 5 }, LockPings.Order(new[] { Unit(5, true), Unit(5), Unit(9, true) }, 0));
-
-    [Fact]
-    public void LockedPlayerTargets_StillKeepTheCommandersOut()
-    {
-        LockCandidate locked = Unit(1);
-        locked.Locked = true;
-        Assert.Empty(LockPings.Order(new[] { locked, Unit(9, true) }, 1));
-    }
 
     [Theory]
     [InlineData("friendly")]

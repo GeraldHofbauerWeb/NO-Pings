@@ -2104,6 +2104,18 @@ timer without telling anyone, so everyone and the server need 0.17.0.
   `NOPings.csproj` makes it `/_/src/obj/...`, and `scripts/build.sh` stops before packing when a home folder path is in the DLL.
 - **Open:** the in-game test. The server half needs a server update; without it the colours go over Steam only.
 
+## Phase 30 (Gerry, 2026-12-30): LOCK PINGS as a double lock
+
+### Built (NO-Pings 0.18.3, 2026-12-30, client only)
+
+- **First press** (button or key): the players' pinged targets, own and teammates', as in phase 28. **Second press:** the
+  commander's CMD PRIO TGT, added on top. Until now a second press added nothing.
+- **No press counter** (Gerry): each press looks at the target list. While a player's pinged target is not locked, the press takes
+  those; when all are locked, or there are none, it takes the commander's. So a player's target that was unlocked or pinged in
+  the meantime comes first again, and with all of them locked by hand the first press already takes the commander's.
+- **Unchanged:** which units can be locked, a unit pinged by both counts as a player's, the nearest on top, at most 128 targets. The
+  button stays in the ping colour while the commander's are still open.
+
 ## Phases
 
 0. Runtime UI dump in the game: done 2026-12-19 (results above).
@@ -2184,6 +2196,8 @@ timer without telling anyone, so everyone and the server need 0.17.0.
     in-game test open.
 29. Four synced player colours, wingman green, ORDERS shows the locked target (above, Seb 2026-12-26). Built 2026-12-26 as
     0.18.0, in-game test and server update open.
+30. LOCK PINGS as a double lock: the players' targets, then the commander's (above, Gerry 2026-12-30). Built 2026-12-30 as
+    0.18.3, in-game test open.
 
 **Fourth try, 0.14.2 (Seb, 2026-12-21: "try another fix without Gerry for now"; the entries should use the TGT tab's font
 size):** the three earlier fixes compared font size NUMBERS only. The visible row texts are copies placed directly under
@@ -2368,8 +2382,9 @@ tab itself is unchanged and works, so only our rows' copies are sized wrong. Ger
 | 161 | Show switches | Gone: player and commander pings always show; supersedes the WING Show row (Seb, 2026-12-24; 0.17.1) |
 | 162 | CLEAR PINGS | Removes the own pings, hides the other players' here (ticking shows them again); commander markers stay; the held keys do the same (Seb, 2026-12-24; 0.17.1) |
 | 163 | Control hints | The empty lists name the keys the player has set, or that there are none; the PNG hint leaves out the map click (Seb, 2026-12-24; 0.17.1) |
-| 164 | LOCK PINGS priority | Players' pings first, the commander's only while those give no target; supersedes "all visible pings" of phase 25 (Seb, 2026-12-25; 0.17.2) |
+| 164 | LOCK PINGS priority | Players' pings first, the commander's only while those give no target; supersedes "all visible pings" of phase 25 (Seb, 2026-12-25; 0.17.2). Since 0.18.3 a second press adds the commander's (169) |
 | 165 | Player colours | Four, chosen by each player for himself and seen by everyone; green by default; only the number is synced, a recoloured row stays local; supersedes 39 and the Player 1-8 rows of 88 (Seb, 2026-12-26; 0.18.0) |
 | 166 | Pinged units | Keep orange and teal, whatever the player's colour (Seb, 2026-12-26) |
 | 167 | Wingman colour | Default `#00B400`, darker than the HUD green; supersedes the `#00FFFF` of 56 and 57 (Seb, 2026-12-26; 0.18.0). Reverted in 0.18.1: `#00FFFF` again (Seb) |
 | 168 | Wingman info modes | INFO and AMMO without the target line; ORDERS the name, the target's code and the line, only for targets the side knows; supersedes that part of 55 (Seb, 2026-12-26; 0.18.0). 0.18.1: ORDERS without the target's code, only the name and the line (Seb) |
+| 169 | Double lock | LOCK PINGS takes the players' pinged targets while one of them is not locked, else the commander's; decided by the target list, not by counting presses; supersedes the "second press adds nothing" of 164 (Gerry, 2026-12-30; 0.18.3) |

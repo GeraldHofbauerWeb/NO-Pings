@@ -24,17 +24,16 @@ namespace NOPings.Core
 
     /// <summary>
     /// LOCK PINGS (phase 25, Gerry 2026-12-23): which pinged units become targets, added to the ones already locked.
-    /// Phase 28 (Seb, 2026-12-25): the players' pings first; the commander's only while no player ping has a target.
+    /// Phase 28 (Seb, 2026-12-25): the players' pings first. Phase 30 (Gerry, 2026-12-30): once all of those are locked,
+    /// the next press adds the commander's. Nothing counts presses: the target list alone tells what is left to lock.
     /// </summary>
     public static class LockPings
     {
         /// <summary>The most targets the game sends for a weapon station (WeaponManager.TargetListChanged).</summary>
         public const int MaxTargets = 128;
 
-        /// <summary>A target for this player, locked already or not.</summary>
-        public static bool IsTarget(LockCandidate c) => c.UnitId != 0 && c.Enemy && c.Alive && c.Known && !c.Filtered;
-
-        public static bool Lockable(LockCandidate c) => IsTarget(c) && !c.Locked;
+        public static bool Lockable(LockCandidate c) =>
+            c.UnitId != 0 && c.Enemy && c.Alive && c.Known && !c.Filtered && !c.Locked;
 
         /// <summary>
         /// The units to lock in the order to add them, each once: the farthest first, since the game puts every new target
@@ -44,10 +43,10 @@ namespace NOPings.Core
         {
             int room = MaxTargets - alreadyLocked;
             if (candidates == null || room <= 0) return new List<uint>();
-            List<LockCandidate> targets = candidates.Where(IsTarget).ToList();
-            // A player's target counts even when it is locked already, so a second press does not add the commander's.
-            if (targets.Any(c => !c.Commander)) targets.RemoveAll(c => c.Commander);
-            List<uint> nearestFirst = targets.Where(Lockable).OrderBy(c => c.Distance).Select(c => c.UnitId).Distinct().Take(room).ToList();
+            List<LockCandidate> open = candidates.Where(Lockable).ToList();
+            // The commander's wait while a player's target is still open; with all of those locked (or none) it is their turn.
+            if (open.Any(c => !c.Commander)) open.RemoveAll(c => c.Commander);
+            List<uint> nearestFirst = open.OrderBy(c => c.Distance).Select(c => c.UnitId).Distinct().Take(room).ToList();
             nearestFirst.Reverse();
             return nearestFirst;
         }

@@ -78,3 +78,6 @@ Header "TARGET PINGS". LOCK PINGS prefers the players' targets, the commander's 
 
 ## 0.18.1
 The header is centred (`Core.PanelTitle.Place`): the TGT title is drawn at half scale, its width is scaled back up. Shared by PNG, WP and WING through `GameLook.Title`.
+
+## 0.18.3 (phase 30)
+LOCK PINGS is a double lock: the players' open targets first, the commander's once all of those are locked. `Core.LockPings.Order` decides from `LockCandidate.Locked`; no press is counted, so an unlocked or new player target comes first again (Gerry, 2026-12-30).

@@ -5,7 +5,7 @@ using Xunit;
 
 public class ServerWireTests
 {
-    private const ulong Gerry = 76561202255233001, Seb = 76561202255233002;
+    private static readonly ulong Gerry = TestIds.Gerry, Seb = TestIds.Seb;
 
     private static WireMessage Decode(string line)
     {
@@ -71,10 +71,10 @@ public class ServerWireTests
     [InlineData("NOP1|S|7|M|G|0.0|0.0|0|99999999999|0|x", "bad ttl")]
     [InlineData("NOP1|S|7|M|G|0.0|0.0|0|0|0|a|b", "expected 11 fields, got 12")]
     [InlineData("NOP1|E|P", "bad source")]
-    [InlineData("NOP1|M|76561202255233001|1,x", "bad wingman list")]
-    [InlineData("NOP1|T|76561202255233001|2", "bad switch")]
-    [InlineData("NOP1|V|76561202255233001|1|0", "bad done list")]
-    public void BrokenServerLines_AreRejected(string line, string error) => Assert.Equal(error, Error(line));
+    [InlineData("NOP1|M|{gerry}|1,x", "bad wingman list")]
+    [InlineData("NOP1|T|{gerry}|2", "bad switch")]
+    [InlineData("NOP1|V|{gerry}|1|0", "bad done list")]
+    public void BrokenServerLines_AreRejected(string line, string error) => Assert.Equal(error, Error(TestIds.Fill(line)));
 
     [Fact]
     public void ALongLabel_IsRejected() => Assert.Equal("label too long", Error("NOP1|S|7|M|G|0.0|0.0|0|0|0|" + new string('x', 49)));
@@ -178,7 +178,7 @@ public class ServerPeersTests
 
 public class TombstoneTests
 {
-    private const ulong Gerry = 76561202255233001;
+    private static readonly ulong Gerry = TestIds.Gerry;
 
     [Fact]
     public void ALateCopyOfARemovedPing_IsStale()
@@ -215,7 +215,7 @@ public class TombstoneTests
 
 public class ServerCopiesTests
 {
-    private const ulong Gerry = 76561202255233001, Seb = 76561202255233002, Ann = 76561198000000001;
+    private static readonly ulong Gerry = TestIds.Gerry, Seb = TestIds.Seb, Ann = 76561198000000001;
     private const string Blue = "Boscali", Red = "Primeva";
 
     private static WireMessage M(string line)
@@ -368,7 +368,7 @@ public class ServerCopiesTests
 
 public class ServerCopiesPhase89Tests
 {
-    private const ulong Gerry = 76561202255233001, Seb = 76561202255233002;
+    private static readonly ulong Gerry = TestIds.Gerry, Seb = TestIds.Seb;
     private const string Blue = "Boscali";
 
     private static WireMessage M(string line)
@@ -383,7 +383,7 @@ public class ServerCopiesPhase89Tests
     public void AnOldFollowCopy_IsDropped()
     {
         var c = new ServerCopies();
-        CopyResult r = c.Apply(Gerry, Blue, "Gerry", M("NOP1|W|76561202255233001|2|L|0|5.0|6.0|G|4711|0"), 0);
+        CopyResult r = c.Apply(Gerry, Blue, "Gerry", M($"NOP1|W|{Gerry}|2|L|0|5.0|6.0|G|4711|0"), 0);
         Assert.NotNull(r.Rejected);
         Assert.Empty(r.Placed);
         Assert.Empty(c.WaypointsOf(null, 0));
@@ -484,7 +484,7 @@ public class ServerPingsTests
 
 public class ServerViewTests
 {
-    private const ulong Gerry = 76561202255233001;
+    private static readonly ulong Gerry = TestIds.Gerry;
 
     [Fact]
     public void APlayerPingView_CarriesSenderColourAndTimes()

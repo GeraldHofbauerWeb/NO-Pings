@@ -4,7 +4,7 @@ using Xunit;
 
 public class PingBookTests
 {
-    private const ulong Gerry = 76561202255233001, Seb = 76561202255233002;
+    private static readonly ulong Gerry = TestIds.Gerry, Seb = TestIds.Seb;
 
     private static Ping Ground(ulong sender, uint id, double created = 0) => new Ping(sender, id, PingKind.Ground, 100, 200, 0, created);
     private static Ping Target(ulong sender, uint id, double created = 0) => new Ping(sender, id, PingKind.Target, 100, 200, 42, created);

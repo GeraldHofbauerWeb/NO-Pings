@@ -4,14 +4,14 @@ using Xunit;
 
 public class WireTests
 {
-    private const ulong Gerry = 76561202255233001;
+    private static readonly ulong Gerry = TestIds.Gerry;
 
     [Fact]
     public void GroundPing_RoundTrips()
     {
         var ping = new Ping(Gerry, 7, PingKind.Ground, -12345.67, 8901.23, 0, created: 10);
         string text = PingWire.Encode(ping, now: 12.5);
-        Assert.Equal("NOP1|P|76561202255233001|7|G|-12345.7|8901.2|0|2500", text);
+        Assert.Equal($"NOP1|P|{Gerry}|7|G|-12345.7|8901.2|0|2500", text);
         Assert.True(PingWire.TryDecode(text, out WireMessage m, out string error), error);
         Assert.Equal(WireType.Ping, m.Type);
         Assert.Equal(Gerry, m.Sender);
@@ -146,14 +146,14 @@ public class WireTests
 
 public class WaypointWireTests
 {
-    private const ulong Gerry = 76561202255233001;
+    private static readonly ulong Gerry = TestIds.Gerry;
 
     [Fact]
     public void AWaypoint_RoundTripsWithNumberAndHeight()
     {
         var wp = new Ping(Gerry, 9, PingKind.Waypoint, 1234.5, -678.9, 0, created: 0, PingSource.Player, number: 3, altitude: 9144);
         string text = PingWire.Encode(wp, now: 1);
-        Assert.Equal("NOP1|W|76561202255233001|9|W|3|1234.5|-678.9|9144|0|1000", text);
+        Assert.Equal($"NOP1|W|{Gerry}|9|W|3|1234.5|-678.9|9144|0|1000", text);
         Assert.True(PingWire.TryDecode(text, out WireMessage m, out string error), error);
         Assert.Equal(WireType.Waypoint, m.Type);
         Ping back = m.ToPing(10);
@@ -176,7 +176,7 @@ public class WaypointWireTests
     public void AnOldFollowLine_StillDecodes()
     {
         // Phase 9: a 0.4-0.6 client's follow waypoint decodes without an error (receivers then drop it).
-        Assert.True(PingWire.TryDecode("NOP1|W|76561202255233001|2|L|0|5.0|6.0|G|4711|0", out WireMessage m, out string error), error);
+        Assert.True(PingWire.TryDecode($"NOP1|W|{Gerry}|2|L|0|5.0|6.0|G|4711|0", out WireMessage m, out string error), error);
         Assert.Equal(WireType.Waypoint, m.Type);
         Assert.Equal(PingKind.Follow, m.Kind);
         Assert.True(PingRules.IsRetired(m.Kind));
@@ -191,7 +191,7 @@ public class WaypointWireTests
     public void ARadiusLine_RoundTrips()
     {
         string text = PingWire.Radius(Gerry, 7, 3704);
-        Assert.Equal("NOP1|D|76561202255233001|7|3704", text);
+        Assert.Equal($"NOP1|D|{Gerry}|7|3704", text);
         Assert.True(PingWire.TryDecode(text, out WireMessage m, out string error), error);
         Assert.Equal(WireType.Radius, m.Type);
         Assert.Equal(Gerry, m.Sender);
@@ -208,21 +208,21 @@ public class WaypointWireTests
         Assert.EndsWith("|" + expected, PingWire.Radius(Gerry, 1, metres));
 
     [Theory]
-    [InlineData("NOP1|D|76561202255233001|7|199")]
-    [InlineData("NOP1|D|76561202255233001|7|20001")]
-    [InlineData("NOP1|D|76561202255233001|7|-5")]
-    [InlineData("NOP1|D|76561202255233001|7|3704.5")]
-    [InlineData("NOP1|D|76561202255233001|0|3704")]
+    [InlineData("NOP1|D|{gerry}|7|199")]
+    [InlineData("NOP1|D|{gerry}|7|20001")]
+    [InlineData("NOP1|D|{gerry}|7|-5")]
+    [InlineData("NOP1|D|{gerry}|7|3704.5")]
+    [InlineData("NOP1|D|{gerry}|0|3704")]
     [InlineData("NOP1|D|0|7|3704")]
-    [InlineData("NOP1|D|76561202255233001|7")]
-    [InlineData("NOP1|D|76561202255233001|7|3704|1")]
-    public void BadRadiusLines_AreRejected(string line) => Assert.False(PingWire.TryDecode(line, out _, out _));
+    [InlineData("NOP1|D|{gerry}|7")]
+    [InlineData("NOP1|D|{gerry}|7|3704|1")]
+    public void BadRadiusLines_AreRejected(string line) => Assert.False(PingWire.TryDecode(TestIds.Fill(line), out _, out _));
 
     [Fact]
     public void AnUnknownType_IsRejectedQuietly()
     {
         // What a 0.4-0.6 decoder does with the radius line: an error string, no exception (the receivers log it at debug).
-        Assert.False(PingWire.TryDecode("NOP1|Y|76561202255233001|7|3704", out WireMessage m, out string error));
+        Assert.False(PingWire.TryDecode($"NOP1|Y|{Gerry}|7|3704", out WireMessage m, out string error));
         Assert.Null(m);
         Assert.Equal("unknown type Y", error);
     }

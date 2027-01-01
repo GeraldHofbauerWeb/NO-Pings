@@ -6,7 +6,7 @@ using Xunit;
 // Phase 29 (Seb, 2026-12-26): four synced player colours, the wingman's ORDERS line on the map.
 public class PlayerColourChoiceTests
 {
-    private const ulong Gerry = 76561202255233001, Seb = 76561202255233002;
+    private static readonly ulong Gerry = TestIds.Gerry, Seb = TestIds.Seb;
 
     [Fact]
     public void Everyone_StartsGreen()
@@ -78,7 +78,7 @@ public class PlayerColourChoiceTests
 
 public class PlayerColourWireTests
 {
-    private const ulong Gerry = 76561202255233001, Seb = 76561202255233002;
+    private static readonly ulong Gerry = TestIds.Gerry, Seb = TestIds.Seb;
 
     [Fact]
     public void TheLine_CarriesTheNumber()
@@ -86,7 +86,7 @@ public class PlayerColourWireTests
         for (int i = 0; i < 4; i++)
         {
             string line = PingWire.PlayerColour(Gerry, i);
-            Assert.Equal("NOP1|O|76561202255233001|" + (i + 1), line);
+            Assert.Equal($"NOP1|O|{Gerry}|" + (i + 1), line);
             Assert.True(PingWire.TryDecode(line, out WireMessage m, out string error), error);
             Assert.Equal(WireType.PlayerColour, m.Type);
             Assert.Equal(Gerry, m.Sender);
@@ -95,16 +95,16 @@ public class PlayerColourWireTests
     }
 
     [Theory]
-    [InlineData("NOP1|O|76561202255233001|0")]
-    [InlineData("NOP1|O|76561202255233001|5")]
-    [InlineData("NOP1|O|76561202255233001|-1")]
-    [InlineData("NOP1|O|76561202255233001|4294967297")]
-    [InlineData("NOP1|O|76561202255233001|#FF40FF")]
-    [InlineData("NOP1|O|76561202255233001|")]
-    [InlineData("NOP1|O|76561202255233001")]
-    [InlineData("NOP1|O|76561202255233001|1|2")]
+    [InlineData("NOP1|O|{gerry}|0")]
+    [InlineData("NOP1|O|{gerry}|5")]
+    [InlineData("NOP1|O|{gerry}|-1")]
+    [InlineData("NOP1|O|{gerry}|4294967297")]
+    [InlineData("NOP1|O|{gerry}|#FF40FF")]
+    [InlineData("NOP1|O|{gerry}|")]
+    [InlineData("NOP1|O|{gerry}")]
+    [InlineData("NOP1|O|{gerry}|1|2")]
     [InlineData("NOP1|O|0|1")]
-    public void BrokenLines_AreRejected(string line) => Assert.False(PingWire.TryDecode(line, out _, out _));
+    public void BrokenLines_AreRejected(string line) => Assert.False(PingWire.TryDecode(TestIds.Fill(line), out _, out _));
 
     private static CopyResult Apply(ServerCopies copies, ulong player, string team, string line)
     {

@@ -6,7 +6,7 @@ using Xunit;
 
 public class FriendBookTests
 {
-    private const ulong Gerry = 76561202255233001, Seb = 76561202255233002, Third = 76561190000000001;
+    private static readonly ulong Gerry = TestIds.Gerry, Seb = TestIds.Seb, Third = 76561190000000001;
 
     [Fact]
     public void ARequestAndAnAccept_MakeWingmen()
@@ -110,7 +110,7 @@ public class FriendBookTests
         book.SetColour(Seb, "#40ffff");
         book.OnRequest(Gerry, 0);
         string line = book.Serialize();
-        Assert.Equal("76561190000000001:0:;76561202255233002:1:#40FFFF", line);
+        Assert.Equal($"76561190000000001:0:;{Seb}:1:#40FFFF", line);
 
         var again = new FriendBook();
         Assert.Equal(2, again.Load(line));
@@ -150,7 +150,7 @@ public class FriendBookTests
 
 public class PlayerColourTests
 {
-    private const ulong Gerry = 76561202255233001, Seb = 76561202255233002;
+    private static readonly ulong Gerry = TestIds.Gerry, Seb = TestIds.Seb;
 
     // CIE Lab (D65) and the CIE76 difference, enough to check the palette keeps apart what must not be confused.
     private static (double l, double a, double b) Lab(string hex)

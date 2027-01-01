@@ -9,6 +9,8 @@ wingmen, waypoints and a measuring line to the in-game map. Everything in this r
   project is English too.
 - **Builds and tests:** always through `~/.claude/scripts/lowcpu`, e.g. `~/.claude/scripts/lowcpu scripts/build.sh`.
   `scripts/make-refs.sh` makes `lib/refs/` from the installed game first (and after every game update).
+- **No real Steam IDs in the repo:** the tests take theirs from `tests/TestIds.cs`. To run them with real accounts, set
+  `NOPINGS_TEST_ID_GERRY` and `NOPINGS_TEST_ID_SEB`; without them they use made-up IDs.
 - **carte map:** the repo keeps a carte map in `.carte/` (the `carte` MCP server is registered for this folder). Update
   it when you understand or change a part of the code (see the carte skill).
 - **Never call Rider/JetBrains MCP tools** from the terminal.
